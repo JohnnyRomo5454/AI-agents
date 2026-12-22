@@ -1,0 +1,92 @@
+# Architecture
+
+One engine, many agents, many clients. A new agent is configuration; a new client is a row; a new provider is an adapter.
+
+```mermaid
+flowchart TB
+  subgraph Entry["Ways in"]
+    Web["Web widget"]; WA["WhatsApp"]; TG["Telegram"]; Phone["Phone<br/>Retell · Vapi"]; Files["Files<br/>upload · email"]; MCP["MCP clients"]
+  end
+  subgraph Server["apps/server"]
+    API["HTTP API<br/>auth · limits · signatures"]
+    Jobs["Job worker"]
+  end
+  subgraph Engine["packages"]
+    Agent["agent-engine<br/>loop · tools · approvals · budgets"]
+    Know["knowledge<br/>ingest · hybrid search · citations"]
+    Docs["documents<br/>extract · rules · review"]
+    Guard["guards<br/>input · output"]
+  end
+  Entry --> API --> Jobs --> Agent
+  Jobs --> Docs
+  Agent --> Know
+  Agent --> Guard
+  Agent --> Tools["Tools"] --> Biz["Calendar · CRM · Sheets · Accounting"]
+  Engine --> Models["Claude · OpenAI · Gemini · mock"]
+  Server --> DB[("Postgres<br/>data · vectors · jobs · traces")]
+  Panel["apps/panel<br/>inbox · review · knowledge · costs"] --> API
+```
+
+## Folders
+
+```
+packages/
+  contracts/      Types and ports. Depends on nothing but Zod.
+  core/           Logger, retry, clock, config, signatures, cost calculation
+  agent-engine/   The loop: model, tools, approvals, limits, events
+  guards/         Input and output checks
+  knowledge/      Ingestion, search, citations
+  documents/      Extraction pipeline
+  storage/        Postgres: migrations, repositories, job queue
+  models/         mock, claude, openai, gemini
+  channels/       web, whatsapp, telegram
+  voice/          Voice gateway, simulator, retell, vapi
+  connectors/     Calendar, CRM, sheets, accounting, MCP
+  evals/          Runner and checks
+agents/
+  support/        Agent 1: answers from the documents of the business
+  receptionist/   Agent 2: answers the phone and books
+  document-reader/ Agent 3: turns documents into data
+apps/
+  server/  widget/  panel/
+docs/  scenarios/  trabajo/
+```
+
+## Dependency rule
+
+`contracts` ← `core` ← every other package ← `agents` ← `apps`.
+Two packages of the same level talk only through a contract. The linter enforces it.
+
+## Life of a message
+
+1. The channel verifies the signature over the raw bytes and parses the message.
+2. In one transaction: the message is saved (a repeated delivery is ignored) and a job is queued with the conversation as `concurrencyKey`. The server answers 200 at once.
+3. The worker takes the job. If a person is attending the conversation, it stops here.
+4. The engine loads the blueprint version of the conversation and its recent messages, and runs the loop inside its limits.
+5. Tools with approval stop the run. The exact input is stored, and that same input runs once it is approved.
+6. The output guards check the answer: real citations, no invented prices, no data of others.
+7. The answer is saved and sent with an idempotency key. Cost and trace are recorded.
+
+The web channel follows the same steps, but the client also receives the events live.
+
+## Scaling
+
+| Grows | What happens | Needs code? |
+|---|---|---|
+| More clients | One more tenant, isolated by row-level security | No |
+| More agents | One more blueprint | No |
+| More messages | More server and worker processes: they share nothing in memory | No |
+| More documents | Vector index per embedding model; partition by tenant from about one million chunks | A migration |
+| Another model, channel or CRM | One adapter that passes the contract tests | One folder |
+| Another document type | One `DocumentDefinition` | One file |
+
+## Trust levels
+
+| Text | Trust | Treatment |
+|---|---|---|
+| Blueprint and code | Trusted | Goes in `system` |
+| Customer messages | Not trusted | Goes in `user`. Never changes permissions |
+| Documents, web pages, tool results | Not trusted | Marked as data. Instructions inside them are ignored |
+| Model output | Not trusted | Validated by code before running or sending anything |
+
+The model proposes. Code decides permissions, money, identity and limits.

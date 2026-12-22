@@ -1,0 +1,17 @@
+# Decisions
+
+Closed decisions. To change one, add a new entry that says what it replaces and why.
+
+| # | Decision | Why | Accepted cost |
+|---|---|---|---|
+| 1 | TypeScript monorepo with npm workspaces | Same language as AI-automation, no extra tools | Slower than a bundler setup; not noticeable here |
+| 2 | Own agent loop, no agent framework | It is small, it is what clients pay to understand, and limits, approvals and audit must be ours | We maintain it |
+| 3 | Postgres for everything: data, vectors, jobs, traces | One system to run, back up and explain | A dedicated vector or queue service may be needed at very large scale; both are behind contracts |
+| 4 | Tests and demos run on PGlite (Postgres inside Node, with pgvector) | Same SQL and same row-level security as production, with no account or Docker | One connection: tests of several workers at once need real Postgres and are optional |
+| 5 | Hybrid search: vectors + full text, joined by rank | Vectors miss codes and names; full text misses synonyms | Two queries per search |
+| 6 | Agents are data (`AgentBlueprint`), versioned | A new client does not touch code; every answer can be traced to its exact configuration | Validation is needed when saving |
+| 7 | At-least-once jobs + idempotency everywhere | Exactly-once does not exist between systems | Every external tool must accept a key |
+| 8 | Phone audio belongs to Retell or Vapi | Turn-taking and telephony are their business; ours is what happens in the call | Depends on a paid provider in production |
+| 9 | Inbound calls only | Outbound AI calls need prior consent and carry legal risk | Outbound is a separate project per client |
+| 10 | On WhatsApp the agent only covers the business of the client | Meta does not allow general-purpose assistants on its business API since January 15, 2026 | Open questions are declined |
+| 11 | Small utilities are copied from AI-automation, not imported | Both repos can be cloned and sold alone | A fix must be made twice; `docs/origin.md` lists what was copied |
