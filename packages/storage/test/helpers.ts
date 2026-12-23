@@ -1,48 +1,18 @@
-import { randomUUID } from "node:crypto";
 import type { AgentBlueprint, Conversation, TenantId, TenantStore } from "@ai-agents/contracts";
 import { ManualClock, createLogger, sequentialIds } from "@ai-agents/core";
-import pg from "pg";
 import { afterAll, beforeAll } from "vitest";
-import { PostgresStorage, migrate, openPglite, openPostgres, type Database } from "../src/index.ts";
+import { PostgresStorage, migrate } from "../src/index.ts";
+import { openEmptyDatabase as openEmpty, type TestDatabase } from "../src/testing/index.ts";
 
 /** The same tests run on PGlite, or on the server of DATABASE_URL: there, every file makes its own database. */
 const serverUrl = process.env.DATABASE_URL;
 
+export type { TestDatabase };
+
 export const logs: string[] = [];
 export const logger = createLogger({ level: "debug", sink: (line) => logs.push(line), secrets: [] });
 
-async function onServer(url: string, text: string): Promise<void> {
-  const client = new pg.Client({ connectionString: url });
-  await client.connect();
-  await client.query(text).finally(() => client.end());
-}
-
-export interface TestDatabase {
-  db: Database;
-  /** Only on a real server. */
-  url?: string;
-  close(): Promise<void>;
-}
-
-export async function openEmptyDatabase(): Promise<TestDatabase> {
-  if (serverUrl === undefined || serverUrl === "") {
-    const db = await openPglite();
-    return { db, close: () => db.close() };
-  }
-  const name = `test_${randomUUID().replaceAll("-", "")}`;
-  await onServer(serverUrl, `create database ${name}`);
-  const url = new URL(serverUrl);
-  url.pathname = `/${name}`;
-  const db = await openPostgres({ url: url.href, logger });
-  return {
-    db,
-    url: url.href,
-    close: async () => {
-      await db.close();
-      await onServer(serverUrl, `drop database ${name}`);
-    },
-  };
-}
+export const openEmptyDatabase = (): Promise<TestDatabase> => openEmpty(serverUrl, logger);
 
 export const TOOLS = ["find_slots", "book_visit"];
 
