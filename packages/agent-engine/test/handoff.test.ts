@@ -66,8 +66,9 @@ describe("passing to a person", () => {
       { role: "tool", results: [{ callId: "s", ok: true, content: '{"answerable":false,"hits":[]}' }] },
       { role: "assistant", text: "I don't know.", toolCalls: [] },
     ];
+    const twice = [...unanswered, ...structuredClone(unanswered)];
     const talk = setup([{ text: "You are welcome." }]);
-    expect((await play(talk.engine.run(talk.input("Thanks anyway", { history: unanswered })))).result.stop).toBe("completed");
+    expect((await play(talk.engine.run(talk.input("Thanks anyway", { history: twice })))).result.stop).toBe("completed");
 
     const citation = { documentId: "d", title: "Prices", locator: "p. 1", quote: "$120" };
     const found = setup([search, { text: "It costs $120." }], {

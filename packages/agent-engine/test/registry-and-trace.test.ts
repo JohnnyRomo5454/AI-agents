@@ -33,16 +33,26 @@ describe("ToolRegistry", () => {
     expect(() => new ToolRegistry([good]).forAgent({ id: "support", tools: ["nope"] })).toThrow(/"support" asks for the unknown tool "nope"/);
   });
 
-  it("gives the tool its exact types", () => {
-    const tool = defineTool({
-      name: "double",
-      description: "Doubles.",
-      input: z.object({ value: z.number() }),
-      effect: "read",
-      approval: "none",
-      run: async ({ value }) => value * 2,
+  it("accepts the example of docs/agent-engine.md, with its exact types", async () => {
+    const cancelled: string[] = [];
+    const calendar = { cancel: async (tenant: string, code: string, key: string) => void cancelled.push(`${tenant} ${code} ${key}`) };
+    const cancelVisit = defineTool({
+      name: "cancel_visit",
+      description: "Cancels a visit. Use it only with a code that the customer gave.",
+      input: z.object({ code: z.string().regex(/^BH-\d+$/) }),
+      effect: "external",
+      approval: "customer",
+      describe: ({ code }, language) => (language === "es" ? `cancelar la visita ${code}` : `cancel the visit ${code}`),
+      run: ({ code }, { tenantId, idempotencyKey }) => calendar.cancel(tenantId, code, idempotencyKey),
     });
-    expect(new ToolRegistry([tool]).forAgent({ id: "a", tools: ["double"] }).size).toBe(1);
+    const { engine, input } = setup([{ calls: [call("cancel_visit", { code: "BH-1" })] }, { text: "Cancelled." }], {
+      deps: { tools: new ToolRegistry([cancelVisit]) },
+      blueprint: { tools: ["cancel_visit"] },
+    });
+    const { result, messages } = await play(engine.run(input("Cancel BH-1")));
+    expect(result.text).toContain("cancel the visit BH-1. Do you confirm?");
+    await play(engine.run(input("yes", { runId: "run_2", history: messages })));
+    expect(cancelled).toEqual(["bright-home BH-1 approval:approval_run_1"]);
   });
 });
 

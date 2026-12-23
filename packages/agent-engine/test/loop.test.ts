@@ -226,6 +226,16 @@ describe("cancellation", () => {
     expect(messages.at(-1)).toMatchObject({ role: "tool", results: [{ callId: "call_1", ok: false }, { callId: "call_2", ok: false }] });
   });
 
+  it("does not start the next call of the same step", async () => {
+    const controller = new AbortController();
+    const { engine, input, approvals, ref } = setup([{ calls: [call("save_note", { text: "a" }), call("book_visit", { time: "15:00" })] }]);
+    const { result } = await play(engine.run(input("Hi", { signal: controller.signal })), (event) => {
+      if (event.type === "tool_finished") controller.abort();
+    });
+    expect(result.stop).toBe("cancelled");
+    expect(await approvals.get(ref)).toBeNull();
+  });
+
   it("does not start when it is already cancelled", async () => {
     const { engine, input, model } = setup([{ text: "Hi" }]);
     expect((await play(engine.run(input("Hi", { signal: AbortSignal.abort() })))).result.stop).toBe("cancelled");

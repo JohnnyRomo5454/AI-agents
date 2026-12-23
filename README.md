@@ -12,7 +12,7 @@ Three AI agents on one engine, designed to answer from the documents of a busine
 | **Phone receptionist** | Answers calls, books appointments and takes messages | 🔜 |
 | **Document reader** | Turns invoices and forms into checked data, and asks a person when in doubt | 🔜 |
 
-🚧 **In construction.** Today you can run the base that the agents will stand on: the contracts, the shared utilities, a mock model, and the automatic checks that keep them in order.
+🚧 **In construction.** Today you can run the base that the agents will stand on: the engine that runs every agent, the contracts, a mock model, and the automatic checks that keep them in order.
 
 ## Try it (no accounts, no keys)
 
@@ -25,13 +25,14 @@ npm ci
 npm run demo
 ```
 
-An invented cleaning company gets questions in English and Spanish. A mock model asks for the price list and the calendar, and answers with what they return. The demo also cuts a connection halfway, and shows how the logs hide keys, emails and phones.
+An invented cleaning company attends its customers in English and Spanish. One asks for free times, books a visit, changes the time instead of confirming, confirms, and asks for a person. You see each event: the tools, the approval, the cost and the handoff. Run only that part with `npm run demo:engine`.
 
 The mock model follows rules. It proves that the code around it works, not how well a real model answers.
 
 ## How it is built
 
-- **The model proposes, the code decides.** Permissions, money, identity and limits are designed to live in code, never in a prompt.
+- **The model proposes, the code decides.** Permissions, approvals and limits live in code, never in a prompt.
+- **Nothing happens twice.** Two "yes" at once, a repeated delivery or a process that dies halfway do not book the same visit again. [How it works](docs/agent-engine.md#an-external-action-never-happens-twice), with [a test for each path](packages/agent-engine/test/approvals.test.ts).
 - **An agent is configuration.** A new client is a row, and a new provider is one adapter that passes the [contract tests](packages/models/src/testing/model-contract.ts).
 - **Layers that cannot get tangled.** `contracts ← core ← packages ← agents ← apps`, and [the linter fails](tools/eslint/dependency-rule.ts) when an import breaks the order.
 
@@ -39,6 +40,7 @@ The mock model follows rules. It proves that the code around it works, not how w
 |---|---|
 | [Architecture](docs/architecture.md) | The pieces, the life of a message, and what happens when it grows |
 | [Decisions](docs/decisions/README.md) | Why it is built this way, and what each choice costs |
+| [Agent engine](docs/agent-engine.md) | The loop, the approvals, the limits, and how to create a tool |
 | [Models](packages/models/README.md) | The mock model, its limits, and how to add a provider |
 | [Security](SECURITY.md) | How to report a problem |
 
