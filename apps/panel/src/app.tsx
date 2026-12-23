@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { setCsrfToken } from "./api/client.ts";
 import { useApi } from "./api/hooks.ts";
 import { navigate, useLocation } from "./router.tsx";
@@ -39,13 +39,12 @@ function Screen({ name }: { name: string }) {
   }
 }
 
-export function App() {
+export function App({ onNewSession }: { onNewSession: () => void }) {
   const { parts } = useLocation();
   const client = useQueryClient();
   const me = useApi("GET /v1/panel/me", { every: 60_000 });
-  const [signedOut, setSignedOut] = useState(false);
-  const data = signedOut ? undefined : me.data;
-  const isLoggedOut = signedOut || (me.error !== null && me.error.status === 401);
+  const isLoggedOut = me.error !== null && me.error.status === 401;
+  const data = isLoggedOut ? undefined : me.data;
   setCsrfToken(data?.csrfToken ?? null);
 
   // Any answer that says the session ended brings the login back.
@@ -58,20 +57,13 @@ export function App() {
     [client],
   );
 
-  /** Nothing of the business that leaves stays on screen or in memory. */
   const leave = (): void => {
-    setSignedOut(true);
     setCsrfToken(null);
     navigate("/", { replace: true });
-    client.clear();
-  };
-  const enter = (): void => {
-    client.clear();
-    setSignedOut(false);
-    void me.refetch();
+    onNewSession();
   };
 
-  if (isLoggedOut) return <Login onEnter={enter} />;
+  if (isLoggedOut) return <Login onEnter={onNewSession} />;
   if (data === undefined) return me.error === null ? <Loading rows={6} /> : <ErrorState error={me.error} retry={() => void me.refetch()} />;
   return (
     <SessionContext.Provider value={data}>

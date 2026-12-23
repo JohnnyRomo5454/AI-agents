@@ -117,7 +117,10 @@ function PdfPage({ pdf, page, quote }: { pdf: PDFDocumentProxy; page: number; qu
     };
   }, [pdf, page, quote]);
 
-  useEffect(() => highlighted.current?.scrollIntoView({ block: "nearest", inline: "nearest" }), [drawn]);
+  // In braces: Chromium gives a promise back, and React would take it for a way to clean up.
+  useEffect(() => {
+    highlighted.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [drawn]);
 
   return (
     <div className="pdf-page">

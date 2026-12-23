@@ -21,8 +21,12 @@ export function useChange<Input, Output>(change: (input: Input) => Promise<Outpu
   const client = useQueryClient();
   return useMutation<Output, ApiError, Input>({
     mutationFn: change,
-    onSuccess: (output, input) => then?.(output, input),
-    onSettled: () => client.invalidateQueries(),
+    // What was typed or open is let go only when the screen already shows what the change left.
+    onSuccess: async (output, input) => {
+      await client.invalidateQueries();
+      then?.(output, input);
+    },
+    onError: () => client.invalidateQueries(),
   });
 }
 

@@ -7,7 +7,7 @@ import { FakeTelegram, FakeWhatsApp } from "@ai-agents/channels/testing";
 import type { TenantId } from "@ai-agents/contracts";
 import { Alerts, createLogger, randomIds } from "@ai-agents/core";
 import { MockEmbeddings } from "@ai-agents/models";
-import { assemble, connectChannel, createApp, seedDemo, type Assembly, type DemoBusiness } from "@ai-agents/server";
+import { assemble, connectChannel, createApp, DEFAULT_SETTINGS, seedDemo, type Assembly, type DemoBusiness } from "@ai-agents/server";
 import { migrate, openPglite, openPostgres, type Database } from "@ai-agents/storage";
 import { brightHomeDemo, harborDental } from "./businesses.ts";
 import { DemoClock } from "./clock.ts";
@@ -79,7 +79,8 @@ export async function openWorld({ databaseUrl, folder, serverSecret, logLevel = 
     logger,
     alerts: new Alerts({ channels: [], logger }),
     serverSecret,
-    settings: { secureCookies: false },
+    // Somebody who is showing the demo changes of account many times in a minute.
+    settings: { secureCookies: false, limits: { ...DEFAULT_SETTINGS.limits, loginsPerMinute: 120 } },
     fetch: { whatsapp: whatsapp.fetch, telegram: telegram.fetch },
   });
   const { runtime } = assembly;

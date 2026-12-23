@@ -19,7 +19,13 @@ export function Settings() {
   const asked = query.get("tab") as (typeof TABS)[number];
   const tab = TABS.includes(asked) ? asked : "business";
   const settings = useApi("GET /v1/panel/settings", { enabled: isOwner });
-  if (!isOwner) return <NoPermission />;
+  if (!isOwner)
+    return (
+      <>
+        <PageHeader title={t.settings.title} />
+        <NoPermission />
+      </>
+    );
   return (
     <>
       <PageHeader title={t.settings.title} />

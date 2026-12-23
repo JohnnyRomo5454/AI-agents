@@ -175,8 +175,7 @@ function Review({ document, types }: { document: Document; types: Type[] }) {
   const isWaiting = document.status === "needs_review" || document.status === "duplicate";
   const canEdit = canWrite && isWaiting;
   const revision = document.revision ?? 0;
-  const changedMeanwhile = editing !== null && editing !== revision;
-  const problems = [...document.failedRules.map(({ message }) => message), ...(document.warnings ?? []), ...(document.duplicateOf === undefined ? [] : [t.documents.duplicateOf])];
+    const problems = [...document.failedRules.map(({ message }) => message), ...(document.warnings ?? []), ...(document.duplicateOf === undefined ? [] : [t.documents.duplicateOf])];
   const dirty = Object.keys(edits).length > 0;
 
   const done = (): void => {
@@ -198,6 +197,8 @@ function Review({ document, types }: { document: Document; types: Type[] }) {
   const reject = useChange(() => call("POST /v1/documents/{id}/reject", { params: { id: document.id }, body: {} }), () => setRejecting(false));
   const retry = useChange(() => call("POST /v1/documents/{id}/retry", { params: { id: document.id } }));
   const setType = useChange((next: string) => call("POST /v1/documents/{id}/type", { params: { id: document.id }, body: { type: next } }));
+  // Our own save also moves the revision, and that is nothing to warn about.
+  const changedMeanwhile = editing !== null && editing !== revision && !save.isPending;
   const mayApprove = canApprove && isWaiting && !dirty && (problems.length === 0 || anyway);
 
   // The first field with something to check has the focus when the page opens.
@@ -243,7 +244,8 @@ function Review({ document, types }: { document: Document; types: Type[] }) {
         </p>
       )}
       <div className="review">
-        <section className="card viewer" aria-label={t.documents.original}>
+        {/* It scrolls, so the keyboard must be able to reach it. */}
+        <section className="card viewer" aria-label={t.documents.original} tabIndex={0}>
           <FileViewer id={document.id} pages={document.pages} evidence={field?.evidence} />
           {selected !== null && (
             <p className="evidence" role="status">
