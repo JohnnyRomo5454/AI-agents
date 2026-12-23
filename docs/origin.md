@@ -1,0 +1,25 @@
+# Code that comes from AI-automation
+
+Small utilities are copied, not imported, so each repository can be cloned and sold alone ([decision 11](decisions/README.md)). A bug fixed here must be checked there too, and the other way around.
+
+**Source:** [AI-automation](https://github.com/JohnnyRomo5454/AI-automation) at commit [`cc8c012`](https://github.com/JohnnyRomo5454/AI-automation/commit/cc8c012138cfd1be5cf032a4d50e6c2e9a1ae222).
+
+| Here, in `packages/core/src` | There, in `src/core` | What changed |
+|---|---|---|
+| `logger.ts` | `utils/logger.ts` | Masks emails and phones. Also hides secrets inside JSON text, never fails because of its data, prints bytes as a size. Takes a `Clock`; the level comes from the configuration, not from `process.env` |
+| `retry.ts` | `utils/retry.ts` | Always throws `AppError`, decides with `AppError.retryable`, and can be cancelled |
+| `errors.ts` | `utils/retry.ts` | `HttpError`, `parseRetryAfter` and the network codes, now translated to `AppError` |
+| `time.ts` | `utils/timeout.ts` | `withTimeout` cancels the work through a signal, instead of only leaving it behind |
+| `alerts.ts` | `utils/alerts.ts` | Takes a `Clock` and carries the `tenantId`. Failures are `AppError` |
+| `text.ts` | `ai/text.ts`, `messaging/guard.ts` | `fold` and `phrasePattern` as they were. `detectLanguage` knows more words: "Buenos días" was read as English and "Call me tomorrow" as Spanish. `safeName` alone, without the rules about promises |
+| `opt-out.ts` | `messaging/guard.ts` | `newText` and `isOptOut`, same rules |
+| `contacts.ts` | `messaging/guard.ts` | Grew from `withoutContactData`: also masks, knows local phones, and skips UUIDs and dates |
+
+Their tests came along, adapted to the new behavior.
+
+## Left there on purpose
+
+- `draftProblem`, `hasUnknownNumber` and `safeValue`: they are output checks, and here those belong to `packages/guards`.
+- `yesOrNo`: approvals here need to tell "yes" from "yes, but at 5". It belongs to `packages/agent-engine`.
+- `queue.ts` and `schedule.ts`: here jobs live in Postgres.
+- `csv.ts`, `money.ts` and `template.ts`: nothing uses them yet.

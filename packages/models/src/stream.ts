@@ -1,0 +1,67 @@
+import { AppError, type ModelEvent } from "@ai-agents/contracts";
+import { abortError, toAppError } from "@ai-agents/core";
+
+export interface StreamGuardOptions {
+  signal: AbortSignal;
+  /** Longest silence allowed between two events. Default 60000. */
+  idleTimeoutMs?: number;
+}
+
+/**
+ * Makes any provider keep the promises of `ModelProvider.stream`, so each adapter only translates events:
+ * - ends with exactly one `done`, or throws `AppError`
+ * - a connection that closes halfway, or goes silent, is an error and not an endless wait
+ * - stops when the signal aborts, even if the provider ignores it
+ * - releases the connection when the reader leaves early
+ */
+export async function* guardStream(
+  open: (signal: AbortSignal) => AsyncIterable<ModelEvent>,
+  options: StreamGuardOptions,
+): AsyncGenerator<ModelEvent, void, undefined> {
+  const { signal, idleTimeoutMs = 60_000 } = options;
+  if (signal.aborted) throw abortError(signal);
+
+  const connection = new AbortController();
+  const aborted = Promise.withResolvers<never>();
+  // Handled here too: the signal may abort while nobody is waiting for the next event.
+  aborted.promise.catch(() => undefined);
+  const onAbort = (): void => aborted.reject(abortError(signal));
+  signal.addEventListener("abort", onAbort, { once: true });
+
+  let events: AsyncIterator<ModelEvent> | undefined;
+  try {
+    events = open(connection.signal)[Symbol.asyncIterator]();
+    for (;;) {
+      const next = await nextEvent(events, aborted.promise, idleTimeoutMs);
+      // The reader may have aborted while the event was on its way.
+      if (signal.aborted) throw abortError(signal);
+      if (next.done) throw new AppError("unavailable", "The model stopped before finishing its answer");
+      yield next.value;
+      if (next.value.type === "done") return;
+    }
+  } catch (error) {
+    throw toAppError(error);
+  } finally {
+    signal.removeEventListener("abort", onAbort);
+    connection.abort();
+    // Not awaited: a provider that is stuck would hold us here.
+    events?.return?.().catch(() => undefined);
+  }
+}
+
+async function nextEvent(
+  events: AsyncIterator<ModelEvent>,
+  aborted: Promise<never>,
+  idleTimeoutMs: number,
+): Promise<IteratorResult<ModelEvent>> {
+  const silence = Promise.withResolvers<never>();
+  const timer = setTimeout(
+    () => silence.reject(new AppError("timeout", `The model sent nothing in ${idleTimeoutMs} ms`)),
+    idleTimeoutMs,
+  );
+  try {
+    return await Promise.race([aborted, silence.promise, events.next()]);
+  } finally {
+    clearTimeout(timer);
+  }
+}

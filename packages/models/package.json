@@ -1,0 +1,19 @@
+{
+  "name": "@ai-agents/models",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Language and embedding models behind one contract. Today: the mock ones.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/index.ts"
+  },
+  "scripts": {
+    "demo": "node demo/demo.ts"
+  },
+  "dependencies": {
+    "@ai-agents/contracts": "*",
+    "@ai-agents/core": "*"
+  }
+}

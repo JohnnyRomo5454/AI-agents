@@ -15,3 +15,5 @@ Closed decisions. To change one, add a new entry that says what it replaces and 
 | 9 | Inbound calls only | Outbound AI calls need prior consent and carry legal risk | Outbound is a separate project per client |
 | 10 | On WhatsApp the agent only covers the business of the client | Meta does not allow general-purpose assistants on its business API since January 15, 2026 | Open questions are declined |
 | 11 | Small utilities are copied from AI-automation, not imported | Both repos can be cloned and sold alone | A fix must be made twice; `docs/origin.md` lists what was copied |
+| 12 | Node runs TypeScript directly, with no build step | Nothing to configure, and errors point to the real line | Node 22.18 or newer, and only TypeScript that can be erased: no `enum`, no parameter properties |
+| 13 | Contract tests are plain functions, not tied to a test library | They can also be run against providers that are wrong on purpose, to prove that they catch them | Failure messages are written by hand |

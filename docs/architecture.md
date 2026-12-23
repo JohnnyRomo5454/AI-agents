@@ -55,7 +55,11 @@ docs/  scenarios/  trabajo/
 ## Dependency rule
 
 `contracts` ← `core` ← every other package ← `agents` ← `apps`.
-Two packages of the same level talk only through a contract. The linter enforces it.
+Two packages of the same level talk only through a contract. The linter enforces it: [tools/eslint](../tools/eslint/dependency-rule.ts).
+
+- Only the public entries of a package, the `exports` of its `package.json`, can be imported.
+- Every import must be declared in the `package.json` of the package that uses it.
+- Tests and demos put real pieces together, so they may use packages of their own level. Never of a higher one.
 
 ## Life of a message
 
