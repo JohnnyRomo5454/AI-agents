@@ -12,7 +12,7 @@
 - `npm run dev`, `npm run demo:channels`, `docs/channels.md`, y al día el README, seguridad, arquitectura, datos, decisiones (29 a 33) y `.env.example`.
 
 ## Cómo se comprobó
-- `npm run check`: 1150 tests en verde sobre PGlite. Con Postgres 16 real, 1157. Node 22; Node 24 lo prueba CI al llegar a `main`.
+- `npm run check`: 1150 tests en verde sobre PGlite. Con Postgres 16 real, 1157. Node 22; CI prueba además Node 24.
 - `npm run demo`, `knowledge:score` y `evals --agent support` (43 de 43, 576 de 576 ataques frenados, con el modelo FALSO) siguen bien.
 - A mano: el `curl` del README tal como está escrito, y servidor y trabajador en dos procesos sobre Postgres real, apagados con `SIGTERM`.
 
@@ -29,6 +29,7 @@
 - El primer arranque del demo guardaba el agente antes que sus documentos y fallaba. Ahora van primero.
 - WhatsApp y Telegram mostraban marcas `[3]` que allí no dicen nada. Se quitan; en la web se quedan.
 - El inicio de sesión aceptaba un formulario de otro sitio. Ahora exige `application/json`.
+- **CI falló después del primer cierre:** en sus máquinas, más lentas, los tests del servidor pasaban de 5 s (cada uno abre su base y aplica las migraciones). Solo ellos tienen ahora 30 s.
 
 ## Lo que NO está hecho
 - No hay pantalla de widget ni de panel (colas 07 y 10).

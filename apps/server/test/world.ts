@@ -5,7 +5,7 @@ import { FakeTelegram, FakeWhatsApp } from "@ai-agents/channels/testing";
 import { Alerts, createLogger, ManualClock, MockAlertChannel, sequentialIds } from "@ai-agents/core";
 import { MockEmbeddings } from "@ai-agents/models";
 import { openTestDatabase } from "@ai-agents/storage/testing";
-import { onTestFinished } from "vitest";
+import { onTestFinished, vi } from "vitest";
 import {
   assemble,
   connectChannel,
@@ -19,6 +19,9 @@ import {
   type Demo,
   type Settings,
 } from "../src/index.ts";
+
+// Each test opens its own database and applies every migration: more than the usual 5 seconds on a slow machine.
+vi.setConfig({ testTimeout: 30_000 });
 
 export const START = "2026-07-20T15:00:00.000Z";
 export const SITE = "https://bright-home.test";
