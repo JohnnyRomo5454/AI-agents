@@ -2,7 +2,10 @@ import { AppError } from "@ai-agents/contracts";
 import { toAppError } from "@ai-agents/core";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { createMiddleware } from "hono/factory";
 import type { Runtime } from "../runtime.ts";
+import { authorize } from "./auth.ts";
+import { documentRoutes } from "./documents.ts";
 import { Routes, STATUS, type AppEnv } from "./routes.ts";
 import { teamRoutes } from "./team.ts";
 import { webhookRoutes } from "./webhooks.ts";
@@ -12,6 +15,8 @@ import { serveWidget } from "./widget-file.ts";
 const MAX_BODY = 64 * 1024;
 /** A provider can put many messages in one delivery. */
 const MAX_WEBHOOK_BODY = 512 * 1024;
+/** A file of 15 MB, written as base64 inside JSON. */
+const MAX_UPLOAD_BODY = 21 * 1024 * 1024;
 
 /** What a visitor reads when something fails: never the technical reason. */
 const PUBLIC_MESSAGES: Partial<Record<string, string>> = {
@@ -52,6 +57,18 @@ export function createApp(runtime: Runtime, { version = "1", closing = new Abort
   app.use("/v1/widget/*", tooLarge(MAX_BODY));
   app.use("/v1/panel/*", tooLarge(MAX_BODY));
   app.use("/v1/conversations/*", tooLarge(MAX_BODY));
+  const { documents } = runtime;
+  if (documents !== undefined) {
+    const upload = tooLarge(MAX_UPLOAD_BODY);
+    const other = tooLarge(MAX_BODY);
+    const limits = createMiddleware<AppEnv>(async (context, next) => {
+      if (context.req.path !== "/v1/documents" || context.req.method !== "POST") return other(context, next);
+      // Who it is comes before reading megabytes of what it sends.
+      await authorize(runtime, context, "write");
+      return upload(context, next);
+    });
+    app.use("/v1/documents/*", limits);
+  }
 
   // The browser asks before sending. Who may really do what is checked in each request.
   app.options("/v1/widget/*", (context) => {
@@ -73,6 +90,7 @@ export function createApp(runtime: Runtime, { version = "1", closing = new Abort
   widgetRoutes(routes, runtime, closing);
   webhookRoutes(routes, runtime);
   teamRoutes(routes, runtime);
+  if (documents !== undefined) documentRoutes(routes, runtime, documents);
   routes.add({ method: "get", path: "/v1/openapi.json", summary: "This description", door: "public" }, async () => routes.openApi(version));
 
   app.notFound((context) => context.json({ error: { code: "not_found", message: "There is nothing here" } }, 404));

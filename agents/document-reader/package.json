@@ -7,6 +7,7 @@
   "type": "module",
   "exports": {
     ".": "./index.ts",
+    "./mock": "./mock/reader.ts",
     "./testing": "./testset/all.ts"
   },
   "scripts": {

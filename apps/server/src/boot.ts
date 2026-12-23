@@ -34,6 +34,7 @@ export async function boot(config: Config, business: DemoBusiness): Promise<Boot
     embeddings: new MockEmbeddings(),
     tunings: business.tunings,
     tools: business.tools,
+    ...(business.reader === undefined ? {} : { documents: business.reader() }),
     clock: systemClock,
     ids: randomIds,
     logger,

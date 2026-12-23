@@ -240,9 +240,11 @@ export class DocumentProcess {
 
   /** Safe to repeat: every sink gets the same key each time, so a process that dies here does not send twice. */
   async #export(tenantId: TenantId, { document }: DocumentRecord): Promise<Outcome> {
-    if (document.status !== "approved") return { next: "done" };
+    const sinks = this.deps.sinks(tenantId);
+    // With nowhere to send it, it stays approved: "exported" would not be true.
+    if (document.status !== "approved" || sinks.length === 0) return { next: "done" };
     const exports: Record<string, string> = { ...document.exports };
-    for (const sink of this.deps.sinks(tenantId)) {
+    for (const sink of sinks) {
       exports[sink.name] ??= (await sink.export(document, `${tenantId}/${document.id}`)).externalId;
     }
     return { document: { status: "exported", exports }, next: "done" };

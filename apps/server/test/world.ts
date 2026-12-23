@@ -78,6 +78,7 @@ export async function createWorld(settings: Partial<Settings> = {}, business?: D
     embeddings: new MockEmbeddings(),
     tunings: pack.tunings,
     tools: pack.tools,
+    ...(pack.reader === undefined ? {} : { documents: pack.reader() }),
     clock,
     ids: sequentialIds(),
     logger,

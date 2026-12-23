@@ -63,7 +63,7 @@ export function useWorld() {
       model: options.model ?? mockReader(definitions, options.change),
       prices: PRICES,
       expectedModel: "mock-1",
-      reserveBudget: storage.reserveBudget,
+      reserveBudget: storage.reserveBudgetUpTo(0.7),
       addCost: (tenant, entry) => storage.forTenant(tenant, (store) => store.costs.add(entry)),
       policy: () => options.policy ?? POLICY,
       sinks: () => sinks,

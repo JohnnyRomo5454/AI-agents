@@ -38,11 +38,15 @@ export async function start(config: Config, { origins = [], widget, business = b
   const { db, assembly, logger } = await boot(config, business);
   const closing = new AbortController();
   let worker: PostgresJobWorker | undefined;
+  let documentWorker: PostgresJobWorker | undefined;
   let server: ServerType | undefined;
   let url: string | undefined;
   let demo: Demo | undefined;
 
-  if (config.ROLE !== "server") worker = assembly.createWorker();
+  if (config.ROLE !== "server") {
+    worker = assembly.createWorker();
+    documentWorker = assembly.createDocumentWorker();
+  }
   if (config.ROLE !== "worker") {
     const app = createApp(assembly.runtime, { closing: closing.signal, ...(widget === undefined ? {} : { widget }) });
     const port = await new Promise<number>((resolve, reject) => {
@@ -53,6 +57,7 @@ export async function start(config: Config, { origins = [], widget, business = b
   }
   if (config.DATABASE_URL === undefined && worker !== undefined && url !== undefined) demo = await seedDemo(assembly, worker, [url, ...origins], business);
   worker?.start();
+  documentWorker?.start();
 
   let stopped: Promise<void> | undefined;
   const stop = async (): Promise<void> => {
@@ -60,7 +65,7 @@ export async function start(config: Config, { origins = [], widget, business = b
     closing.abort();
     // New requests are refused first, then the jobs end, and the database closes last.
     if (server !== undefined) await close(server);
-    await worker?.stop();
+    await Promise.all([worker?.stop(), documentWorker?.stop()]);
     await db.close();
   };
   return { ...(url === undefined ? {} : { url }), ...(demo === undefined ? {} : { demo }), stop: () => (stopped ??= stop()) };

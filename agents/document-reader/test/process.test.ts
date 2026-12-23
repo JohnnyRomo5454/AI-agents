@@ -168,6 +168,11 @@ describe("the same thing twice", () => {
     expect(await w.exported()).toHaveLength(2);
   });
 
+  it("with nowhere to send it, it stays approved", async () => {
+    const w = await world({ sinks: () => [] });
+    expect(await w.process(pdfOf())).toMatchObject({ status: "approved", warnings: [] });
+  });
+
   it("a sink that stays down leaves it approved, and it can be sent again", async () => {
     let isDown = true;
     const accounting: DocumentSink = {
@@ -209,7 +214,9 @@ describe("two hundred documents at once", () => {
     await Promise.all([documents.stop(), chat.stop()]);
 
     expect(answeredWithDocumentsWaiting).toBeGreaterThan(100);
-    expect(await spent()).toBeLessThanOrEqual(0.3);
+    // Documents stop at their part of the budget, so there is still money to answer a person.
+    expect(await spent()).toBeLessThanOrEqual(0.21);
+    expect(await w.storage.reserveBudget(w.tenantId, 0.05)).not.toBeNull();
     const waiting = (await w.all()).filter(({ status }) => status === "processing" || status === "received");
     expect(waiting.length).toBeGreaterThan(0);
     expect(waiting.length).toBeLessThan(200);

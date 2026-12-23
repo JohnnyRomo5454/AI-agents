@@ -3,7 +3,7 @@ import type { AgentBlueprint, ModelProvider, TenantId, Tool } from "@ai-agents/c
 import type { ModelPrices } from "@ai-agents/core";
 import type { Knowledge, Tunings } from "@ai-agents/knowledge";
 import type { PostgresJobWorker } from "@ai-agents/storage";
-import type { Assembly, ToolHelp } from "../create.ts";
+import type { Assembly, DocumentParts, ToolHelp } from "../create.ts";
 import { widgetKey } from "../http/widget.ts";
 import { hashPassword } from "../secrets.ts";
 
@@ -18,6 +18,8 @@ export interface DemoBusiness {
   documents: () => NewDocument[];
   tools: (help: ToolHelp) => Tool[];
   model: () => ModelProvider;
+  /** When it also sends documents to be read. */
+  reader?: () => DocumentParts;
   prices: ModelPrices;
   tunings: Tunings;
 }

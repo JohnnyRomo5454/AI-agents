@@ -18,6 +18,8 @@
     "@ai-agents/channels": "*",
     "@ai-agents/contracts": "*",
     "@ai-agents/core": "*",
+    "@ai-agents/document-reader": "*",
+    "@ai-agents/documents": "*",
     "@ai-agents/guards": "*",
     "@ai-agents/knowledge": "*",
     "@ai-agents/models": "*",

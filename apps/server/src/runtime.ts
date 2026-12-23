@@ -1,15 +1,23 @@
 import { AppError, type Channel, type ChannelName, type Clock, type Conversation, type Guards, type TenantId } from "@ai-agents/contracts";
 import type { AgentEngine, ToolRegistry } from "@ai-agents/agent-engine";
+import type { DocumentProcess, DocumentReview } from "@ai-agents/documents";
 import { TelegramChannel, WebChannel, WhatsAppChannel } from "@ai-agents/channels";
 import type { Alerts, IdGenerator, Logger } from "@ai-agents/core";
 import type { ChannelConnection, PostgresStorage, ServerStore, StoredMessage } from "@ai-agents/storage";
 import { decryptSecrets, type TokenSource } from "./secrets.ts";
 import type { Settings } from "./settings.ts";
 
+export interface Documents {
+  reader: DocumentProcess;
+  review: DocumentReview;
+}
+
 /** Everything the server and the worker share. They keep nothing else in memory, so there can be many of them. */
 export interface Runtime {
   storage: PostgresStorage;
   engine: AgentEngine;
+  /** Undefined when this server does not read documents. */
+  documents?: Documents;
   /** The same registry of the engine: what a tool does decides whether an answer can still be started again. */
   tools: ToolRegistry;
   guards: Guards;

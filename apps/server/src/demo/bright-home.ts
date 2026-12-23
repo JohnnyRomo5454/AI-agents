@@ -1,4 +1,6 @@
-/** The business of `npm run dev`: the support agent of Bright Home, an invented company. */
+/** The business of `npm run dev`: Bright Home, an invented company, with its support agent and its document reader. */
+import { definitions } from "@ai-agents/document-reader";
+import { mockReader } from "@ai-agents/document-reader/mock";
 import { createSupportTools } from "@ai-agents/support";
 import {
   BRIGHT_HOME,
@@ -22,6 +24,7 @@ export const brightHome: DemoBusiness = {
     brightHomeDocuments.map(({ file, title, collection, type, validUntil }) => ({ title, collection, type, content: brightHomeContent(file), ...(validUntil === undefined ? {} : { validUntil }) })),
   tools: ({ clock, countAttempt }) => createSupportTools({ orders: brightHomeOrders(clock), crm: new MemoryCrm(), countAttempt, timeZone: TIME_ZONE }),
   model: supportModel,
+  reader: () => ({ definitions, model: mockReader(definitions), policy: () => ({ mode: "auto", defaultCurrency: "USD" }) }),
   prices: brightHomePrices,
   tunings: brightHomeTunings,
 };

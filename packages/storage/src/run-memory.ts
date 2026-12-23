@@ -154,7 +154,8 @@ const usd = (amount: number): string => {
   return String(amount);
 };
 
-export function budgetIn(run: InTransaction): ReserveBudget {
+/** `share`: the part of the daily budget that this use may reach, so that what is left is for the others. */
+export function budgetIn(run: InTransaction, share = 1): ReserveBudget {
   return async (tenantId, estimatedUsd) => {
     const estimate = usd(estimatedUsd);
     const day = await run(tenantId, async (tenant) => {
@@ -164,9 +165,10 @@ export function budgetIn(run: InTransaction): ReserveBudget {
       const { count } = await tenant.query(
         `update daily_spending s set spent_usd = s.spent_usd + $3::numeric
          from tenants t
-         where s.tenant_id = $1 and s.day = $2::date and t.tenant_id = $1 and s.spent_usd + $3::numeric <= t.daily_budget_usd`,
+         where s.tenant_id = $1 and s.day = $2::date and t.tenant_id = $1 and s.spent_usd + $3::numeric <= t.daily_budget_usd * $4::numeric`,
         today,
         estimate,
+        share,
       );
       return count > 0 ? today : null;
     });

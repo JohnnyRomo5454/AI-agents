@@ -23,6 +23,8 @@ export interface Settings {
   secureCookies: boolean;
   /** How often an open stream looks for new events. */
   streamPollMs: number;
+  /** The most of the daily budget that reading documents can use. The rest is for answering people. */
+  documentsBudgetShare: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -35,4 +37,5 @@ export const DEFAULT_SETTINGS: Settings = {
   trustProxy: false,
   secureCookies: true,
   streamPollMs: 300,
+  documentsBudgetShare: 0.7,
 };

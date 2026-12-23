@@ -80,6 +80,11 @@ export class PostgresStorage implements Storage {
     this.documents = documentStoreIn(run);
   }
 
+  /** A budget that stops at this part of the day's: for work that can wait, such as reading documents. */
+  reserveBudgetUpTo(share: number): ReserveBudget {
+    return budgetIn((tenantId, work) => this.#run(tenantId, work), share);
+  }
+
   forTenant<T>(tenantId: TenantId, work: (store: TenantStore) => Promise<T>): Promise<T> {
     return this.#run(tenantId, (tenant) => work(this.#storeOf(tenant)));
   }
