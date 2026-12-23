@@ -48,6 +48,8 @@ export type DocumentStatus =
 
 export interface ProcessedDocument {
   id: string;
+  /** The conversation it arrived in. Deleting the data of that person deletes the document too. */
+  conversationId?: string;
   fileName: string;
   type: string;
   status: DocumentStatus;

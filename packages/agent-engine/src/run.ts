@@ -1,8 +1,11 @@
 import { createHash } from "node:crypto";
 import {
   AppError,
+  type ActionOutcome,
+  type ActionRecord,
   type AgentEvent,
   type Citation,
+  type ConversationRef,
   type ErrorCode,
   type HandoffReason,
   type Language,
@@ -19,7 +22,6 @@ import { z } from "zod";
 import { append, fitHistory, repairHistory, textOf } from "./context.ts";
 import { asksForPerson, readReply, sensitiveTopic } from "./customer-words.ts";
 import { readSearch, unansweredInARow } from "./knowledge-signal.ts";
-import type { ActionOutcome, ActionRecord, ConversationRef } from "./ports.ts";
 import { REQUEST_HUMAN, type RegisteredTool } from "./registry.ts";
 import { Spending } from "./spending.ts";
 import { buildSystemPrompt } from "./system-prompt.ts";
