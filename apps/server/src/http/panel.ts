@@ -115,7 +115,7 @@ export function panelRoutes(routes: Routes, runtime: Runtime): void {
         messages: messages.map(({ id, author, text, citations, createdAt }) => ({ id, author, text, citations, createdAt })),
         unsent: (await server.deliveries.unsent(conversation.id)).map(({ messageId, part, status, reason }) => ({ messageId, part, status, reason: reason ?? null })),
         summary: {
-          asked: messages.find(({ author, text }) => author === "customer" && text !== "")?.text ?? null,
+          asked: messages.findLast(({ author, text }) => author === "customer" && text !== "")?.text ?? null,
           actions: steps.filter(({ kind, name }) => kind === "tool" && name !== "search_knowledge").map(({ name, ok, startedAt }) => ({ tool: name, ok, at: startedAt })),
           unanswered: unanswered.map(({ question }) => question),
         },

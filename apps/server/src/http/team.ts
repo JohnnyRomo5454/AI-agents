@@ -134,13 +134,13 @@ export function teamRoutes(routes: Routes, runtime: Runtime): void {
     },
   );
 
-  routes.add({ method: "get", path: "/v1/panel/api-keys", summary: "API keys of the business", door: "staff" }, async (context) => {
+  routes.add({ method: "get", path: "/v1/panel/api-keys", summary: "API keys of the business", door: "staff", answer: answers.apiKeys }, async (context) => {
     const { tenantId } = await authorize(runtime, context, "admin");
     const keys = await storage.forServer(tenantId, (_, server) => server.apiKeys.list());
     return { keys: keys.map(({ id, name, scopes, createdAt, revokedAt }) => ({ id, name, scopes, createdAt, revokedAt: revokedAt ?? null })) };
   });
 
-  routes.add({ method: "post", path: "/v1/panel/api-keys", summary: "Creates an API key. It is shown only once", door: "staff", body: keyBody, status: 201 }, async (context, { body }) => {
+  routes.add({ method: "post", path: "/v1/panel/api-keys", summary: "Creates an API key. It is shown only once", door: "staff", body: keyBody, answer: answers.newApiKey, status: 201 }, async (context, { body }) => {
     const { tenantId } = await authorize(runtime, context, "admin");
     const [id, secret] = [token().replace(/\W/g, "").slice(0, 16), token()];
     await storage.forServer(tenantId, (_, server) => server.apiKeys.create({ id, name: body.name, keyHash: sha256(secret), scopes: body.scopes }));
