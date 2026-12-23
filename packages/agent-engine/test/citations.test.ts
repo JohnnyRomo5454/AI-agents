@@ -70,13 +70,14 @@ describe("citations", () => {
     }
   });
 
-  it("the tool knows what the customer has written", async () => {
+  it("the tool knows what the customer has written, and what the agent may read", async () => {
     const seen: (readonly string[])[] = [];
     const { engine, input } = setup([search, { text: "Ok" }], {
-      tools: { search_docs: { run: async (_, { customerMessages }) => void seen.push(customerMessages) } },
+      tools: { search_docs: { run: async (_, { customerMessages, collections }) => void seen.push(customerMessages, collections) } },
+      blueprint: { collections: ["public"] },
     });
     const history: ModelMessage[] = [{ role: "user", parts: [{ type: "text", text: "Are you open on Mondays?" }] }, { role: "assistant", text: "Yes", toolCalls: [] }];
     await play(engine.run(input("And on Sundays?", { history })));
-    expect(seen).toEqual([["Are you open on Mondays?", "And on Sundays?"]]);
+    expect(seen).toEqual([["Are you open on Mondays?", "And on Sundays?"], ["public"]]);
   });
 });

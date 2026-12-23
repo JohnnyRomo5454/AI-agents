@@ -811,6 +811,7 @@ export class Run implements AgentRun {
             idempotencyKey: key,
             clock,
             signal,
+            collections: this.#input.blueprint.collections,
             customerMessages: [...this.#history, ...this.messages].filter(({ role }) => role === "user").map(textOf),
             cite: this.#citations.cite,
           }),

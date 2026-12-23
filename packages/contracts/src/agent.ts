@@ -26,6 +26,8 @@ export interface ToolContext {
   idempotencyKey: string;
   clock: Clock;
   signal: AbortSignal;
+  /** The knowledge that this agent may read, from its blueprint. The model cannot ask for another one. */
+  collections: readonly string[];
   /** What the customer has written in this conversation, oldest first. The last one is what they want now. */
   customerMessages: readonly string[];
   /**
