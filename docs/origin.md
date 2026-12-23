@@ -15,11 +15,18 @@ Small utilities are copied, not imported, so each repository can be cloned and s
 | `opt-out.ts` | `messaging/guard.ts` | `newText` and `isOptOut`. "Dar de baja mi cita" cancels a visit and is no longer an opt-out |
 | `contacts.ts` | `messaging/guard.ts` | Grew from `withoutContactData`: also masks, knows local phones, and skips UUIDs and dates |
 
+In other packages:
+
+| Here | There | What changed |
+|---|---|---|
+| `packages/core/src/figures.ts` and `packages/guards/src/output.ts` | `hasUnknownNumber`, in `src/core/messaging/guard.ts` | The idea, written again. It compared numbers; here a figure has a kind and a value, so "3 PM" is "15:00", and it must belong to what the sentence says |
+| `packages/guards/src/claims.ts` | `draftProblem`, in the same file | The idea, written again. There it reviewed a draft for one lead; here it compares with what the tools really did |
+
 Their tests came along, adapted to the new behavior.
 
 ## Left there on purpose
 
-- `draftProblem`, `hasUnknownNumber` and `safeValue`: they are output checks, and here those belong to `packages/guards`.
+- `safeValue`: it cleans values for a template, and nothing here has templates.
 - `yesOrNo`: approvals here need to tell "yes" from "yes, but at 5". It belongs to `packages/agent-engine`.
 - `queue.ts` and `schedule.ts`: here jobs live in Postgres.
 - `csv.ts`, `money.ts` and `template.ts`: nothing uses them yet.

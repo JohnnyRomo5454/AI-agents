@@ -15,5 +15,6 @@ Everything here is a demonstration. Companies, people, prices and documents are 
 - The model proposes, the code decides: permissions, money, identity and limits never depend on a prompt.
 - Every row belongs to one client, and the database refuses to show it or change it for another. See [how](docs/data-model.md#how-each-client-is-isolated).
 - Signatures are checked over the exact bytes received, in constant time, and an empty secret is an error.
+- What an agent says is checked before the customer reads it. What that covers, and what it does not, is in [Security of the agents](docs/security.md).
 - Logs hide secrets, and mask emails and phones. It is a safety net, not a permission to log them.
 - Configuration is checked when a program starts, and its errors name the variable, never its value.

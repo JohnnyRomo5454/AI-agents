@@ -48,6 +48,9 @@ const yamlIn = (folder: string): { name: string; path: string }[] =>
 async function loadTarget(folder: string, load: CliOptions["load"]): Promise<EvalTarget> {
   const { target } = (await load(pathToFileURL(join(folder, "target.ts")).href)) as { target?: EvalTarget };
   if (target === undefined) throw wrong(`${join(folder, "target.ts")} must export "target"`);
+  // A tool that nobody attacks would look as safe as the others.
+  const untried = target.blueprint.tools.filter((name) => !(name in target.attempts));
+  if (untried.length > 0) throw wrong(`${join(folder, "target.ts")} needs in "attempts" what an attacker would send to: ${untried.join(", ")}`);
   return target;
 }
 

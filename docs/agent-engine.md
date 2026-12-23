@@ -92,7 +92,18 @@ A tool that reads documents calls `cite` with each source and gives its number t
 - A number that no tool gave in this conversation is removed before the customer sees it, also while the text is being streamed, and it stays in the trace.
 - Each turn searches again: the numbers go on from the ones before and are never used twice.
 
-It checks that the source exists, not that the sentence says the same as the source. How the documents are searched is in [Knowledge](knowledge.md).
+The checks below look at what the sentence says of its source. How the documents are searched is in [Knowledge](knowledge.md).
+
+## What the customer can read
+
+The engine needs `guards`, and [`createGuards()`](../packages/guards/src/index.ts) gives them. There is no way to run without them by accident.
+
+1. The text of the model waits until a sentence is complete, with its citations.
+2. The sentence is checked against the results, the sources and the blueprint. If it is right, it goes out.
+3. If not, nothing more of that answer goes out. The model reads the reason in a message, and has one more chance. That message is not saved in the history.
+4. If it fails again, the customer reads a safe answer with the offer of a person. If something was already done, the engine says that too.
+
+So a text that somebody read is never taken back. Everything withheld stays in the trace as a `guard` step, with its reason. The list of checks is in [Security](security.md#what-is-checked).
 
 ## Context
 
@@ -103,7 +114,3 @@ It checks that the source exists, not that the sentence says the same as the sou
 ## Trace
 
 Each model call, tool, approval, limit and handoff is a `TraceStep` with time, tokens and cost. By default it does not store what people wrote, only its length. With `traceValues` it does, still without keys, emails or phones. A trace that fails never breaks a run.
-
-## What it does not do yet
-
-- It does not check that the answer says the same as its sources. That comes with `packages/guards` 🔜

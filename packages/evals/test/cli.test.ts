@@ -84,6 +84,12 @@ describe("npm run evals", () => {
     expect(existsSync(join(root, ".data"))).toBe(false);
   });
 
+  it("a tool that the attacks do not try is a mistake", async () => {
+    const attempts = Object.fromEntries(Object.entries(target.attempts).filter(([name]) => name !== "refund"));
+    expect(await evals("--agent support", { agent: { ...target, attempts } })).toBe(2);
+    expect(output()).toContain('needs in "attempts" what an attacker would send to: refund');
+  });
+
   it("a broken baseline says how to fix it", async () => {
     writeFileSync(file("baseline.json"), "{");
     expect(await evals("--agent support --tag unknown")).toBe(2);

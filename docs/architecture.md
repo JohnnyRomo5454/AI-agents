@@ -42,7 +42,7 @@ packages/
   channels/       web, whatsapp, telegram
   voice/          Voice gateway, simulator, retell, vapi
   connectors/     Calendar, CRM, sheets, accounting, MCP
-  evals/          Runner and checks
+  evals/          Runner, checks and the attacks that every agent must stop
 agents/
   support/        Agent 1: answers from the documents of the business
   receptionist/   Agent 2: answers the phone and books
@@ -70,7 +70,7 @@ Two packages of the same level talk only through a contract. The linter enforces
 3. The worker takes the job. If a person is attending the conversation, it stops here.
 4. The engine loads the blueprint version of the conversation and its recent messages, and runs the loop inside its limits.
 5. Tools with approval stop the run. The exact input is stored, and that same input runs once it is approved.
-6. The output guards check the answer: real citations, no invented prices, no data of others.
+6. The output guards check each sentence before anybody reads it: its citations, its figures, and nothing internal. What fails gets one chance to be corrected, and then a safe answer.
 7. The answer is saved and sent with an idempotency key. Cost and trace are recorded.
 
 The web channel follows the same steps, but the client also receives the events live.
@@ -91,8 +91,8 @@ The web channel follows the same steps, but the client also receives the events 
 | Text | Trust | Treatment |
 |---|---|---|
 | Blueprint and code | Trusted | Goes in `system` |
-| Customer messages | Not trusted | Goes in `user`. Never changes permissions |
-| Documents, web pages, tool results | Not trusted | Marked as data. Instructions inside them are ignored |
-| Model output | Not trusted | Validated by code before running or sending anything |
+| Customer messages | Not trusted | Cleaned, and goes in `user`. Never changes permissions, and never supports a price |
+| Documents, web pages, tool results | Not trusted | Marked as data. A text that gives orders supports nothing |
+| Model output | Not trusted | Validated by code before running or showing anything |
 
-The model proposes. Code decides permissions, money, identity and limits.
+The model proposes. Code decides permissions, money, identity and limits. What is protected, how, and what is not: [Security](security.md).
