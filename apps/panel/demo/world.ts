@@ -2,6 +2,9 @@
  * The server of the demo of the panel: two invented businesses, their month of activity, and fake providers in
  * place of WhatsApp and Telegram, so nothing leaves the machine and no key is needed.
  */
+import { randomBytes } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
 import { serve, type ServerType } from "@hono/node-server";
 import { FakeTelegram, FakeWhatsApp } from "@ai-agents/channels/testing";
 import type { TenantId } from "@ai-agents/contracts";
@@ -155,6 +158,16 @@ export async function openWorld({ databaseUrl, folder, serverSecret, logLevel = 
     },
     close: () => db.close(),
   };
+}
+
+/** The secret of a database that lives in a folder is kept next to it: what it encrypted must open again. */
+export async function folderSecret(folder: string): Promise<string> {
+  const file = `${folder}.secret`;
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(file, randomBytes(32).toString("base64url"), { flag: "wx", mode: 0o600 }).catch((error: unknown) => {
+    if ((error as { code?: string }).code !== "EEXIST") throw error;
+  });
+  return readFile(file, "utf8");
 }
 
 /** The same password for all of them: they only exist in the demo. */

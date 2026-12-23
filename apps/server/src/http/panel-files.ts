@@ -1,4 +1,7 @@
 /** The built panel at /panel/. Its screens are addresses inside it, so an unknown one gets the page itself. */
+import { existsSync } from "node:fs";
+import { readFile, readdir } from "node:fs/promises";
+import { join, relative, sep } from "node:path";
 import type { Hono } from "hono";
 import type { AppEnv } from "./routes.ts";
 
@@ -11,6 +14,18 @@ const TYPES: Record<string, string> = {
   woff2: "font/woff2",
   json: "application/json",
 };
+
+/** What a build left in a folder, by path inside it. Undefined when the panel was not built. */
+export async function readPanel(folder: string): Promise<Map<string, Uint8Array> | undefined> {
+  if (!existsSync(join(folder, "index.html"))) return undefined;
+  const files = new Map<string, Uint8Array>();
+  for (const entry of await readdir(folder, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const path = join(entry.parentPath, entry.name);
+    files.set(relative(folder, path).split(sep).join("/"), await readFile(path));
+  }
+  return files;
+}
 
 export function servePanel(app: Hono<AppEnv>, files: ReadonlyMap<string, Uint8Array>): void {
   app.get("/panel", (context) => context.redirect("/panel/"));

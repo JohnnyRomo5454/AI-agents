@@ -16,6 +16,8 @@ export const configSchema = logConfigSchema.extend({
   SECURE_COOKIES: flag.optional(),
   /** Where `npm run build:widget` leaves it. */
   WIDGET_FILE: z.string().default(fileURLToPath(new URL("../../widget/dist/widget.js", import.meta.url))),
+  /** Where `npm run build --workspace @ai-agents/panel` leaves it. */
+  PANEL_DIR: z.string().default(fileURLToPath(new URL("../../panel/dist", import.meta.url))),
 });
 
 export type Config = z.output<typeof configSchema>;

@@ -1,5 +1,8 @@
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { readConfig, start } from "../src/index.ts";
+import { readConfig, readPanel, start } from "../src/index.ts";
 
 describe("starting the programs", () => {
   it("starts everything without accounts, converses over HTTP and stops", async () => {
@@ -20,6 +23,25 @@ describe("starting the programs", () => {
       await expect(stream.text()).resolves.toContain("event: message");
     } finally {
       await running.stop();
+    }
+  }, 60_000);
+
+  it("gives the built panel at /panel/, and its page for the addresses inside it", async () => {
+    const folder = await mkdtemp(join(tmpdir(), "panel-"));
+    await mkdir(join(folder, "assets"));
+    await writeFile(join(folder, "index.html"), "<title>Panel</title>");
+    await writeFile(join(folder, "assets", "app.js"), "export {};");
+    const running = await start(readConfig({ PORT: "0", LOG_LEVEL: "error" }), { panel: (await readPanel(folder)) ?? new Map() });
+    try {
+      const get = (path: string) => fetch(`${running.url}${path}`);
+      expect(await (await get("/panel/inbox")).text()).toBe("<title>Panel</title>");
+      expect((await get("/panel/assets/app.js")).headers.get("content-type")).toContain("javascript");
+      expect((await get("/panel/assets/gone.js")).status).toBe(404);
+      expect((await get("/panel")).url).toContain("/panel/");
+      expect(await readPanel(join(folder, "assets"))).toBeUndefined();
+    } finally {
+      await running.stop();
+      await rm(folder, { recursive: true, force: true });
     }
   }, 60_000);
 

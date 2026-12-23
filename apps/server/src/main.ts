@@ -2,6 +2,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { toAppError } from "@ai-agents/core";
 import { readConfig } from "./config.ts";
+import { readPanel } from "./http/panel-files.ts";
 import { start } from "./start.ts";
 
 const print = (line = ""): void => console.log(line);
@@ -9,10 +10,12 @@ const print = (line = ""): void => console.log(line);
 try {
   const config = readConfig();
   const widget = existsSync(config.WIDGET_FILE) ? readFileSync(config.WIDGET_FILE, "utf8") : undefined;
-  const running = await start(config, widget === undefined ? {} : { widget });
+  const panel = await readPanel(config.PANEL_DIR);
+  const running = await start(config, { ...(widget === undefined ? {} : { widget }), ...(panel === undefined ? {} : { panel }) });
   const { url, demo } = running;
 
   print(url === undefined ? "The worker is running." : `\nListening on ${url}  (API: ${url}/v1/openapi.json)`);
+  if (url !== undefined && panel !== undefined) print(`The panel: ${url}/panel/`);
   if (demo !== undefined) {
     print(`
 Demo business "Bright Home", with a mock model and nothing to pay. The website with the widget is in: npm run demo:support

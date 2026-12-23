@@ -30,11 +30,13 @@ export interface StartOptions {
   origins?: readonly string[];
   /** The built widget. */
   widget?: string;
+  /** The built panel, by path inside it. */
+  panel?: ReadonlyMap<string, Uint8Array>;
   /** The one of the demo. */
   business?: DemoBusiness;
 }
 
-export async function start(config: Config, { origins = [], widget, business = brightHome }: StartOptions = {}): Promise<Running> {
+export async function start(config: Config, { origins = [], widget, panel, business = brightHome }: StartOptions = {}): Promise<Running> {
   const { db, assembly, logger } = await boot(config, business);
   const closing = new AbortController();
   let worker: PostgresJobWorker | undefined;
@@ -48,7 +50,7 @@ export async function start(config: Config, { origins = [], widget, business = b
     documentWorker = assembly.createDocumentWorker();
   }
   if (config.ROLE !== "worker") {
-    const app = createApp(assembly.runtime, { closing: closing.signal, ...(widget === undefined ? {} : { widget }) });
+    const app = createApp(assembly.runtime, { closing: closing.signal, ...(widget === undefined ? {} : { widget }), ...(panel === undefined ? {} : { panel }) });
     const port = await new Promise<number>((resolve, reject) => {
       server = serve({ fetch: app.fetch, port: config.PORT }, (info) => resolve(info.port));
       server.once("error", reject);

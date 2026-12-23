@@ -23,6 +23,7 @@
     "dev": "node apps/server/src/main.ts",
     "demo:support": "npm run start --workspace @ai-agents/demo-site",
     "demo:receptionist": "npm run demo:page --workspace @ai-agents/receptionist",
+    "build:panel": "npm run build --workspace @ai-agents/panel",
     "demo:panel": "npm run demo:panel --workspace @ai-agents/panel",
     "seed": "npm run seed --workspace @ai-agents/panel",
     "build:widget": "npm run build --workspace @ai-agents/widget",
