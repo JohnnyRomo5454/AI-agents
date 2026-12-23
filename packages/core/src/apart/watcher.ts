@@ -1,4 +1,4 @@
-/** Ends the process of a reader that takes too much memory, or that stayed alone because the server is gone. */
+/** Ends a process that takes too much memory, or that stayed alone because the server is gone. */
 import { workerData } from "node:worker_threads";
 
 export interface WatcherInput {

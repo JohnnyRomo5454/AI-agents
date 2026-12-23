@@ -6,7 +6,8 @@
   "license": "UNLICENSED",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./apart": "./src/apart/index.ts"
   },
   "dependencies": {
     "@ai-agents/contracts": "*",
