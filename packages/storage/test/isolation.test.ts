@@ -47,6 +47,8 @@ async function fill(tenantId: TenantId) {
     await server.apiKeys.create({ id: "k1", name: "key", keyHash: "hash", scopes: [] });
     await server.limits.hit("visitor:x", 60_000);
   });
+  await t.storage.calls.open(tenantId, { callId: "c1", agentId: "support", from: "secret", to: "", language: "en", startedAt: at });
+  await t.storage.calls.begin(tenantId, "c1", { toolCallId: "t1", tool: "book_visit", input: "secret", at, turn: 0 });
   await t.admin("update jobs set status = 'dead', finished_at = $2::timestamptz, last_error = 'x' where id = $1", [jobId, at]);
   const [knowledge] = await t.admin<{ document_id: string; id: string }>("select document_id, id from knowledge_chunks where tenant_id = $1", [tenantId]);
   return { conversationId, jobId, messageId, actionKey: action.key, documentId: `${tenantId}:doc`, sourceId: knowledge?.document_id ?? "", chunkId: knowledge?.id ?? "" };
@@ -137,6 +139,7 @@ describe("one tenant with the ids of another", () => {
       else expect(nothing, String(attempt)).toContain(result);
     }
 
+    expect(await t.storage.calls.get(mine, "c1")).toBeNull();
     expect(await t.storage.approvals.get(ref)).toBeNull();
     expect(await t.storage.approvals.take(ref, "a")).toBeNull();
     await expect(t.storage.approvals.set(ref, { id: "b", tool: "x", by: "staff", description: "x", input: {}, expiresAt: at })).rejects.toMatchObject({ code: "not_found" });

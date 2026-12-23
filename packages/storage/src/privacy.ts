@@ -2,14 +2,17 @@ import type { TenantStore } from "@ai-agents/contracts";
 import { iso, type Tenant } from "./tenant.ts";
 
 /** Tables with rows of one conversation. A test compares this list with the database. */
-export const OF_A_CONVERSATION = ["messages", "history", "actions", "trace_steps", "jobs", "documents", "deliveries", "conversation_events"] as const;
+export const OF_A_CONVERSATION = ["messages", "history", "actions", "trace_steps", "jobs", "documents", "deliveries", "conversation_events", "call_requests", "calls"] as const;
 
 export function privacyOf(tenant: Tenant): TenantStore["privacy"] {
   return {
     eraseCustomer: async (channel, channelUserId) => {
       // While they are locked, nobody can add anything to them. What arrives later finds no conversation.
       const { rows } = await tenant.query<{ id: string }>(
-        "select id from conversations where tenant_id = $1 and channel = $2 and channel_user_id = $3 order by id for update",
+        // Each call is a conversation of its own, and what they have in common is the phone.
+        `select id from conversations
+         where tenant_id = $1 and channel = $2 and (channel_user_id = $3 or (channel = 'voice' and customer ->> 'phone' = $3))
+         order by id for update`,
         channel,
         channelUserId,
       );

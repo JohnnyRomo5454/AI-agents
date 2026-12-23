@@ -3,6 +3,7 @@ import {
   AppError,
   type ActionLedger,
   type ApprovalStore,
+  type CallStore,
   type Clock,
   type ReserveBudget,
   type Storage,
@@ -13,6 +14,7 @@ import {
 import { toAppError, type IdGenerator, type Logger } from "@ai-agents/core";
 import { z } from "zod";
 import { agentsOf, type BlueprintCatalog } from "./agents.ts";
+import { callsIn } from "./calls.ts";
 import { conversationsOf, historyOf, messagesOf } from "./conversations.ts";
 import type { Database, Sql } from "./database.ts";
 import { documentsOf } from "./documents.ts";
@@ -59,6 +61,8 @@ export class PostgresStorage implements Storage {
   readonly ledger: ActionLedger;
   readonly reserveBudget: ReserveBudget;
   readonly trace: TraceSink;
+  /** What the voice gateway needs somebody to remember. */
+  readonly calls: CallStore;
   readonly #options: StorageOptions;
 
   constructor(options: StorageOptions) {
@@ -68,6 +72,7 @@ export class PostgresStorage implements Storage {
     this.ledger = ledgerIn(run);
     this.reserveBudget = budgetIn(run);
     this.trace = traceIn(run);
+    this.calls = callsIn(run);
   }
 
   forTenant<T>(tenantId: TenantId, work: (store: TenantStore) => Promise<T>): Promise<T> {
