@@ -140,12 +140,28 @@ describe("every screen", () => {
 describe("the numbers of the home screen", () => {
   it("are the ones of the database, and each one leads to its list", async () => {
     const page = await signIn("Bright Home · Owner");
-    const [counted] = await rows<{ conversations: number; unanswered: number }>(
-      `select (select count(*)::int from conversations where tenant_id = 'bright-home' and created_at >= now() - interval '30 days') as conversations,
-              (select count(distinct topic)::int from unanswered_questions where tenant_id = 'bright-home' and resolved_at is null) as unanswered`,
+    // The last 30 days: today and the 29 before it, by the calendar in UTC.
+    const since = "(date_trunc('day', now() at time zone 'utc') - interval '29 days') at time zone 'utc'";
+    const [counted] = await rows<{ conversations: number; unanswered: number; cost: string }>(
+      `select (select count(*)::int from conversations where tenant_id = 'bright-home' and created_at >= ${since}) as conversations,
+              (select count(distinct topic)::int from unanswered_questions where tenant_id = 'bright-home' and resolved_at is null and asked_at >= ${since}) as unanswered,
+              (select sum(cost_usd) from costs where tenant_id = 'bright-home' and at >= ${since}) as cost`,
     );
-    expect(await page.getByTestId("stat-conversations").textContent()).toBe(String(counted?.conversations));
-    expect(await page.getByTestId("stat-unanswered").textContent()).toBe(String(counted?.unanswered));
+    const shown = async (key: string) => (await page.getByTestId(`stat-${key}`).textContent()) ?? "";
+    expect(await shown("conversations")).toBe(String(counted?.conversations));
+    expect(await shown("unanswered")).toBe(String(counted?.unanswered));
+    expect(Number((await shown("cost")).replace("$", ""))).toBeCloseTo(Number(counted?.cost), 2);
+
+    const cost = await shown("cost");
+    await page.getByTestId("stat-cost").click();
+    await expect.poll(() => page.getByTestId("costs-total").textContent()).toBe(cost);
+
+    await open(page, "/");
+    const passed = Number(await shown("passed"));
+    await page.getByTestId("stat-passed").click();
+    await expect.poll(() => page.locator(".list li").count()).toBe(passed);
+
+    await open(page, "/");
     await page.getByTestId("stat-unanswered").click();
     await expect.poll(() => page.locator(".topics li").count()).toBe(counted?.unanswered);
   });
@@ -247,6 +263,23 @@ describe("two people at the same time", () => {
     await team.getByRole("alert").filter({ hasText: "changed after you saw it" }).waitFor();
     await team.getByRole("button", { name: "Discard changes" }).click();
     await expect.poll(() => field(team).inputValue()).toBe("Written by Dana");
+  });
+});
+
+describe("a conversation on a phone", () => {
+  it("is taken, answered and given back to the assistant", async () => {
+    const page = await signIn("Bright Home · Owner", { ...devices["iPhone 13"] });
+    await open(page, "/inbox?view=waiting");
+    await page.locator(".list .item").first().click();
+    await page.getByRole("button", { name: "Take over" }).click();
+    await page.getByText("You are attending").waitFor();
+    await page.getByRole("textbox", { name: "Your reply" }).fill("Hello, this is Dana. How can I help?");
+    await page.getByRole("button", { name: "Send" }).click();
+    await page.locator(".messages").getByText("Hello, this is Dana. How can I help?").waitFor();
+    await expect.poll(() => page.getByRole("textbox", { name: "Your reply" }).inputValue()).toBe("");
+    await page.getByRole("button", { name: "Give back to the assistant" }).click();
+    await page.getByText("Take over to write to the customer.").waitFor();
+    expect(await rows("select 1 from messages where text = 'Hello, this is Dana. How can I help?'")).toHaveLength(1);
   });
 });
 
