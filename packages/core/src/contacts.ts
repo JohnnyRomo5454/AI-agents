@@ -27,6 +27,13 @@ function replaceContacts(text: string, replace: { email: (found: string) => stri
     );
 }
 
+/** The phones of a text, and where each one starts. */
+export function findPhones(text: string): { text: string; at: number }[] {
+  return [...text.matchAll(PHONE)].flatMap(({ 0: found, 1: uuid, 2: date, index }) =>
+    uuid !== undefined || date !== undefined || !isPhone(found) ? [] : [{ text: found, at: index }],
+  );
+}
+
 /** "laura@example.test" -> "l***@example.test": enough to follow a case, not enough to write to the person. */
 export function maskEmail(email: string): string {
   // "%40" is how the @ travels in a URL.

@@ -4,6 +4,7 @@ export * from "./config.ts";
 export * from "./contacts.ts";
 export * from "./cost.ts";
 export * from "./errors.ts";
+export * from "./figures.ts";
 export * from "./ids.ts";
 export * from "./logger.ts";
 export * from "./opt-out.ts";

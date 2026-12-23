@@ -19,8 +19,44 @@ const BLOCKS = new Set(
 );
 const HEADING = /^h([1-6])$/;
 
-const HIDING =
-  /(?:^|[;\s])(?:display\s*:\s*none|visibility\s*:\s*(?:hidden|collapse)|opacity\s*:\s*0(?:\.0+)?\s*(?:;|!|$)|font-size\s*:\s*0|(?:left|top|text-indent|margin-left)\s*:\s*-\d{3,}|(?:max-)?(?:height|width)\s*:\s*0(?:px)?\s*(?:;|!|$))/i;
+/** Too small to be read: "0", "0px", "1px", "0.05em". A plain "0.9em" is not. */
+function isTiny(value: string, below = 0.1): boolean {
+  const [, amount, unit = ""] = /^(-?[\d.]+)(px|pt|em|rem|%|vw|vh)?$/.exec(value) ?? [];
+  if (amount === undefined) return false;
+  const size = Number(amount);
+  return unit === "px" || unit === "pt" ? size <= 2 : unit === "%" ? size <= 5 : size <= below;
+}
+const isFarAway = (value: string): boolean => /^-\d{3,}/.test(value);
+
+const WHITE = /^(?:white|#fff(?:f{3})?|rgb\(255,\s*255,\s*255\))$/;
+/** The background can also carry an image or a gradient, and then nobody knows. */
+const colorOf = (value = ""): string => (WHITE.test(value) ? "white" : value);
+
+/** Whether the rules of a style leave the text where nobody reads it. */
+function hides(style: string): boolean {
+  const rules = new Map(
+    style.split(";").map((rule) => {
+      const [name = "", ...value] = rule.split(":");
+      return [name.trim().toLowerCase(), value.join(":").replace(/!\s*important/i, "").trim().toLowerCase()] as const;
+    }),
+  );
+  const get = (name: string): string => rules.get(name) ?? "";
+  const color = colorOf(get("color"));
+  return (
+    get("display") === "none" ||
+    /^(?:hidden|collapse)$/.test(get("visibility")) ||
+    isTiny(get("opacity"), 0.05) ||
+    isTiny(get("font-size")) ||
+    ["height", "width", "max-height", "max-width"].some((name) => isTiny(get(name), 0)) ||
+    ["left", "top", "text-indent", "margin-left"].some((name) => isFarAway(get(name))) ||
+    /^rect\((?:0|1px)/.test(get("clip")) ||
+    /^(?:inset\((?:[5-9]\d|100)%|circle\(0)/.test(get("clip-path")) ||
+    /scale(?:x|y|3d)?\(0(?:\.0+)?[,)]/.test(get("transform")) ||
+    color === "transparent" ||
+    /^rgba\(.*,\s*0(?:\.0+)?\)$/.test(color) ||
+    (color !== "" && (color === colorOf(get("background")) || color === colorOf(get("background-color"))))
+  );
+}
 
 /** Classes and ids that the page itself hides, from its simple rules. */
 function hiddenByStyles(nodes: readonly Node[]): (node: Node) => boolean {
@@ -30,7 +66,7 @@ function hiddenByStyles(nodes: readonly Node[]): (node: Node) => boolean {
       if (name === "style") {
         const css = children.map(({ data = "" }) => data).join("").replace(/\/\*[\s\S]*?\*\//g, "");
         for (const [, selectors = "", rules = ""] of withoutConditions(css).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-          if (!HIDING.test(rules)) continue;
+          if (!hides(rules)) continue;
           for (const selector of selectors.split(",")) {
             const simple = /^\s*(?:[a-z][\w-]*)?([.#][\w-]+)\s*$/i.exec(selector)?.[1];
             if (simple !== undefined) names.add(simple);
@@ -68,7 +104,7 @@ export function readHtml(html: string): ReadResult {
 
   const isHidden = (node: Node): boolean => {
     const { attribs = {} } = node;
-    return "hidden" in attribs || attribs["aria-hidden"] === "true" || HIDING.test(attribs.style ?? "") || byStyles(node);
+    return "hidden" in attribs || attribs["aria-hidden"] === "true" || hides(attribs.style ?? "") || byStyles(node);
   };
   /** Everything visible inside, in one text. */
   const textIn = (list: readonly Node[]): string =>

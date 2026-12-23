@@ -1,4 +1,4 @@
-import { fold } from "@ai-agents/core";
+import { readFigures, sameFigure, type Figure } from "@ai-agents/core";
 import { askedWords, indexedWords } from "./words.ts";
 
 /** A sentence or a row: the smallest piece that says something, and what a citation quotes. */
@@ -42,36 +42,14 @@ export function quoteOf(statement: string): string {
   return text.slice(0, space > 0 ? space : MAX_QUOTE_CHARS);
 }
 
-const NUMBER = String.raw`\d+(?:[.,]\d+)*`;
-/** What is measured, in the words of both languages. */
-const FIGURES: readonly (readonly [string, RegExp])[] = [
-  ["money", new RegExp(String.raw`(?:[$€£]|usd|eur) ?(${NUMBER})|(${NUMBER}) ?(?:[€£$]|usd|eur|dollars?|dolares|euros?)(?![\p{L}])`, "gu")],
-  ["percent", new RegExp(String.raw`(${NUMBER}) ?(?:%|percent|por ciento)`, "gu")],
-  ["minutes", new RegExp(String.raw`(${NUMBER}) ?(?:minutes?|minutos?|min)\b`, "gu")],
-  ["hours", new RegExp(String.raw`(${NUMBER}) ?(?:hours?|horas?|hrs?|h)\b`, "gu")],
-  ["days", new RegExp(String.raw`(${NUMBER}) ?(?:(?:business|working|calendar) )?(?:days?|dias?)\b`, "gu")],
-  ["months", new RegExp(String.raw`(${NUMBER}) ?(?:months?|mes(?:es)?)\b`, "gu")],
-  ["years", new RegExp(String.raw`(${NUMBER}) ?(?:years?|anos?)\b`, "gu")],
-  ["time", /(\d{1,2}(?::\d{2})? ?(?:am|pm|a\. ?m\.|p\. ?m\.)|\d{1,2}:\d{2})/gu],
-];
-
-const plain = (figure: string): string => figure.replace(/[.,](?=\d{3}(?!\d))/g, "").replace(/[.,]0+$/, "").replace(/[ .]/g, "");
-
-/** By kind: "$1,200 in 3 days" has money 1200 and days 3. */
-function figuresIn(text: string): Map<string, Set<string>> {
-  const folded = fold(text);
-  const found = FIGURES.map(([kind, pattern]) => [kind, new Set([...folded.matchAll(pattern)].map(([, a, b]) => plain(a ?? b ?? "")))] as const);
-  return new Map(found.filter(([, values]) => values.size > 0));
-}
-
 const MIN_OVERLAP = 0.75;
-const UNITS = /\b(?:usd|eur|dollars?|dolares|euros?|percent|minutes?|minutos?|hours?|horas?|days?|dias?|months?|mes|meses|years?|anos?|am|pm)\b/g;
+/** Not compared: a code or a plain number says of what the statement speaks, and a link says nothing of its content. */
+const WITHOUT_VALUE: ReadonlySet<Figure["kind"]> = new Set(["code", "number", "link", "email"]);
 
 /** Of what a statement speaks, without its figures and without the titles of its table, that are in every row. */
 function subjectOf(statement: string): Omit<Claim, "figures"> {
   const values = statement.includes(" | ") ? statement.replace(/(^| \| )[^:|]+: /g, "$1") : statement;
-  const text = FIGURES.reduce((rest, [, pattern]) => rest.replace(pattern, " "), fold(values)).replace(UNITS, " ");
-  const all = [...stemsOf(text)];
+  const all = [...stemsOf(readFigures(values).rest)];
   return { words: new Set(all.filter((word) => !/\d/.test(word))), ids: new Set(all.filter((word) => /\d/.test(word))) };
 }
 
@@ -79,22 +57,23 @@ const isWithin = <T>(small: ReadonlySet<T>, big: ReadonlySet<T>): boolean => [..
 
 /** What is compared of a statement. Prepared once, because each one is compared with many. */
 export interface Claim {
-  figures: Map<string, Set<string>>;
+  figures: Figure[];
   words: Set<string>;
   ids: Set<string>;
 }
 
-export const claimOf = (statement: string): Claim => ({ figures: figuresIn(statement), ...subjectOf(statement) });
+export const claimOf = (statement: string): Claim => ({
+  figures: readFigures(statement).figures.filter(({ kind }) => !WITHOUT_VALUE.has(kind)),
+  ...subjectOf(statement),
+});
 
 /**
  * Whether two statements talk about the same thing with different figures. It compares words, so it only
  * recognizes the same language, and nothing that has no figures: "we work on Sundays" and "never on Sundays" pass.
  */
 export function contradicts(a: Claim, b: Claim): boolean {
-  const differs = [...a.figures].some(([kind, values]) => {
-    const others = b.figures.get(kind);
-    return others !== undefined && ![...values].some((value) => others.has(value));
-  });
+  const isSaidByBoth = (kind: Figure["kind"]): boolean => a.figures.some((one) => one.kind === kind && b.figures.some((other) => sameFigure(one, other)));
+  const differs = a.figures.some(({ kind }) => b.figures.some((other) => other.kind === kind) && !isSaidByBoth(kind));
   // "BH-102, 3 bedrooms" and "BH-103, 4 bedrooms" are two services, although all the other words are the same.
   if (!differs || (!isWithin(a.ids, b.ids) && !isWithin(b.ids, a.ids))) return false;
   const smallest = Math.min(a.words.size, b.words.size);
