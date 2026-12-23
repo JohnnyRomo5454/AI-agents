@@ -13,6 +13,8 @@ export interface Booking extends Slot {
   customerName: string;
   customerPhone?: string;
   customerEmail?: string;
+  /** For whoever goes: the address, how to enter. */
+  notes?: string;
   status: "confirmed" | "cancelled";
 }
 

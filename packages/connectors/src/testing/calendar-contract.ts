@@ -41,6 +41,7 @@ const visit = (date: string, time: string, service = "Cleaning"): Omit<Booking, 
   customerName: "Laura Gómez",
   customerPhone: "+1 (512) 555-0142",
   customerEmail: "laura@example.test",
+  notes: "12 Elm Street, the door on the left",
   startsAt: at(date, time),
   endsAt: new Date(Date.parse(at(date, time)) + (contractRules.services[service] ?? 0) * 60_000).toISOString(),
 });
