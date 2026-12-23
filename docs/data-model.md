@@ -93,7 +93,7 @@ Leases compare the clocks of the servers: they must be synchronized, as any serv
 
 Numbered SQL files, applied in order and in one transaction: if one fails, nothing changes. Several processes can start at once. There is no way back: a mistake is corrected with a new file, and a file that was already applied cannot change.
 
-They need a user who owns the database and can create roles. Nothing else needs an administrator.
+They need a user who owns the database and can create roles. Nothing else needs an administrator. Use Postgres 16 or newer: before it, that user would also see the jobs of every tenant when it connects by hand, because older versions cannot separate being a member of a role from having its permissions.
 
 ## Running it
 
