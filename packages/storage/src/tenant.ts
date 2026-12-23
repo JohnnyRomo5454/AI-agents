@@ -85,8 +85,9 @@ export async function readPage<Row, T>(tenant: Tenant, query: PageQuery<Row, T>)
     conditions.push(`(${sortAt}, ${sortId}) ${oldestFirst ? ">" : "<"} (${param(at)}::timestamptz, ${param(id)}::text)`);
   }
   const order = oldestFirst ? "asc" : "desc";
-  const { rows } = await tenant.query<Row & { sort_at: Date; sort_id: string }>(
-    `select ${select}, ${sortAt} as sort_at, ${sortId} as sort_id from ${from}
+  // As text: a `Date` would lose the microseconds, and with them the rows of the same millisecond.
+  const { rows } = await tenant.query<Row & { sort_at: string; sort_id: string }>(
+    `select ${select}, to_char(${sortAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as sort_at, ${sortId} as sort_id from ${from}
      where ${conditions.join(" and ")} order by ${sortAt} ${order}, ${sortId} ${order} limit ${limit + 1}`,
     ...params,
   );
@@ -94,7 +95,7 @@ export async function readPage<Row, T>(tenant: Tenant, query: PageQuery<Row, T>)
   const last = items.at(-1);
   const page: Page<T> = { items: items.map(map) };
   if (rows.length > limit && last !== undefined) {
-    page.nextCursor = Buffer.from(JSON.stringify([iso(last.sort_at), last.sort_id])).toString("base64url");
+    page.nextCursor = Buffer.from(JSON.stringify([last.sort_at, last.sort_id])).toString("base64url");
   }
   return page;
 }
