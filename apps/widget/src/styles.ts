@@ -120,7 +120,7 @@ svg { display: block; flex: none; }
 .toggle:hover { color: var(--ink); }
 .toggle svg { transition: transform .15s ease; }
 .toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
-.source { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 13.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.source { scroll-margin-block: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 13.5px; line-height: 1.45; overflow-wrap: anywhere; }
 .source + .source { margin-top: 6px; }
 .source.current { border-color: var(--accent-text); }
 .source b { font-weight: 650; }

@@ -1,4 +1,4 @@
-import { useId, useState } from "preact/hooks";
+import { useId, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Citation, Message } from "../protocol.ts";
 import type { Texts } from "../texts.ts";
 import { ArrowIcon } from "./icons.tsx";
@@ -15,7 +15,12 @@ export function Answer({ message, texts }: { message: Message; texts: Texts }) {
   const [isOpen, setOpen] = useState(false);
   const [current, setCurrent] = useState<number>();
   const id = useId();
+  const list = useRef<HTMLDivElement | null>(null);
   const sources = numbered(citations, text);
+  // It opens below, and often under the box where one writes.
+  useLayoutEffect(() => {
+    if (isOpen) (list.current?.querySelector(".current") ?? list.current)?.scrollIntoView({ block: "nearest" });
+  }, [isOpen, current]);
 
   const show = (number: number): void => {
     const again = isOpen && current === number;
@@ -51,7 +56,7 @@ export function Answer({ message, texts }: { message: Message; texts: Texts }) {
             <ArrowIcon />
             {texts.sources(sources.size)}
           </button>
-          <div id={id} hidden={!isOpen}>
+          <div id={id} ref={list} hidden={!isOpen}>
             {isOpen &&
               [...sources.values()].map(({ number, shown, title, locator, quote }) => (
                 <div class={`source ${number === current ? "current" : ""}`} dir="auto">

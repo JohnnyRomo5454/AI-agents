@@ -8,7 +8,7 @@ import { App } from "./view/app.tsx";
 declare global {
   interface Window {
     /** For the buttons of the page: `onclick="aiAgentsWidget.open()"`. */
-    aiAgentsWidget?: { open: () => void; close: () => void };
+    aiAgentsWidget?: { open: () => void; close: () => void; ask: (question: string) => void };
   }
 }
 
@@ -148,13 +148,16 @@ function mount(config: Config, nonce: string): void {
   });
   window.visualViewport?.addEventListener("resize", draw);
   window.visualViewport?.addEventListener("scroll", draw);
-  asked = toggle;
-  if (wanted !== undefined) toggle(wanted);
+  asked = (open, question) => {
+    toggle(open);
+    if (question !== undefined && question.trim() !== "") chat.send(question.trim());
+  };
+  for (const [open, question] of waiting) asked(open, question);
 }
 
 /** What the page asks before the widget is ready waits for it. */
-let wanted: boolean | undefined;
-let asked = (open: boolean): void => void (wanted = open);
+const waiting: [open: boolean, question?: string][] = [];
+let asked = (open: boolean, question?: string): void => void waiting.push(question === undefined ? [open] : [open, question]);
 
 if (window.aiAgentsWidget !== undefined) warn("The script is twice in this page. Only the first one counts.");
 else if (script === null) warn("The script could not find its own tag. Load it with a <script> in the page.");
@@ -165,7 +168,7 @@ else {
   );
   const { nonce } = script;
   if (config !== undefined) {
-    window.aiAgentsWidget = { open: () => asked(true), close: () => asked(false) };
+    window.aiAgentsWidget = { open: () => asked(true), close: () => asked(false), ask: (question) => asked(true, String(question)) };
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => mount(config, nonce));
     else mount(config, nonce);
   }

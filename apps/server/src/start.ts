@@ -4,7 +4,7 @@ import type { PostgresJobWorker } from "@ai-agents/storage";
 import { boot } from "./boot.ts";
 import type { Config } from "./config.ts";
 import { brightHome } from "./demo/bright-home.ts";
-import { seedDemo, type Demo } from "./demo/seed.ts";
+import { seedDemo, type Demo, type DemoBusiness } from "./demo/seed.ts";
 import { createApp } from "./http/app.ts";
 
 export interface Running {
@@ -30,10 +30,12 @@ export interface StartOptions {
   origins?: readonly string[];
   /** The built widget. */
   widget?: string;
+  /** The one of the demo. */
+  business?: DemoBusiness;
 }
 
-export async function start(config: Config, { origins = [], widget }: StartOptions = {}): Promise<Running> {
-  const { db, assembly, logger } = await boot(config, brightHome);
+export async function start(config: Config, { origins = [], widget, business = brightHome }: StartOptions = {}): Promise<Running> {
+  const { db, assembly, logger } = await boot(config, business);
   const closing = new AbortController();
   let worker: PostgresJobWorker | undefined;
   let server: ServerType | undefined;
@@ -49,7 +51,7 @@ export async function start(config: Config, { origins = [], widget }: StartOptio
     });
     url = `http://localhost:${port}`;
   }
-  if (config.DATABASE_URL === undefined && worker !== undefined && url !== undefined) demo = await seedDemo(assembly, worker, [url, ...origins], brightHome);
+  if (config.DATABASE_URL === undefined && worker !== undefined && url !== undefined) demo = await seedDemo(assembly, worker, [url, ...origins], business);
   worker?.start();
 
   let stopped: Promise<void> | undefined;

@@ -148,19 +148,19 @@ function Panel({ state, config, chat, isFull, onClose }: { state: State; config:
 
   return (
     <div ref={panel} class="panel" role="dialog" aria-modal={isFull} aria-label={`${title}, ${texts.assistant}`} tabIndex={-1} onKeyDown={keepFocus}>
-      <header class="head">
+      <div class="head">
         <Logo url={config.logo} title={title} />
         <div class="who">
           <h2 class="name">{title}</h2>
           <p class="sub">
             <span class={`dot ${connection !== "online" ? "off" : status === "waiting_human" ? "away" : ""}`} />
-            {connection === "connecting" ? texts.connecting : byPerson ? (status === "human" ? texts.person : texts.waiting) : texts.assistant}
+            {connection === "connecting" ? texts.connecting : byPerson ? texts.team : texts.assistant}
           </p>
         </div>
         <button type="button" class="icon" aria-label={texts.close} onClick={onClose}>
           <CloseIcon />
         </button>
-      </header>
+      </div>
 
       <div role="status">
         {connection === "offline" && <p class="banner">{texts.offline}</p>}
@@ -223,7 +223,7 @@ function Panel({ state, config, chat, isFull, onClose }: { state: State; config:
         </p>
       </div>
 
-      <footer class="foot">
+      <div class="foot">
         {isBehind && (
           <div class="latest">
             <button type="button" onClick={toEnd}>
@@ -240,7 +240,7 @@ function Panel({ state, config, chat, isFull, onClose }: { state: State; config:
             </button>
           )}
         </div>
-      </footer>
+      </div>
     </div>
   );
 }

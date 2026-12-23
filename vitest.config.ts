@@ -6,6 +6,6 @@ const needsServer = process.env.DATABASE_URL ? [] : ["**/*.postgres.test.ts"];
 export default defineConfig({
   test: {
     include: ["{packages,agents,apps}/*/test/**/*.test.ts", "{scripts,tools}/**/*.test.ts"],
-    exclude: [...configDefaults.exclude, ...needsServer],
+    exclude: [...configDefaults.exclude, ...needsServer, "**/*.browser.test.ts"],
   },
 });

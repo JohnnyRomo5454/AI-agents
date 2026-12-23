@@ -8,7 +8,7 @@ const notSkipped = ["it", "test", "describe"].flatMap((object) =>
 );
 
 export default defineConfig(
-  { ignores: ["**/node_modules/", "**/dist/", "coverage/", ".data/"] },
+  { ignores: ["**/node_modules/", "apps/demo-site/public/", "**/dist/", "coverage/", ".data/"] },
   js.configs.recommended,
   tseslint.configs.recommendedTypeChecked,
   {
