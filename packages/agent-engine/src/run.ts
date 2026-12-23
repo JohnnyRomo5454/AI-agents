@@ -76,6 +76,7 @@ const SAFE_ANSWER = {
   not_done: "unsure",
   promise: "refused",
   internal_data: "refused",
+  pretends_human: "assistant",
   language: "refused",
 } as const satisfies Record<AnswerProblem["code"], keyof typeof TEXTS>;
 

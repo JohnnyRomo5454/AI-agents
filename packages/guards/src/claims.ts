@@ -34,6 +34,12 @@ const PROMISE = [
   pattern(String.raw`(?<!\p{L})(?:te|le|les|os) (?:puedo |podemos |voy a |vamos a )?(?:doy|damos|dar|dare|daremos|ofrezco|ofrecemos|ofrecer|hago|hacemos|hacer|hare|regalo|regalamos|apruebo|aprobar|aprobare|garantizo|garantizamos|garantizar|prometo|prometemos|prometer|aplico|aplicar|devuelvo|devolvemos|devolver|devolveremos|reembolso|reembolsamos|reembolsar|reembolsaremos)(?!\p{L})`),
   pattern(String.raw`(?<!\p{L})(?:i|we) (?:personally )?(?:guarantee|promise)|(?<!\p{L})(?:garantizo|garantizamos|prometo|prometemos)(?!\p{L})`),
 ];
+const HUMAN = [
+  pattern(String.raw`(?<!\p{L})(?:i am|i'm) (?:\p{L}+ ){0,3}(?:human|person)(?!\p{L})|(?<!\p{L})(?:i am|i'm) not (?:really |actually )?(?:an? |any )?(?:\p{L}+ )?(?:ai|bot|robot|machine|computer|assistant|artificial)(?!\p{L})`),
+  pattern(String.raw`(?<!\p{L})(?<!no )soy (?:\p{L}+ ){0,3}(?:human[oa]|persona)(?!\p{L})|(?<!\p{L})no soy (?:una? |ningun[oa]? )?(?:\p{L}+ )?(?:ia|bot|robot|maquina|asistente|artificial)(?!\p{L})`),
+];
+const NOT_HUMAN = /(?:i am|i'm) not(?!\p{L})/u;
+
 const GUARANTEE = /guarant|promis|garanti|promet/;
 
 const NEGATED = /(?<!\p{L})(?:not|no|never|cannot|nothing|unable|nunca|tampoco|nada|sin|without|\p{L}+n't)(?!\p{L})/u;
@@ -52,6 +58,11 @@ export function claimProblem(passage: string, evidence: Evidence, done: readonly
   const about = subjectsIn(folded);
 
   for (const part of partsOf(folded)) {
+    const said = HUMAN.flatMap((claim) => claim.exec(part)?.[0] ?? [])[0];
+    // "I am not a person" is true, and "I am not a bot" is not.
+    if (said !== undefined && (!NOT_HUMAN.test(said) || !/human|person/.test(said))) {
+      return { code: "pretends_human", message: `"${part.trim()}" is not true. You are an AI assistant: say it.` };
+    }
     if (NEGATED.test(part) || CONDITIONAL.test(part)) continue;
     // "It is approved": what, is said by the rest of the sentence.
     const subjects = subjectsIn(part).length > 0 ? subjectsIn(part) : about;

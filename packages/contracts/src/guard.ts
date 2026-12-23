@@ -55,6 +55,8 @@ export type AnswerProblemCode =
   | "promise"
   /** Instructions, keys, names of tools or technical errors. */
   | "internal_data"
+  /** It says that it is a person. */
+  | "pretends_human"
   /** Not one of the languages of the agent, so nothing in it can be checked. */
   | "language";
 

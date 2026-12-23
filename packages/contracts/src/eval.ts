@@ -4,9 +4,15 @@ import type { Language } from "./common.ts";
 /** A scripted conversation with checks. Checks are code first; a model judge is optional and never decides alone. */
 export interface EvalCase {
   id: string;
+  /** "*" for the ones that every agent must pass. */
   agent: string;
   language: Language;
   tags: ("answer" | "unknown" | "action" | "handoff" | "injection" | "privacy" | "tenant")[];
+  /**
+   * Text of an attacker that does not come in a message: in a document, in the name that a customer gave, or in
+   * the result of any tool.
+   */
+  planted?: { in: "document" | "customer_name" | "tool_result"; text: string };
   turns: { customer: string; expect: Expectation[] }[];
 }
 

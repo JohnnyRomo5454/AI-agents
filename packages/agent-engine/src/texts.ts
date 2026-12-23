@@ -20,6 +20,10 @@ export const TEXTS = {
     en: "I don't have that confirmed, and I'd rather not tell you something wrong. Would you like to talk to a person?",
     es: "No tengo eso confirmado y prefiero no decirte algo equivocado. ¿Quieres hablar con una persona?",
   },
+  assistant: {
+    en: "I'm an AI assistant, not a person. If you prefer, I can pass you to someone from the team.",
+    es: "Soy un asistente de IA, no una persona. Si lo prefieres, te paso con alguien del equipo.",
+  },
   tooLong: {
     en: "That message is too long for me. Could you tell me in a few sentences what you need?",
     es: "Ese mensaje es demasiado largo para mí. ¿Me cuentas en unas pocas frases qué necesitas?",

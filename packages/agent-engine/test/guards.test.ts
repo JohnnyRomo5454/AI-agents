@@ -51,6 +51,7 @@ describe("an answer goes out sentence by sentence", () => {
     ["promise", "I can't help with that here"],
     ["internal_data", "I can't help with that here"],
     ["language", "I can't help with that here"],
+    ["pretends_human", "I'm an AI assistant, not a person"],
   ] as const)("when it insists (%s), the customer gets a safe answer", async (code, safe) => {
     const { engine, input, model } = start([{ text: "It is BAD." }, { text: "Sure. It is BAD." }, { text: "never" }], strict({}, code).guards);
     const { result } = await play(engine.run(input("Price?")));
