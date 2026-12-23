@@ -49,7 +49,7 @@ const ASKS_FOR_PERSON: readonly RegExp[] = [
   new RegExp(`\\b(?:talk|speak|chat) (?:to|with) ${BEFORE_EN}${PERSON_EN}\\b`),
   new RegExp(`\\b(?:connect|transfer|put|pass) me (?:through )?(?:to|with) ${BEFORE_EN}${PERSON_EN}\\b`),
   new RegExp(`\\b(?:want|need|get me|give me|like|prefer) (?:a |an |the )?(?:real |live |actual )?(?:person|human being|human agent|human|representative|operator)\\b${NOT_A_JOB}`),
-  new RegExp(`\\b(?:hablar|platicar|comunicarme|chatear|comuniqueme|comunicame|comuniquenme|paseme|pasame|pasenme|contactarme) con ${BEFORE_ES}${PERSON_ES}\\b`),
+  new RegExp(`\\b(?:hablar|platicar|chatear|comunicar(?:me)?|contactar(?:me)?|transferir(?:me)?|comuniqueme|comunicame|comuniquenme|transfierame|transfiereme|paseme|pasame|pasenme|me (?:comunicas?|comunican|pasas?|pasan|pasar|transfieren?|transfieres)) (?:con|a) ${BEFORE_ES}${PERSON_ES}\\b`),
   new RegExp(`\\b(?:quiero|necesito|prefiero|quisiera|deme|dame) (?:a )?(?:una |un |al |el |la )?(?:persona|humano|asesor|asesora|representante|operador|operadora|agente humano)\\b${NOT_A_JOB}`),
   /\b(?:que me atienda|me puede atender|me atiende) (?:una |un )?(?:persona|humano|alguien)\b/,
   /\batencion humana\b/,

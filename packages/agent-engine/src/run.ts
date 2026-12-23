@@ -28,6 +28,7 @@ import { Tracer } from "./tracer.ts";
 import type { AgentRun, DecisionInput, EngineDeps, MessageInput } from "./types.ts";
 
 const DEFAULT_TOOL_TIMEOUT_MS = 10_000;
+const SUMMARY_TIMEOUT_MS = 10_000;
 /** The first time is a request, the second a doubt, the third a loop. */
 const MAX_SAME_CALL = 3;
 /** One mistake and one chance to correct it. */
@@ -495,7 +496,7 @@ export class Run implements AgentRun {
   ): AsyncGenerator<AgentEvent, { text: string; calls: ToolCall[]; reason: string } | Ending, undefined> {
     const { model, clock, options = {} } = this.#deps;
     const { blueprint } = this.#input;
-    this.#fitted ??= await fitHistory(this.#history, options.maxHistoryChars ?? 24_000, options.summarize);
+    this.#fitted ??= await this.#fit(options.maxHistoryChars ?? 24_000);
     const messages = structuredClone(this.#fitted);
     for (const message of this.messages) append(messages, structuredClone(message));
 
@@ -526,7 +527,7 @@ export class Run implements AgentRun {
             text += event.delta;
             yield* this.#say(event.delta, isFirst);
           } else if (event.type === "tool_call") {
-            calls.push(event.call);
+            calls.push(withSafeName(event.call));
           } else {
             cost = spending.charge(event.usage, event.model);
             this.#record({
@@ -560,6 +561,18 @@ export class Run implements AgentRun {
         await this.#settle(reservation, cost ?? spending.chargeEstimate(quote.inputTokens, text));
       }
       await sleep((options.retryDelayMs ?? 500) * attempt, this.#signal);
+    }
+  }
+
+  /** A summary that fails is not a reason to leave the customer without an answer: the one made by code always works. */
+  async #fit(maxChars: number): Promise<ModelMessage[]> {
+    try {
+      const work = (): Promise<ModelMessage[]> => fitHistory(this.#history, maxChars, this.#deps.options?.summarize);
+      return await withTimeout(work, { ms: SUMMARY_TIMEOUT_MS, signal: this.#signal, what: "The summary" });
+    } catch (error) {
+      if (this.#signal.aborted) throw abortError(this.#signal);
+      this.#logger.warn("The summary failed: the one made by code was used", { error });
+      return fitHistory(this.#history, maxChars);
     }
   }
 
@@ -870,6 +883,12 @@ function withUniqueIds(calls: readonly ToolCall[], known: Set<string>): ToolCall
     return { ...call, id };
   });
 }
+
+/** An invented name can be anything, and it ends up in the history, the trace and the log. Providers accept only this shape. */
+const withSafeName = (call: ToolCall): ToolCall => ({
+  ...call,
+  name: call.name.replace(/[^\w-]/g, "_").slice(0, 64) || "unnamed",
+});
 
 function writeResult(output: unknown, maxChars: number): string {
   let text: string;
