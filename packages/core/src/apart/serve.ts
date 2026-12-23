@@ -1,10 +1,12 @@
-/** The other side of `runApart`: does one piece of work and ends. */
+/** The other side of `runApart`: does one piece of work, and is ended by who asked for it. */
 import { Worker } from "node:worker_threads";
 import type { ApartReply, ApartRequest } from "./index.ts";
 import type { WatcherInput } from "./watcher.ts";
 
 /** `describe` gives the words for an error. Whatever it returns reaches the person who sent the file. */
 export function serveApart<Input, Output>(work: (input: Input) => Promise<Output>, describe: (error: unknown) => string): void {
+  // Whoever asked is gone: nobody will end this process.
+  process.once("disconnect", () => process.exit());
   process.once("message", (request: ApartRequest<Input>) => void answer(request, work, describe));
 }
 
@@ -18,5 +20,6 @@ async function answer<Input, Output>({ input, limits }: ApartRequest<Input>, wor
   } catch (error) {
     reply = { problem: describe(error) };
   }
-  process.send?.(reply, () => process.exit());
+  // It does not leave by itself: the end of a process can be seen before its last message, and the answer is lost.
+  process.send?.(reply);
 }
