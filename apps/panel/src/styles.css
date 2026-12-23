@@ -82,7 +82,6 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 .muted { color: var(--muted); }
 .icon { flex: none; }
 .contents { display: contents; }
-.capitalize { text-transform: capitalize; }
 .big { font-size: 2rem; font-weight: 700; }
 .spaced { margin-top: 1.25rem; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }

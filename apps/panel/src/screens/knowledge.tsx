@@ -112,10 +112,24 @@ function Sources() {
   );
 }
 
+/**
+ * What is added is for the assistants to answer from, so by default it goes where one of them reads. Another
+ * collection can be chosen, and then the form says that no assistant reads it.
+ */
+function useCollection(existing: readonly string[]) {
+  const { t } = useT();
+  const agents = useApi("GET /v1/panel/agents");
+  const read = agents.data?.items.flatMap(({ blueprint }) => blueprint.collections) ?? [];
+  const [picked, setPicked] = useState<string | null>(null);
+  const collection = picked ?? read[0] ?? existing[0] ?? "public";
+  const warning = read.length > 0 && !read.includes(collection) ? <p className="hint">{t.knowledge.notRead}</p> : null;
+  return { collection, setCollection: setPicked, warning, isKnown: agents.data !== undefined };
+}
+
 function Add({ kind, collections, onClose }: { kind: "file" | "text"; collections: string[]; onClose: () => void }) {
   const { t } = useT();
   const [title, setTitle] = useState("");
-  const [collection, setCollection] = useState(collections[0] ?? "public");
+  const { collection, setCollection, warning, isKnown } = useCollection(collections);
   const [text, setText] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [until, setUntil] = useState("");
@@ -151,12 +165,13 @@ function Add({ kind, collections, onClose }: { kind: "file" | "text"; collection
             <option key={name} value={name} />
           ))}
         </datalist>
+        {warning}
         {kind === "text" && <Field label={t.knowledge.content}>{(props) => <textarea {...props} rows={8} value={text} onChange={(event) => setText(event.target.value)} required />}</Field>}
         <Input label={t.knowledge.validUntil} type="date" value={until} onChange={(event) => setUntil(event.target.value)} />
         <Problem error={add.error} />
         <div className="row end">
           <Button onClick={onClose}>{t.common.cancel}</Button>
-          <Button type="submit" variant="primary" busy={add.isPending}>
+          <Button type="submit" variant="primary" busy={add.isPending} disabled={!isKnown}>
             {t.common.save}
           </Button>
         </div>
@@ -271,9 +286,8 @@ function AnswerDialog({ topic, onClose }: { topic: Topic; onClose: () => void })
   const sources = useApi("GET /v1/panel/knowledge");
   const [question, setQuestion] = useState(topic.question);
   const [answer, setAnswer] = useState("");
-  const [collection, setCollection] = useState("");
-  const chosen = collection !== "" ? collection : (sources.data?.collections[0] ?? "public");
-  const add = useChange(() => call("POST /v1/panel/unanswered/answer", { body: { topic: topic.topic, question, answer, collection: chosen } }), onClose);
+  const { collection, setCollection, warning, isKnown } = useCollection(sources.data?.collections ?? []);
+  const add = useChange(() => call("POST /v1/panel/unanswered/answer", { body: { topic: topic.topic, question, answer, collection } }), onClose);
   return (
     <Dialog title={t.knowledge.addAnswer} onClose={onClose}>
       <form
@@ -286,17 +300,18 @@ function AnswerDialog({ topic, onClose }: { topic: Topic; onClose: () => void })
         <Field label={t.knowledge.answer}>{(props) => <textarea {...props} rows={5} value={answer} onChange={(event) => setAnswer(event.target.value)} required minLength={3} autoFocus />}</Field>
         <Field label={t.knowledge.collection}>
           {(props) => (
-            <select {...props} value={chosen} onChange={(event) => setCollection(event.target.value)}>
-              {[...new Set([chosen, ...(sources.data?.collections ?? [])])].map((name) => (
+            <select {...props} value={collection} onChange={(event) => setCollection(event.target.value)}>
+              {[...new Set([collection, ...(sources.data?.collections ?? [])])].map((name) => (
                 <option key={name}>{name}</option>
               ))}
             </select>
           )}
         </Field>
+        {warning}
         <Problem error={add.error} />
         <div className="row end">
           <Button onClick={onClose}>{t.common.cancel}</Button>
-          <Button type="submit" variant="primary" busy={add.isPending}>
+          <Button type="submit" variant="primary" busy={add.isPending} disabled={!isKnown}>
             {t.common.save}
           </Button>
         </div>

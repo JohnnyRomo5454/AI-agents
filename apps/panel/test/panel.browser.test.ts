@@ -348,6 +348,9 @@ describe("an unanswered question", () => {
     await page.getByRole("textbox", { name: "Answer" }).fill("Yes, we clean swimming pools on Fridays for $60.");
     await page.getByRole("button", { name: "Save" }).click();
     await expect.poll(() => page.locator(".topics li").count()).toBe(before - 1);
+    // Without choosing anything, it goes where the assistant reads.
+    const saved = await rows<{ collection: string }>("select collection from knowledge_documents where tenant_id = 'bright-home' order by created_at desc limit 1");
+    expect(saved).toEqual([{ collection: "public" }]);
   });
 });
 

@@ -251,31 +251,35 @@ function Versions({ id, live, versions }: { id: string; live: Version; versions:
   );
 }
 
-/** Each setting as text, so the two can be compared line by line. */
-function settingsOf({ greeting, handoff, limits, tools, collections, languages, ...texts }: Draft): [string, string][] {
+/** Each setting as text, under the name that the form gives it, so two versions can be compared line by line. */
+function settingsOf(t: ReturnType<typeof useT>["t"], { name, purpose, instructions, tone, greeting, handoff, limits, tools, collections, languages }: Draft): [string, string][] {
+  const labels = t.agents;
   return [
-    ...Object.entries(texts),
-    ["languages", languages.join("\n")],
-    ["tools", [...tools].sort().join("\n")],
-    ["collections", [...collections].sort().join("\n")],
-    ["greeting", `${greeting.en}\n${greeting.es}`],
-    ["handoff message", `${handoff.message.en}\n${handoff.message.es}`],
-    ["sensitive topics", handoff.sensitiveTopics.join("\n")],
-    ["max unanswered", String(handoff.maxUnanswered)],
-    ["limits", Object.entries(limits).map(([name, value]) => `${name}: ${value}`).join("\n")],
+    [labels.name, name],
+    [labels.purpose, purpose],
+    [labels.rules, instructions],
+    [labels.tone, tone],
+    [labels.languages, languages.join("\n")],
+    [labels.tools, tools.map((tool) => toolName(t, tool)).sort().join("\n")],
+    [labels.collections, [...collections].sort().join("\n")],
+    [labels.greeting, `${greeting.en}\n${greeting.es}`],
+    [labels.handoffMessage, `${handoff.message.en}\n${handoff.message.es}`],
+    [labels.sensitive, handoff.sensitiveTopics.join("\n")],
+    [labels.maxUnanswered, String(handoff.maxUnanswered)],
+    [labels.limits, [`${labels.maxSteps}: ${limits.maxSteps}`, `${labels.maxToolCalls}: ${limits.maxToolCalls}`, `${labels.maxCost}: ${limits.maxCostUsd}`, `ms: ${limits.timeoutMs}`].join("\n")],
   ];
 }
 
 function Differences({ before, after }: { before: Draft; after: Draft }) {
   const { t } = useT();
-  const newer = new Map(settingsOf(after));
-  const changes = settingsOf(before).filter(([name, value]) => newer.get(name) !== value);
+  const newer = new Map(settingsOf(t, after));
+  const changes = settingsOf(t, before).filter(([name, value]) => newer.get(name) !== value);
   if (changes.length === 0) return <p>{t.agents.same}</p>;
   return (
     <>
       {changes.map(([name, value]) => (
         <section key={name}>
-          <h3 className="capitalize">{name}</h3>
+          <h3>{name}</h3>
           <pre className="diff">
             {diffLines(value, newer.get(name) ?? "").map((line, index) => (
               <span key={index} className={line.kind}>
