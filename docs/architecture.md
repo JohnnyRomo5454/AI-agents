@@ -32,11 +32,11 @@ flowchart TB
 ```
 packages/
   contracts/      Types and ports. Depends on nothing but Zod.
-  core/           Logger, retry, clock, config, signatures, cost calculation
+  core/           Logger, retry, clock, config, signatures, cost, reading a file in its own process
   agent-engine/   The loop: model, tools, approvals, limits, events
   guards/         Input and output checks
   knowledge/      Ingestion, search, citations
-  documents/      Extraction pipeline
+  documents/      From a file to checked data: the steps, the checks, the review
   storage/        Postgres: migrations, repositories, job queue
   models/         mock, claude, openai, gemini
   channels/       web, whatsapp, telegram
@@ -80,6 +80,15 @@ The web channel follows the same steps, but the client also receives the events 
 
 A call is different: the platform has the model and asks for each action. The steps are in [Voice](voice.md).
 
+## Life of a document
+
+1. `POST /v1/documents`: the type of the file is taken from its content, and file, document and first job are saved together. The same file again gives the same document.
+2. Its own worker takes it through `read`, `classify`, `extract`, `check`, `decide` and `export`. Each step saves its result with the next job, so a process that dies goes on where it was.
+3. `check` is code: quotes, labels, rules, duplicates, the purchase order. A doubt sends the document to a person.
+4. Approved documents go to each `DocumentSink` with a key of their own, so a repeated job does not send them twice.
+
+What is checked: [the document reader](../agents/document-reader/README.md).
+
 ## Scaling
 
 | Grows | What happens | Needs code? |
@@ -87,6 +96,7 @@ A call is different: the platform has the model and asks for each action. The st
 | More clients | One more tenant, isolated by row-level security | No |
 | More agents | One more blueprint | No |
 | More messages | More server and worker processes: they share nothing in memory | No |
+| More files to read | More worker processes: clients take turns, and reading stops at its part of the daily budget | No |
 | More documents | Each search compares only the fragments of its client: about 120 ms with 10,000 of them. A client with many more needs its own vector index | A migration |
 | Another model, channel or CRM | One adapter that passes the contract tests | One folder |
 | Another document type | One `DocumentDefinition` | One file |

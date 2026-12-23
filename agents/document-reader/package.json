@@ -11,7 +11,7 @@
     "./testing": "./testset/all.ts"
   },
   "scripts": {
-    "demo": "node demo.ts",
+    "demo": "node demo/main.ts",
     "score": "node demo/score.ts"
   },
   "dependencies": {

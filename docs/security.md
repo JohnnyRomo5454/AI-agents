@@ -104,6 +104,12 @@ This proves that the code stops these attacks with this example agent. It does n
 - **Tricks of invisible text that nobody has seen before.** The usual ones are removed. [Which ones](knowledge.md).
 - **Languages that are not in the list.** Text in another alphabet and in French, German, Portuguese or Italian is recognized; other languages in Latin letters may not be.
 
+**In documents**
+
+- **A false invoice that looks right.** The checks prove that the data is what the paper says, not that the paper is true. A new supplier or a changed bank account needs a person who confirms it outside.
+- **A picture that was changed.** Nothing looks for edits in a scan, and by default a person sees every scan.
+- **A spreadsheet other than the usual ones.** The CSV neutralizes cells that start with `=`, `+`, `-`, `@`, a tab or a line break.
+
 **Around the agent**
 
 - **Bad tools.** A tool that returns the data of another customer gives it to the model. Each tool must check the identity it receives, and return only what this customer can see, with local times.

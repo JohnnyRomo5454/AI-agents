@@ -10,13 +10,13 @@ Three AI agents on one engine, designed to answer from the documents of a busine
 |---|---|---|
 | [**Website support**](agents/support/README.md) | Answers customers from the documents of the business, with the source of each answer | ✅ Works in the demo, with a mock model |
 | [**Phone receptionist**](agents/receptionist/README.md) | Answers calls, books, moves and cancels visits, takes messages, and leaves each call written | ✅ Works in a simulator, with a mock model. [Not on a real phone yet](agents/receptionist/README.md#what-is-missing-to-put-it-on-a-real-phone) |
-| **Document reader** | Will turn invoices and forms into checked data, and ask a person when in doubt | 🔜 |
+| [**Document reader**](agents/document-reader/README.md) | Turns invoices, orders, forms and contracts into checked data, and asks a person when in doubt | ✅ Works in the demo, with a mock model. [Not tried with real scans](agents/document-reader/README.md#what-it-does-and-what-it-does-not) |
 
 [![The chat of an invented company gives a price, and shows the document where it is](docs/images/support-desktop.png)](agents/support/README.md)
 
 [![A call is played: what is said, the calendar with the visit that was booked, and what the code allowed](docs/images/receptionist-booking.png)](agents/receptionist/README.md)
 
-🚧 **In construction.** The first agent works from the website to the database, and the second one with calls that are simulated. There is no real model connected yet, and no panel for the team: a person answers through the API.
+🚧 **In construction.** The first agent works from the website to the database, the second one with calls that are simulated, and the third one with invented documents. There is no real model connected yet, and no panel for the team: a person answers and reviews through the API.
 
 ## Try it (no accounts, no keys)
 
@@ -28,6 +28,7 @@ cd AI-agents
 npm ci
 npm run demo:support        # a website with its assistant, on http://localhost:3001
 npm run demo:receptionist   # six phone calls that you can see and hear, on http://localhost:3002
+npm run demo:documents      # 40 invented documents go in; data, warnings and what waits come out
 ```
 
 `npm run demo` shows the rest in the terminal, piece by piece.
@@ -72,6 +73,7 @@ The mock model follows rules. It proves that the code around it works, not how w
 - **A message can arrive five times, and it is answered once.** A send that fails is tried again without paying the model again, and when a person takes a conversation the agent stops, also in the middle of an answer. [How it works](docs/channels.md), with [tests](apps/server/test/flow.test.ts).
 - **A yes on the phone is a yes.** The code looks for it in what the caller said, after hearing the whole question. If the call is cut, the line hears something else, or two people want the last hour, there is one booking or none. [How it works](docs/voice.md), with [whole calls as tests](agents/receptionist/test/calls.test.ts).
 - **The chat loses nothing and repeats nothing.** Two tabs, a server that falls in the middle of an answer, a page with hostile styles, a strict security policy: [each one is tried in a real browser](apps/demo-site/test/hard.browser.test.ts).
+- **A value of a document needs its evidence.** The model says where it read each one, and code checks that those words are on the page, have the value and belong to that field. In doubt, a person. [How it is measured](agents/document-reader/README.md#how-it-is-measured).
 - **Each client sees only its own data.** The database itself enforces it, and [a test](packages/storage/test/isolation.test.ts) tries to cross the line through every method. [How it works](docs/data-model.md#how-each-client-is-isolated).
 - **An agent is configuration.** A new client is a row, and a new provider is one adapter that passes the [contract tests](packages/models/src/testing/model-contract.ts).
 - **Layers that cannot get tangled.** `contracts ← core ← packages ← agents ← apps`, and [the linter fails](tools/eslint/dependency-rule.ts) when an import breaks the order.
@@ -84,6 +86,8 @@ The mock model follows rules. It proves that the code around it works, not how w
 | [The website support agent](agents/support/README.md) | What it does and does not do, how it adapts to a business, and what it costs |
 | [The phone receptionist](agents/receptionist/README.md) | The same for the phone, and what is missing to put it on a real line |
 | [Voice](docs/voice.md) | How a call becomes a booking, and how to add a platform |
+| [The document reader](agents/document-reader/README.md) | What it checks, how it is measured, and what it costs |
+| [Add a type of document](docs/new-document-type.md) | One file of data, without touching the process |
 | [The widget](apps/widget/README.md) | The line for a website, its options, and what happens when something fails |
 | [Create an agent](docs/new-agent.md) | The structure of every agent, and `npm run new:agent` |
 | [Channels and the server](docs/channels.md) | The life of a message, human attention, how to connect WhatsApp and Telegram, and how to add a channel |
@@ -103,6 +107,7 @@ The mock model follows rules. It proves that the code around it works, not how w
 ```bash
 npm run check                      # types, lint and tests
 npm run knowledge:score            # 60 questions to the search, compared with the last result
+npm run documents:score            # 40 documents with known answers: no error may pass without review
 npm run evals -- --agent support   # conversations and attacks, compared with the last result
 npm run test:browser               # the widget and the pages of the demos in a real Chromium
 npm run new:agent <name>           # an agent that already works, to change it

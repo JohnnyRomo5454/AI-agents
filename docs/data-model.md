@@ -49,6 +49,16 @@ The server adds its own, all with `tenant_id` and the same isolation:
 | `panel_users`, `panel_sessions`, `api_keys` | Who may come in. Passwords, sessions and keys are saved as hashes |
 | `rate_counters` | How many requests of a hashed key in each minute |
 
+The [document reader](../agents/document-reader/README.md) has these:
+
+| Table | What it keeps |
+|---|---|
+| `document_files`, `document_parts` | Each file as it arrived, once: one PDF, or the photos of one paper |
+| `documents` | Each document found in a file: its type, fields with evidence, status, who decided, where it was sent, and what each step leaves for the next |
+| `document_keys` | Which document owns an invoice number, so that the same one in another file is a duplicate |
+
+Each step of the process is a job: it saves its result with the job of the next step, in one transaction.
+
 `messages` has what a person reads in the inbox. `history` has the same talk as the model reads it, with the tool calls and their results.
 
 ## How each client is isolated
