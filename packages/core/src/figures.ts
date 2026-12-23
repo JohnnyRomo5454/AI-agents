@@ -62,12 +62,16 @@ const NUMBER_WORDS = new RegExp(String.raw`(?<![\p{L}\d])${NUMBER_WORD}(?:(?:[\s
 /** "one hundred and twenty" and "ciento veinte" are 120. Things in a row, like "two, three", are not one number. */
 function readNumberWords(words: string): string {
   const parts = words.split(/[\s-]+/);
-  const joined: number[] = [];
+  const joined: string[] = [];
   let total = 0;
   let current = 0;
   let last = Infinity;
+  let link = "";
   for (const part of parts) {
-    if (part === "and" || part === "y") continue;
+    if (part === "and" || part === "y") {
+      link = `${part} `;
+      continue;
+    }
     if (part === "hundred") {
       current = Math.max(1, current) * 100;
       last = 100;
@@ -80,14 +84,16 @@ function readNumberWords(words: string): string {
       // "Twenty five" adds up, but "two five" and "five twenty" are two numbers.
       const fits = last === Infinity || value < (last >= 100 ? last : last >= 20 && last < 100 ? 10 : 0);
       if (!fits) {
-        joined.push(total + current);
+        // "Two and four" keep what is between them.
+        joined.push(`${total + current} ${link}`);
         [total, current] = [0, 0];
       }
       current += value;
       last = value;
     }
+    link = "";
   }
-  return [...joined, total + current].join(" ");
+  return `${joined.join("")}${total + current}`;
 }
 
 /** "Once it is approved" is English. Eleven is said after some words and before others. */
@@ -132,6 +138,8 @@ const withClockTimes = (text: string): string =>
     .replace(/(?<!\p{L})(las?) (\d{1,2}) menos cuarto(?!\p{L})/gu, (_, article: string, hour: string) => `${article} ${earlier(hour)}:45`)
     .replace(new RegExp(`(?<![\\p{L}\\d.,:/-])(?<!\\d )(\\d{1,2}) ([0-5]\\d)${SAID_HALF}`, "gu"), "$1:$2")
     .replace(/(?<!\p{L})(at|las) (\d{1,2}) ([0-5]\d)(?![\d.,:]| ?\p{L})/gu, "$1 $2:$3")
+    .replace(/(?<![\p{L}\d.,:/-])(\d{1,2}) (?:oh|o) (\d)(?!\d)/gu, "$1:0$2")
+    .replace(new RegExp(`(?<!\\p{L})(?<!entre )(las?) (\\d{1,2}) y (\\d{1,2})${SAID_HALF}`, "gu"), (_, article: string, hour: string, minute: string) => `${article} ${hour}:${minute.padStart(2, "0")}`)
     .replace(/(\d) (?:o'clock|en punto)(?= (?:in the|at night|de la))/g, "$1");
 
 const withDigits = (folded: string): string =>
@@ -142,7 +150,7 @@ const withDigits = (folded: string): string =>
       .replace(MONTH_ORDINAL, (_, month: string, day: string) => `${month} ${ordinalValue(day)}`)
       .replace(ORDINAL_OF_MONTH, (_, day: string) => `${ordinalValue(day)} of `)
       .replace(/(?<!\p{L})primero de (?=(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|sep?tiembre|octubre|noviembre|diciembre))/gu, "1 de ")
-      .replace(/(?<!\p{L})la una(?= (?:y (?:media|cuarto)|menos cuarto|en punto|de la (?:manana|tarde|noche))|[.,;?!]|$)/gu, "la 1")
+      .replace(/(?<!\p{L})la una(?= (?:y (?:media|cuarto|\p{L}+(?: y \p{L}+)? de la)|menos cuarto|en punto|de la (?:manana|tarde|noche))|[.,;?!]|$)/gu, "la 1")
       .replace(NUMBER_WORDS, numberFrom),
   )
     .replace(/(\d) and a half (hours?|days?|weeks?|months?|years?)/g, "$1.5 $2")

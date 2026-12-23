@@ -1,0 +1,17 @@
+{
+  "name": "@ai-agents/voice",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The business side of a phone call: what the caller may do, how things are said aloud, and the record of what really happened.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/index.ts"
+  },
+  "dependencies": {
+    "@ai-agents/contracts": "*",
+    "@ai-agents/core": "*",
+    "zod": "^4.6.7"
+  }
+}
