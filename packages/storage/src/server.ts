@@ -12,6 +12,7 @@ import {
   type Timestamp,
 } from "@ai-agents/contracts";
 import { CONVERSATION_COLUMNS, toConversation, type ConversationRow } from "./conversations.ts";
+import { panelOf } from "./panel.ts";
 import { iso, json, nowOf, plainText, withoutNulls, type Tenant } from "./tenant.ts";
 
 export interface StoredMessage extends Message {
@@ -442,6 +443,16 @@ export function serverOf(tenant: Tenant) {
       const row = rows[0];
       return row === undefined ? null : { id: row.id, agentId: row.agent_id, allowedOrigins: row.allowed_origins };
     },
+    async list(): Promise<WidgetKey[]> {
+      const { rows } = await tenant.query<{ id: string; agent_id: string; allowed_origins: string[] }>(
+        "select id, agent_id, allowed_origins from widget_keys where tenant_id = $1 order by created_at, id",
+      );
+      return rows.map((row) => ({ id: row.id, agentId: row.agent_id, allowedOrigins: row.allowed_origins }));
+    },
+    async remove(id: string): Promise<boolean> {
+      const { count } = await tenant.query("delete from widget_keys where tenant_id = $1 and id = $2", id);
+      return count > 0;
+    },
   };
 
   const connections = {
@@ -465,6 +476,17 @@ export function serverOf(tenant: Tenant) {
       );
       const row = rows[0];
       return row === undefined ? null : { id: row.id, channel: row.channel, agentId: row.agent_id, config: row.config, secrets: row.secrets };
+    },
+    /** Without the secrets: whoever lists them has no use for them. */
+    async list(): Promise<Omit<ChannelConnection, "secrets">[]> {
+      const { rows } = await tenant.query<{ id: string; channel: ChannelConnection["channel"]; agent_id: string; config: Record<string, string> }>(
+        "select id, channel, agent_id, config from channel_connections where tenant_id = $1 order by created_at, id",
+      );
+      return rows.map((row) => ({ id: row.id, channel: row.channel, agentId: row.agent_id, config: row.config }));
+    },
+    async remove(id: string): Promise<boolean> {
+      const { count } = await tenant.query("delete from channel_connections where tenant_id = $1 and id = $2", id);
+      return count > 0;
     },
   };
 
@@ -498,6 +520,19 @@ export function serverOf(tenant: Tenant) {
         email.toLowerCase(),
       );
       return rows[0] === undefined ? null : toUser(rows[0]);
+    },
+    async list(): Promise<PanelUser[]> {
+      const { rows } = await tenant.query<UserRow>("select id, email, name, role, password_hash from panel_users where tenant_id = $1 order by created_at, id");
+      return rows.map(toUser);
+    },
+    /** Their sessions end with them. */
+    async remove(id: string): Promise<boolean> {
+      const { count } = await tenant.query("delete from panel_users where tenant_id = $1 and id = $2", id);
+      return count > 0;
+    },
+    /** One change of the team at a time, so two people cannot remove the last two owners at once. */
+    async lock(): Promise<void> {
+      await tenant.query("select id from panel_users where tenant_id = $1 order by id for update");
     },
   };
 
@@ -572,7 +607,7 @@ export function serverOf(tenant: Tenant) {
     },
   };
 
-  return { inbox, deliveries, events, widgetKeys, connections, routes, users, sessions, apiKeys, limits };
+  return { inbox, deliveries, events, widgetKeys, connections, routes, users, sessions, apiKeys, limits, panel: panelOf(tenant) };
 }
 
 export type ServerStore = ReturnType<typeof serverOf>;

@@ -46,6 +46,7 @@ async function fill(tenantId: TenantId) {
     await server.sessions.create("hash", "u1", "csrf", "2027-01-01T00:00:00Z");
     await server.apiKeys.create({ id: "k1", name: "key", keyHash: "hash", scopes: [] });
     await server.limits.hit("visitor:x", 60_000);
+    await server.panel.noteUnanswered({ conversationId, question: "secret", topic: "secret" });
   });
   await t.storage.calls.open(tenantId, { callId: "c1", agentId: "support", from: "secret", to: "", language: "en", startedAt: at });
   await t.storage.calls.begin(tenantId, "c1", { toolCallId: "t1", tool: "book_visit", input: "secret", at, turn: 0 });

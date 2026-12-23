@@ -22,6 +22,7 @@ async function converse(tenantId: TenantId, user: string) {
   await t.storage.forServer(tenantId, async (_, server) => {
     await server.deliveries.add({ id: `send:${conversationId}`, conversationId, messageId: "m", part: 0, text: `Hi ${user}`, options: [] });
     await server.events.add(conversationId, "message", { text: `Hi ${user}` });
+    await server.panel.noteUnanswered({ conversationId, question: `Is ${user} covered?`, topic: "cover" });
   });
   return conversationId;
 }
@@ -43,14 +44,14 @@ describe("deleting a person", () => {
     await converse(mine, "person-to-erase");
     await converse(mine, "another-person");
     await converse(theirs, "neighbour-person");
-    expect(await isStored("person-to-erase")).toHaveLength(8);
+    expect(await isStored("person-to-erase")).toHaveLength(9);
 
     const erase = (user: string) => t.storage.forTenant(mine, (store) => store.privacy.eraseCustomer("whatsapp", user));
-    const counts = { conversations: 2, messages: 4, history: 2, actions: 2, trace_steps: 2, jobs: 2, documents: 2, document_files: 0, deliveries: 2, conversation_events: 2, call_requests: 0, calls: 0 };
+    const counts = { conversations: 2, messages: 4, history: 2, actions: 2, trace_steps: 2, jobs: 2, documents: 2, document_files: 0, deliveries: 2, conversation_events: 2, call_requests: 0, calls: 0, unanswered_questions: 2 };
     expect(await erase("person-to-erase")).toEqual(counts);
     expect(await isStored("person-to-erase")).toEqual([]);
     expect((await isStored(first)).sort()).toEqual([]);
-    expect(await isStored("another-person")).toHaveLength(8);
+    expect(await isStored("another-person")).toHaveLength(9);
     expect(await erase("neighbour-person")).toMatchObject({ conversations: 0, messages: 0 });
     expect(await erase("person-to-erase")).toMatchObject({ conversations: 0, messages: 0 });
   });

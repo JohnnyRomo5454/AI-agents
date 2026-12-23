@@ -3,6 +3,7 @@ export type { BlueprintCatalog } from "./agents.ts";
 export type { Database, QueryResult, Sql } from "./database.ts";
 export { migrate, readMigrations, type Migration } from "./migrate.ts";
 export { openPglite } from "./pglite.ts";
+export { QUIET_MS, type AgentVersion, type CallSummary, type ConversationFilter, type CostLine, type CostSource, type Day, type Outcome, type Overview, type PanelConversation, type UnansweredTopic } from "./panel.ts";
 export { openPostgres, type PostgresOptions } from "./postgres.ts";
 export { PostgresStorage, type StorageOptions, type TenantSettings } from "./storage.ts";
 export { isPermanent, PostgresJobWorker, type WorkerOptions } from "./worker.ts";

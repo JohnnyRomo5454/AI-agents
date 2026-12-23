@@ -44,6 +44,8 @@ const settingsSchema = z.object({
   dailyBudgetUsd: z.number().min(0).max(100_000),
   /** Older conversations and documents are deleted. null keeps everything. */
   retentionDays: z.int().min(1).max(3650).nullable(),
+  /** The part of the daily budget from which the business is warned. Absent: it does not change, 0.8 at first. */
+  alertShare: z.number().min(0.01).max(1).optional(),
 });
 
 export type TenantSettings = z.infer<typeof settingsSchema>;
@@ -120,17 +122,19 @@ export class PostgresStorage implements Storage {
   async saveTenant(tenantId: TenantId, settings: TenantSettings): Promise<void> {
     const parsed = settingsSchema.safeParse(settings);
     if (!parsed.success) throw new AppError("invalid_input", `The tenant is not valid. ${z.prettifyError(parsed.error)}`);
-    const { name, dailyBudgetUsd, retentionDays } = parsed.data;
+    const { name, dailyBudgetUsd, retentionDays, alertShare } = parsed.data;
     await this.#run(tenantId, (tenant) =>
       tenant.query(
-        `insert into tenants (tenant_id, name, daily_budget_usd, retention_days, created_at)
-         values ($1, $2, $3::numeric, $4::int, $5::timestamptz)
+        `insert into tenants (tenant_id, name, daily_budget_usd, retention_days, created_at, alert_share)
+         values ($1, $2, $3::numeric, $4::int, $5::timestamptz, coalesce($6::numeric, 0.8))
          on conflict (tenant_id) do update set
-           name = excluded.name, daily_budget_usd = excluded.daily_budget_usd, retention_days = excluded.retention_days`,
+           name = excluded.name, daily_budget_usd = excluded.daily_budget_usd, retention_days = excluded.retention_days,
+           alert_share = coalesce($6::numeric, tenants.alert_share)`,
         name,
         String(dailyBudgetUsd),
         retentionDays,
         nowOf(tenant),
+        alertShare === undefined ? null : String(alertShare),
       ),
     );
   }
@@ -138,7 +142,7 @@ export class PostgresStorage implements Storage {
   getTenant(tenantId: TenantId): Promise<TenantSettings | null> {
     return this.#run(tenantId, async (tenant) => {
       const { rows } = await tenant.query<TenantSettings>(
-        `select name, daily_budget_usd::float8 as "dailyBudgetUsd", retention_days as "retentionDays" from tenants where tenant_id = $1`,
+        `select name, daily_budget_usd::float8 as "dailyBudgetUsd", retention_days as "retentionDays", alert_share::float8 as "alertShare" from tenants where tenant_id = $1`,
       );
       return rows[0] ?? null;
     });

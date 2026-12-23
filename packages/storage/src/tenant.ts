@@ -63,8 +63,8 @@ interface PageQuery<Row, T> {
   sortId?: string;
   /** Default: latest first. */
   oldestFirst?: boolean;
-  /** `is` compares a column with a value. The rest is fixed text. */
-  where?: readonly (string | { column: string; is: unknown })[];
+  /** `is` compares a column with a value, and `sql` writes its own condition. The rest is fixed text. */
+  where?: readonly (string | { column: string; is: unknown } | { sql: (param: (value: unknown) => string) => string })[];
   request: PageRequest;
   map: (row: Row) => T;
 }
@@ -79,7 +79,11 @@ export async function readPage<Row, T>(tenant: Tenant, query: PageQuery<Row, T>)
   const params: unknown[] = [];
   const param = (value: unknown): string => `$${params.push(value) + 1}`;
 
-  const conditions = ["tenant_id = $1", ...where.map((one) => (typeof one === "string" ? one : `${one.column} = ${param(one.is)}`))];
+  const condition = (one: (typeof where)[number]): string => {
+    if (typeof one === "string") return one;
+    return "sql" in one ? one.sql(param) : `${one.column} = ${param(one.is)}`;
+  };
+  const conditions = ["tenant_id = $1", ...where.map(condition)];
   if (request.cursor !== undefined) {
     const [at, id] = readCursor(request.cursor);
     conditions.push(`(${sortAt}, ${sortId}) ${oldestFirst ? ">" : "<"} (${param(at)}::timestamptz, ${param(id)}::text)`);

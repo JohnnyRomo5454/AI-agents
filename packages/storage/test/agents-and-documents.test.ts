@@ -65,7 +65,11 @@ describe("the settings of a tenant", () => {
     const tenantId = await t.newTenant();
     const settings = { name: "New name", dailyBudgetUsd: 2.5, retentionDays: 90 };
     await t.storage.saveTenant(tenantId, settings);
-    expect(await t.storage.getTenant(tenantId)).toEqual(settings);
+    expect(await t.storage.getTenant(tenantId)).toEqual({ ...settings, alertShare: 0.8 });
+    // Saving without it keeps the one that there was.
+    await t.storage.saveTenant(tenantId, { ...settings, alertShare: 0.5 });
+    await t.storage.saveTenant(tenantId, settings);
+    expect(await t.storage.getTenant(tenantId)).toEqual({ ...settings, alertShare: 0.5 });
     for (const wrong of [{ dailyBudgetUsd: -1 }, { dailyBudgetUsd: Number.NaN }, { retentionDays: 0 }, { name: " " }]) {
       await expect(t.storage.saveTenant(tenantId, { ...settings, ...wrong })).rejects.toMatchObject({ code: "invalid_input" });
     }
