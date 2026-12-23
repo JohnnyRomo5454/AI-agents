@@ -4,6 +4,11 @@ import { z } from "zod";
 /** The engine offers this one to every agent, so no other tool can take its name. */
 export const REQUEST_HUMAN = "request_human";
 
+/** The yes of the customer, for a model that is not ours. Ours does not need it: the engine reads the answer before asking it. */
+export const CONFIRM_ACTION = "confirm_action";
+
+const RESERVED: ReadonlySet<string> = new Set([REQUEST_HUMAN, CONFIRM_ACTION]);
+
 const NAME = /^[a-z][a-z0-9_]{0,63}$/;
 
 export interface RegisteredTool {
@@ -41,7 +46,7 @@ export class ToolRegistry {
 
 function problemWith(tool: Tool): string | undefined {
   if (!NAME.test(tool.name)) return "needs a name in snake_case";
-  if (tool.name === REQUEST_HUMAN) return "has a name reserved by the engine";
+  if (RESERVED.has(tool.name)) return "has a name reserved by the engine";
   if (tool.description.trim() === "") return "needs a description: the model decides with it";
   if (tool.approval !== "none" && tool.describe === undefined) return "needs `describe`: a person must read what is being approved";
   if (tool.timeoutMs !== undefined && !(tool.timeoutMs > 0)) return "needs a timeout above 0";

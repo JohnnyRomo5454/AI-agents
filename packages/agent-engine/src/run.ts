@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
 import {
   AppError,
+  type ActionInput,
   type ActionOutcome,
   type ActionRecord,
+  type ActionReport,
   type AgentEvent,
   type AnswerEvidence,
   type AnswerProblem,
@@ -26,7 +28,7 @@ import { append, fitHistory, repairHistory, textOf } from "./context.ts";
 import { asksForPerson, readReply, sensitiveTopic } from "./customer-words.ts";
 import { unansweredInARow } from "./knowledge-signal.ts";
 import { Passages } from "./passages.ts";
-import { REQUEST_HUMAN, type RegisteredTool } from "./registry.ts";
+import { CONFIRM_ACTION, REQUEST_HUMAN, type RegisteredTool } from "./registry.ts";
 import { Spending } from "./spending.ts";
 import { buildSystemPrompt } from "./system-prompt.ts";
 import { TEXTS, approvalQuestion, correctionNote, doneNotice, handoffSummary } from "./texts.ts";
@@ -85,7 +87,7 @@ const requestHumanInput = z.object({
   summary: z.string().catch(""),
 });
 
-const requestHumanDefinition = {
+export const requestHumanDefinition = {
   name: REQUEST_HUMAN,
   description: "Passes the conversation to a person of the business. Use it when the rules say so.",
   inputSchema: {
@@ -97,6 +99,13 @@ const requestHumanDefinition = {
     required: ["reason", "summary"],
     additionalProperties: false,
   },
+};
+
+export const confirmDefinition = {
+  name: CONFIRM_ACTION,
+  description:
+    "Does what is waiting for the yes of the customer. Use it only after reading them the whole question and hearing their yes. If they said no, or changed something, do not use it: ask again for the right action.",
+  inputSchema: { type: "object", properties: {}, additionalProperties: false },
 };
 
 /** Why and how the run ends. */
@@ -156,13 +165,15 @@ const approvalKey = (approvalId: string): string => `approval:${approvalId}`;
 export class Run implements AgentRun {
   readonly messages: ModelMessage[] = [];
   readonly #deps: EngineDeps;
-  readonly #input: MessageInput | DecisionInput;
+  readonly #input: MessageInput | DecisionInput | ActionInput;
   readonly #ref: ConversationRef;
   readonly #language: Language;
   readonly #logger: Logger;
   readonly #tracer: Tracer;
   readonly #stopper = new AbortController();
   readonly #signal: AbortSignal;
+  /** The one of whoever asked for this run. */
+  readonly #outer: AbortSignal | undefined;
   #started = false;
   #timedOut = false;
 
@@ -199,8 +210,12 @@ export class Run implements AgentRun {
   /** Done, and the customer has not been told yet. */
   #untold: string[] = [];
   #waitingForStaff: PendingApproval | undefined;
+  /** For `report`: the last tool that ran, with its result as it gave it. */
+  #ran: { tool: string; input: unknown; data: unknown } | undefined;
+  #ending: Ending | undefined;
+  #summary = "";
 
-  constructor(deps: EngineDeps, input: MessageInput | DecisionInput) {
+  constructor(deps: EngineDeps, input: MessageInput | DecisionInput | ActionInput) {
     const { blueprint, conversationId, runId } = input;
     const { tenantId } = blueprint;
     this.#deps = deps;
@@ -213,7 +228,9 @@ export class Run implements AgentRun {
       logger: this.#logger,
       showValues: deps.options?.traceValues ?? false,
     });
-    this.#signal = input.signal === undefined ? this.#stopper.signal : AbortSignal.any([input.signal, this.#stopper.signal]);
+    const outer = "signal" in input ? input.signal : undefined;
+    this.#outer = outer;
+    this.#signal = outer === undefined ? this.#stopper.signal : AbortSignal.any([outer, this.#stopper.signal]);
 
     this.#message = "message" in input ? deps.guards.checkMessage(input.message) : undefined;
     const spoken = this.#message?.language ?? input.language;
@@ -266,6 +283,8 @@ export class Run implements AgentRun {
     this.#history = messages;
     this.#citations = new CitationBook(messages);
 
+    if ("call" in this.#input) return yield* this.#playAction(this.#input);
+
     const opened = yield* this.#open(unfinished);
     if (opened !== undefined) return opened;
 
@@ -285,6 +304,82 @@ export class Run implements AgentRun {
       if (ending !== undefined) return ending;
     }
     return this.#limit("steps");
+  }
+
+  /**
+   * One action of a model that is not ours. The limits of an answer count here since the customer last spoke, which
+   * is what one run is for our own model.
+   */
+  async *#playAction({ said, call, runId }: ActionInput): AsyncGenerator<AgentEvent, Ending, undefined> {
+    const { approvals, guards } = this.#deps;
+    const { text, rejected } = guards.checkMessage(said);
+    const heard = rejected === "too_long" ? said.slice(0, FIRST_CHARS) : text;
+    if (heard === "") this.#countAgain();
+    else {
+      this.messages.push({ role: "user", parts: [{ type: "text", text: heard }] });
+      this.#noteSignals("customer", guards.signalsIn(heard));
+    }
+    const repeated = this.#previous.find(({ key }) => key.startsWith("approval:"));
+    if (repeated !== undefined) return this.#recover(repeated) ?? { stop: "completed" };
+
+    const pending = await approvals.get(this.#ref);
+    if (pending?.id === approvalIdOf(runId)) return { stop: "waiting_approval", approval: pending };
+    const byCustomer = pending?.by === "customer" ? pending : undefined;
+    const forPerson = await this.#forPerson(heard, byCustomer);
+    if (forPerson !== undefined) return forPerson;
+
+    const isYes = call.name === CONFIRM_ACTION;
+    if (byCustomer !== undefined) {
+      const isSame = byCustomer.tool === call.name && this.#fingerprintOfCall(call) === fingerprintOf(byCustomer.tool, byCustomer.input);
+      const reply = isYes || isSame ? readReply(heard) : "other";
+      const taken = await approvals.take(this.#ref, byCustomer.id);
+      this.#record({ kind: "approval", name: byCustomer.tool, ok: taken !== null && reply === "yes", detail: { by: "customer", reply } });
+      if (taken !== null && reply === "yes" && !this.#isExpired(taken)) return (yield* this.#runApproved(taken)) ?? { stop: "completed" };
+      if (isYes) return this.#refuse(call, `Nothing was done: ${reply === "yes" ? "it is too late for that yes" : reply === "no" ? "the customer said no" : "the customer did not say yes"}. If they still want it, ask for the action again with the right details.`);
+    }
+    if (isYes) return this.#refuse(call, "Nothing was done: there is nothing waiting for a yes.");
+    return (yield* this.#runCalls([withSafeName({ id: this.#callIdFor(runId), ...call })], true)) ?? { stop: "completed" };
+  }
+
+  #refuse(call: ActionInput["call"], content: string): Ending {
+    this.#resolve({ id: this.#input.runId, tool: call.name, input: call.input }, { ok: false, content });
+    return { stop: "completed" };
+  }
+
+  #fingerprintOfCall({ name, input }: ActionInput["call"]): string | undefined {
+    const parsed = this.#tools.get(name)?.tool.input.safeParse(input);
+    return parsed?.success === true ? fingerprintOf(name, parsed.data) : undefined;
+  }
+
+  /** What was asked since the customer spoke counts for the limits, as if it were this same run. */
+  #countAgain(): void {
+    const since = this.#history.slice(this.#history.findLastIndex(({ role }) => role === "user") + 1);
+    for (const call of since.flatMap((message) => (message.role === "assistant" ? message.toolCalls : []))) {
+      if (call.name === CONFIRM_ACTION) continue;
+      this.#toolCalls++;
+      const fingerprint = this.#fingerprintOfCall(call);
+      if (fingerprint === undefined) this.#badCalls.set(call.name, (this.#badCalls.get(call.name) ?? 0) + 1);
+      else this.#sameCalls.set(fingerprint, (this.#sameCalls.get(fingerprint) ?? 0) + 1);
+    }
+  }
+
+  /** How an action ended. Complete once the events end. */
+  report(): ActionReport {
+    const { call } = this.#input as ActionInput;
+    const { stop, approval, handoff } = this.#ending ?? { stop: "failed" };
+    const last = this.messages.findLast(({ role }) => role === "tool");
+    const outcome = last?.role === "tool" ? last.results.at(-1) : undefined;
+    const status = { completed: this.#ran === undefined ? "not_done" : "done", waiting_approval: approval?.by === "staff" ? "needs_staff" : "needs_yes", handed_off: "handed_off", limit_reached: "limit_reached", failed: "not_done", cancelled: "not_done" } as const;
+    return {
+      status: status[stop],
+      tool: this.#ran?.tool ?? approval?.tool ?? call.name,
+      ...(this.#ran !== undefined ? { input: this.#ran.input, data: this.#ran.data } : approval !== undefined ? { input: approval.input } : {}),
+      ...(this.#ran === undefined && outcome !== undefined ? { reason: outcome.content } : {}),
+      text: this.#text,
+      ...(approval === undefined ? {} : { description: approval.description }),
+      ...(handoff === undefined ? {} : { handoff: { reason: handoff.reason, summary: this.#summary } }),
+      messages: structuredClone(this.messages),
+    };
   }
 
   /** One chance to say it well. Undefined: the model is asked again. */
@@ -318,7 +413,7 @@ export class Run implements AgentRun {
 
   #endingFor(cause: unknown): Ending {
     if (this.#timedOut) return this.#limit("time");
-    if (this.#input.signal?.aborted) return { stop: "cancelled" };
+    if (this.#outer?.aborted) return { stop: "cancelled" };
     this.#logger.error("Run failed", { error: toAppError(cause) });
     return { stop: "failed", text: TEXTS.failed[this.#language] };
   }
@@ -327,6 +422,9 @@ export class Run implements AgentRun {
   async *#close(ending: Ending): AsyncGenerator<AgentEvent, void, undefined> {
     const { blueprint, runId } = this.#input;
     const { stop, handoff, approval } = ending;
+    this.#ending = ending;
+    // Whoever asked for the action tells it with its result.
+    if ("call" in this.#input) this.#untold = [];
     let text = ending.text ?? "";
 
     if (handoff !== undefined) {
@@ -339,6 +437,7 @@ export class Run implements AgentRun {
         this.#language,
       );
       this.#record({ kind: "handoff", name: handoff.reason, ok: true });
+      this.#summary = summary;
       yield { type: "handoff", reason: handoff.reason, summary };
       text = blueprint.handoff.message[this.#language];
     }
@@ -418,7 +517,8 @@ export class Run implements AgentRun {
       return { stop: "handed_off", handoff: { reason: "tool_failed", missing: [this.#toCheck(lostAction.name, lostAction.input)] } };
     }
     if (repeated !== undefined) return this.#recover(repeated);
-    return "message" in input ? yield* this.#openMessage(input) : yield* this.#openDecision(input);
+    if ("message" in input) return yield* this.#openMessage(input);
+    return "approvalId" in input ? yield* this.#openDecision(input) : undefined;
   }
 
   /** Written down for whoever looks at the trace. Nothing is allowed or refused because of them. */
@@ -428,7 +528,6 @@ export class Run implements AgentRun {
 
   async *#openMessage({ message: written, sentAt, runId }: MessageInput): AsyncGenerator<AgentEvent, Ending | undefined, undefined> {
     const { approvals, clock } = this.#deps;
-    const { handoff } = this.#input.blueprint;
     const { text: message = "", rejected } = this.#message ?? {};
     const pending = await approvals.get(this.#ref);
 
@@ -436,13 +535,8 @@ export class Run implements AgentRun {
     if (pending?.id === approvalIdOf(runId)) return { stop: "waiting_approval", approval: pending };
 
     const byCustomer = pending?.by === "customer" ? pending : undefined;
-    const wantsPerson = asksForPerson(rejected === undefined ? message : written.slice(0, FIRST_CHARS));
-    const topic = wantsPerson ? undefined : sensitiveTopic(message, handoff.sensitiveTopics);
-    if (wantsPerson || topic !== undefined) {
-      if (byCustomer !== undefined) await approvals.take(this.#ref, byCustomer.id);
-      const missing = byCustomer === undefined ? [] : [byCustomer.description];
-      return { stop: "handed_off", handoff: { reason: wantsPerson ? "customer_asked" : "sensitive_topic", missing } };
-    }
+    const forPerson = await this.#forPerson(rejected === undefined ? message : written.slice(0, FIRST_CHARS), byCustomer);
+    if (forPerson !== undefined) return forPerson;
 
     if (rejected !== undefined) return { stop: "completed", text: TEXTS[rejected === "empty" ? "empty" : "tooLong"][this.#language] };
 
@@ -478,6 +572,14 @@ export class Run implements AgentRun {
       return undefined;
     }
     return yield* this.#runApproved(taken);
+  }
+
+  /** By code, so it works also when the model does not want to. What was waiting for a yes is for that person now. */
+  async #forPerson(message: string, waiting: PendingApproval | undefined): Promise<Ending | undefined> {
+    const wantsPerson = asksForPerson(message);
+    if (!wantsPerson && sensitiveTopic(message, this.#input.blueprint.handoff.sensitiveTopics) === undefined) return undefined;
+    if (waiting !== undefined) await this.#deps.approvals.take(this.#ref, waiting.id);
+    return { stop: "handed_off", handoff: { reason: wantsPerson ? "customer_asked" : "sensitive_topic", missing: waiting === undefined ? [] : [waiting.description] } };
   }
 
   async *#openDecision({ approvalId, approved }: DecisionInput): AsyncGenerator<AgentEvent, Ending | undefined, undefined> {
@@ -548,7 +650,10 @@ export class Run implements AgentRun {
     }
     this.#finished.set(fingerprintOf(tool, input), outcome);
     this.#previous = this.#previous.filter((record) => record.key !== key);
-    if (outcome.ok) this.#markDone(tool, input);
+    if (outcome.ok) {
+      this.#markDone(tool, input);
+      this.#ran = { tool, input, data: parsed(outcome.content) };
+    }
     this.#resolve({ id, tool, input }, outcome);
     return undefined;
   }
@@ -729,7 +834,9 @@ export class Run implements AgentRun {
   // ---------------------------------------------------------------- the tools
 
   /** Reads run together. Everything else runs alone, in the order in which the model asked for it. */
-  async *#runCalls(calls: readonly ToolCall[]): AsyncGenerator<AgentEvent, Ending | undefined, undefined> {
+  async *#runCalls(calls: readonly ToolCall[], isOfAnother = false): AsyncGenerator<AgentEvent, Ending | undefined, undefined> {
+    // The calls of our model are already in its answer.
+    if (isOfAnother) this.messages.push({ role: "assistant", text: "", toolCalls: [...calls] });
     const outcomes = new Map<string, ActionOutcome>();
     const reads: ReadyCall[] = [];
     this.#badThisStep.clear();
@@ -821,6 +928,7 @@ export class Run implements AgentRun {
     const { call, tool, input, fingerprint } = ready;
     const known = this.#finishedBefore(fingerprint);
     if (known !== undefined) {
+      if (known.ok) this.#ran = { tool: tool.name, input, data: parsed(known.content) };
       outcomes.set(call.id, { ok: known.ok, content: `This was already asked in this conversation and was not repeated. Its result: ${known.content}` });
       return undefined;
     }
@@ -912,7 +1020,10 @@ export class Run implements AgentRun {
     if (isWrittenDown) {
       try {
         const { created, record } = await ledger.begin(tenantId, { key, conversationId, runId, tool: tool.name, input });
-        if (!created) return { outcome: record.outcome ?? { ok: false, content: UNKNOWN }, unknown: record.outcome === undefined };
+        if (!created) {
+          if (record.outcome?.ok) this.#ran = { tool: tool.name, input, data: parsed(record.outcome.content) };
+          return { outcome: record.outcome ?? { ok: false, content: UNKNOWN }, unknown: record.outcome === undefined };
+        }
       } catch (error) {
         this.#logger.error("The action was not started: it could not be written down", { tool: tool.name, error });
         return { outcome: { ok: false, content: `${FAILED} Nothing was done.` }, unknown: false };
@@ -937,6 +1048,7 @@ export class Run implements AgentRun {
         { ms: tool.timeoutMs ?? DEFAULT_TOOL_TIMEOUT_MS, signal: this.#signal, what: `The tool ${tool.name}` },
       );
       outcome = { ok: true, content: writeResult(output, options?.maxResultChars ?? 8000) };
+      this.#ran = { tool: tool.name, input, data: output };
     } catch (cause) {
       const error = toAppError(cause);
       this.#logger.warn("Tool failed", { tool: tool.name, error });
@@ -1035,6 +1147,15 @@ const withSafeName = (call: ToolCall): ToolCall => ({
   ...call,
   name: call.name.replace(/[^\w-]/g, "_").slice(0, 64) || "unnamed",
 });
+
+/** A result that comes from the ledger was written as text. */
+function parsed(content: string): unknown {
+  try {
+    return JSON.parse(content) as unknown;
+  } catch {
+    return content;
+  }
+}
 
 function writeResult(output: unknown, maxChars: number): string {
   let text: string;
