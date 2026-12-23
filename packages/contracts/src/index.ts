@@ -1,5 +1,6 @@
 export * from "./common.ts";
 export * from "./model.ts";
+export * from "./action.ts";
 export * from "./agent.ts";
 export * from "./run-memory.ts";
 export * from "./guard.ts";

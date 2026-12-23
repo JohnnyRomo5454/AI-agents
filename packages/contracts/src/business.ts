@@ -18,6 +18,7 @@ export interface Booking extends Slot {
 
 export interface CalendarPort {
   readonly name: string;
+  /** Free times, in order. Every one of them can be booked as it is. Throws `AppError("not_found")` when nobody gives that service. */
   findSlots(tenantId: TenantId, input: { service: string; from: Timestamp; to: Timestamp }): Promise<Slot[]>;
   /** Throws `AppError("conflict")` when someone took the slot. Same key, same booking. */
   book(
@@ -25,7 +26,11 @@ export interface CalendarPort {
     input: Omit<Booking, "id" | "status">,
     idempotencyKey: string,
   ): Promise<Booking>;
+  /** Moves a booking in one step: it never leaves two, nor none. Throws `AppError("conflict")` when the new time is taken, and the old one stays. */
+  reschedule(tenantId: TenantId, bookingId: string, to: Slot, idempotencyKey: string): Promise<Booking>;
+  /** By the phone, the email or both that it was made with, whatever its form. The cancelled ones also come. */
   findBookings(tenantId: TenantId, input: { phone?: string; email?: string }): Promise<Booking[]>;
+  /** Cancelling it twice is the same as once. */
   cancel(tenantId: TenantId, bookingId: string, idempotencyKey: string): Promise<Booking>;
 }
 
