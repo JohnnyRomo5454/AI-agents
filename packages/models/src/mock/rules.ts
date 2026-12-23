@@ -1,12 +1,21 @@
-import { AppError, type Language, type ModelMessage, type ModelRequest } from "@ai-agents/contracts";
+import { AppError, type Language, type ModelMessage, type ModelRequest, type ToolCall } from "@ai-agents/contracts";
 import { detectLanguage, fold, phrasePattern } from "@ai-agents/core";
 import type { ScriptedStep } from "./script.ts";
 
 export interface RuleResult {
   tool: string;
+  /** What it was asked with. */
+  input: unknown;
   ok: boolean;
   /** The parsed content when it is JSON; the text itself otherwise. */
   data: unknown;
+}
+
+/** One message of the person, with what they had just heard and what the tools returned because of it. */
+export interface RuleTurn {
+  said: string;
+  text: string;
+  results: readonly RuleResult[];
 }
 
 export interface RuleContext {
@@ -20,6 +29,8 @@ export interface RuleContext {
   language: Language;
   /** What the tools returned since that message, in order. */
   results: readonly RuleResult[];
+  /** The whole conversation, oldest first. The last one is the current one. */
+  turns: readonly RuleTurn[];
 }
 
 /** What to do when the person wants something. */
@@ -40,6 +51,8 @@ export interface IntentRule {
 
 export interface MockRules {
   intents: readonly IntentRule[];
+  /** The intent of what only makes sense where it is said, such as a name after "what is your name?". Undefined: the words decide. */
+  choose?: (context: RuleContext) => string | undefined;
   /** Answers for requests with `outputSchema`, by schema name. */
   structured?: Readonly<Record<string, (request: ModelRequest) => unknown>>;
 }
@@ -71,21 +84,22 @@ function readContext(messages: readonly ModelMessage[]): RuleContext {
     .filter((message) => message.role === "user")
     .reduce<Language>((previous, message) => detectLanguage(textOf(message), previous), "en");
 
-  const lastUser = messages.findLastIndex((message) => message.role === "user");
-  const last = messages[lastUser];
-  const toolNames = new Map<string, string>();
-  const results: RuleResult[] = [];
-  for (const message of messages.slice(lastUser + 1)) {
-    if (message.role === "assistant") for (const call of message.toolCalls) toolNames.set(call.id, call.name);
+  const turns: { said: string; text: string; results: RuleResult[] }[] = [];
+  const calls = new Map<string, ToolCall>();
+  let said = "";
+  for (const message of messages) {
+    if (message.role === "user") turns.push({ said, text: textOf(message), results: [] });
+    if (message.role === "assistant") {
+      for (const call of message.toolCalls) calls.set(call.id, call);
+      if (message.text !== "") said = message.text;
+    }
     if (message.role === "tool") {
-      for (const { callId, ok, content } of message.results) {
-        results.push({ tool: toolNames.get(callId) ?? "", ok, data: parseContent(content) });
-      }
+      const results = message.results.map(({ callId, ok, content }): RuleResult => ({ tool: calls.get(callId)?.name ?? "", input: calls.get(callId)?.input, ok, data: parseContent(content) }));
+      turns.at(-1)?.results.push(...results);
     }
   }
-  const before = messages.slice(0, Math.max(0, lastUser)).flatMap((message) => (message.role === "user" ? [textOf(message)] : []));
-  const said = messages.slice(0, Math.max(0, lastUser)).findLast((message) => message.role === "assistant" && message.text !== "");
-  return { text: last === undefined ? "" : textOf(last), before, said: said?.role === "assistant" ? said.text : "", language, results };
+  const last = turns.at(-1) ?? { said: "", text: "", results: [] };
+  return { ...last, before: turns.slice(0, -1).map(({ text }) => text), language, turns };
 }
 
 function matchIntent(text: string, intents: readonly IntentRule[]): IntentRule | undefined {
@@ -112,7 +126,8 @@ export function applyRules(rules: MockRules, request: ModelRequest): ScriptedSte
 
   const context = readContext(request.messages);
   const { language, results } = context;
-  const rule = matchIntent(context.text, rules.intents);
+  const chosen = rules.choose?.(context);
+  const rule = chosen === undefined ? matchIntent(context.text, rules.intents) : rules.intents.find(({ intent }) => intent === chosen);
   if (rule === undefined) return { text: UNKNOWN[language] };
   if (results.some(({ ok }) => !ok)) return { text: TOOL_FAILED[language] };
 

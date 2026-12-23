@@ -140,7 +140,7 @@ const MINUTES = (time: LocalTime): number => Number(time.slice(0, 2)) * 60 + Num
 const inside = (time: LocalTime, { from, to }: NonNullable<When["between"]>): boolean => MINUTES(time) >= MINUTES(from) && MINUTES(time) < MINUTES(to);
 
 /** Whoever answers "three" to "at what time?" says only that. */
-const BARE_HOUR = /^\W*(?:(?:at|a|a las|las|la|maybe|around|about|like|say|better|mejor|como|tal vez|quizas|sobre|yes|si)\W+)*(\d{1,2})(?:[: ]([0-5]\d))?(?:\W+(?:o'clock|en punto|please|por favor|then|entonces))*\W*$/u;
+const BARE_HOUR = /^\W*(?:(?:no|at|a|a las|las|la|maybe|around|about|like|say|better|mejor|como|tal vez|quizas|sobre|yes|si)\W+)*(\d{1,2})(?:[: ]([0-5]\d))?(?:\W+(?:o'clock|en punto|please|por favor|then|entonces|instead|better|mejor|is fine|works|esta bien))*\W*$/u;
 
 /** "After two" is an hour, although nobody says "at". */
 const LOOSE_HOUR = /(?<!\p{L})(after|before|until|till|by|between|despues de|antes de|a partir de|entre|hasta) (?:las? )?(\d{1,2})(?: (and|y) (?:las? )?(\d{1,2}))?(?![\d:./]| ?(?:%|\p{L}*(?:hour|hora|day|dia|week|semana|month|mes|minut|dollar|dolar)|st\b|nd\b|rd\b|th\b))/gu;

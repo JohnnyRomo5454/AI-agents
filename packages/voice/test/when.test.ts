@@ -93,6 +93,8 @@ describe("the hour", () => {
     ["at half past two", "02:30|14:30"],
     ["at fifteen thirty", "15:30"],
     ["three", "03:00|15:00"],
+    ["no, at ten instead", "10:00|22:00"],
+    ["mejor a las diez", "10:00|22:00"],
     ["maybe three thirty", "03:30|15:30"],
     ["a las 15:00", "15:00"],
     ["at noon", "12:00"],

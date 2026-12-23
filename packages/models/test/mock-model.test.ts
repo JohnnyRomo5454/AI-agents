@@ -111,6 +111,21 @@ describe("MockModel.rules", () => {
     expect(await answer('["Mon"]')).toBe("");
   });
 
+  it("lets a rule decide by what was said before, with every turn and what its tools returned", async () => {
+    const seen: unknown[] = [];
+    const contextual = MockModel.rules({
+      choose: ({ said, turns }) => {
+        seen.push(turns.map(({ said: heard, text, results }) => [heard, text, results.map(({ tool, input, data }) => [tool, input, data])]));
+        return said === "Your name?" ? "name" : undefined;
+      },
+      intents: [{ intent: "name", when: { en: [], es: [] }, answer: { en: ({ text }) => `Hi, ${text}.`, es: ({ text }) => `Hola, ${text}.` } }, ...rules.intents],
+    });
+    const asked = [user("book"), ...called("a", "find_slots", '["Tue"]'), { role: "assistant" as const, text: "Your name?", toolCalls: [] }, user("Laura")];
+    expect((await run(contextual, request(asked))).text).toBe("Hi, Laura.");
+    expect(seen).toEqual([[["", "book", [["find_slots", expect.anything(), ["Tue"]]]], ["Your name?", "Laura", []]]]);
+    expect((await run(contextual, request([user("book")]))).calls).toMatchObject([{ name: "find_slots" }]);
+  });
+
   it("answers in the language of the person, and a short message does not change it", async () => {
     const none = called("a", "find_slots", "[]");
     expect((await run(model, request([user("Hola, quiero reservar una visita"), ...none]))).text).toBe("No hay horarios libres.");
