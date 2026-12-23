@@ -2,13 +2,16 @@
 import { MockModel } from "@ai-agents/models";
 import { openBrightHome } from "@ai-agents/support/testing";
 import type { Fault } from "@ai-agents/voice/testing";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { BRIGHT_HOME, brightHomeCalendar } from "../bright-home/index.ts";
 import { openPhone, type PhoneOptions } from "../demo/world.ts";
 import { call, finish, FRIDAY_AT_TWO, newVisits, say, UNTIL_THE_QUESTION } from "./helpers.ts";
 
 let knowledge: PhoneOptions["knowledge"];
-beforeAll(async () => ({ knowledge } = await openBrightHome()));
+let close: () => Promise<void>;
+// It reads all the documents of the business, each one in its own process.
+beforeAll(async () => ({ knowledge, close } = await openBrightHome()), 60_000);
+afterAll(() => close());
 const open = (options: Omit<PhoneOptions, "knowledge"> = {}) => openPhone({ knowledge, ...options });
 
 const tools = (all: Awaited<ReturnType<typeof call>>["all"]): string[] => all.flatMap((moment) => (moment.type === "tool" ? [moment.call.name] : []));

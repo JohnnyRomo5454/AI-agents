@@ -40,7 +40,7 @@ packages/
   storage/        Postgres: migrations, repositories, job queue
   models/         mock, claude, openai, gemini
   channels/       web, whatsapp, telegram
-  voice/          Voice gateway, simulator, retell, vapi
+  voice/          Voice gateway, what is said aloud, simulator, retell, vapi
   connectors/     Calendar, CRM, sheets, accounting, MCP
   evals/          Runner, checks and the attacks that every agent must stop
 agents/
@@ -77,6 +77,8 @@ Two packages of the same level talk only through a contract. The linter enforces
 7. The answer is saved, and another job sends it with an idempotency key. Cost and trace are recorded.
 
 The web channel follows the same steps, but the client also receives the events live. What happens when something arrives in the middle, or a send fails: [Channels](channels.md).
+
+A call is different: the platform has the model and asks for each action. The steps are in [Voice](voice.md).
 
 ## Scaling
 

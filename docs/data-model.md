@@ -94,6 +94,10 @@ stateDiagram-v2
 
 Leases compare the clocks of the servers: they must be synchronized, as any server is by default.
 
+## Calls
+
+`calls` has the numbers, the transcript, how it ended and the record. `call_requests` has each request of the voice model with its result, so the same one gets the same answer. Each call has a conversation, and is deleted with it. A person is also found by the phone they called from or gave. [Voice](voice.md).
+
 ## Money
 
 `daily_spending` is the limit: the engine reserves the estimate of each call before making it, in one statement that locks the row of the day, so simultaneous runs cannot pass the budget together. A process that dies before settling leaves its estimate counted: the tenant can spend a little less that day, never more.
