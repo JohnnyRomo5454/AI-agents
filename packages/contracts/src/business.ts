@@ -47,3 +47,20 @@ export interface CrmPort {
   createLead(tenantId: TenantId, lead: LeadInput, idempotencyKey: string): Promise<{ externalId: string }>;
   addNote(tenantId: TenantId, input: { leadId: string; body: string }, idempotencyKey: string): Promise<void>;
 }
+
+/** An order, a job or a visit that a customer already has. */
+export interface OrderRecord {
+  code: string;
+  /** "Deep cleaning, 2 bedrooms". */
+  service: string;
+  status: "scheduled" | "in_progress" | "done" | "cancelled";
+  startsAt?: Timestamp;
+  /** To check who is asking. It never leaves the tool that checks it. */
+  owner: { phone?: string; email?: string };
+}
+
+export interface OrderPort {
+  readonly name: string;
+  /** Capital letters and spaces around the code do not matter. null when there is none. */
+  find(tenantId: TenantId, code: string): Promise<OrderRecord | null>;
+}
