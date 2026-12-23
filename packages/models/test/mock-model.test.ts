@@ -126,6 +126,11 @@ describe("MockModel.rules", () => {
     expect((await run(contextual, request([user("book")]))).calls).toMatchObject([{ name: "find_slots" }]);
   });
 
+  it("can speak before asking for a tool", async () => {
+    const speaking = MockModel.rules({ intents: [{ ...rules.intents[0], intent: "book", when: { en: ["book"], es: [] }, steps: [() => ({ say: "One moment. ", tool: "find_slots", input: {} })], answer: { en: () => "", es: () => "" } }] });
+    expect(await run(speaking, request([user("book")]))).toMatchObject({ text: "One moment. ", calls: [{ name: "find_slots" }] });
+  });
+
   it("answers in the language of the person, and a short message does not change it", async () => {
     const none = called("a", "find_slots", "[]");
     expect((await run(model, request([user("Hola, quiero reservar una visita"), ...none]))).text).toBe("No hay horarios libres.");

@@ -23,7 +23,7 @@ const MONTHS: readonly RegExp[] = [
   "january|enero", "february|febrero", "march|marzo", "april|abril", "may|mayo", "june|junio", "july|julio", "august|agosto", "september|sep?tiembre", "october|octubre", "november|noviembre", "december|diciembre",
 ].map((names) => new RegExp(`(?<!\\p{L})(?:in|de|en|of|next|early|late|mid) (?:${names})(?!\\p{L})`, "u"));
 
-const MORNING = word("(?:in|por|en|de) (?:the |la )?(?:morning|manana)|morning|temprano|early in the day|primera hora");
+const MORNING = word("(?:in|por|en|de) (?:the |la )?(?:morning|manana)|morning|temprano|madrugada|early in the day|primera hora");
 const AFTERNOON = word("afternoon|(?:por|en|de|a) la tarde|tarde");
 const EVENING = word("evening|tonight|at night|esta noche|(?:por|en|de) la noche");
 /** After taking out "por la mañana", what is left is the day. */
@@ -145,9 +145,13 @@ const BARE_HOUR = /^\W*(?:(?:no|at|a|a las|las|la|maybe|around|about|like|say|be
 /** "After two" is an hour, although nobody says "at". */
 const LOOSE_HOUR = /(?<!\p{L})(after|before|until|till|by|between|despues de|antes de|a partir de|entre|hasta) (?:las? )?(\d{1,2})(?: (and|y) (?:las? )?(\d{1,2}))?(?![\d:./]| ?(?:%|\p{L}*(?:hour|hora|day|dia|week|semana|month|mes|minut|dollar|dolar)|st\b|nd\b|rd\b|th\b))/gu;
 
+/** "At four for a repair": what comes after says that it is an hour, and not the number of a house. */
+const HOUR_AND_MORE =
+  /(?<!\p{L})(at|a las?) (\d{1,2})(?= (?:for|on|or|and|if|to|with|in|instead|please|then|works|is|would|today|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day|better|para|por|de|o|y|si|con|el|hoy|mejor|me|esta|estaria|entonces|lunes|martes|miercoles|jueves|viernes|sabado|domingo)(?!\p{L}))/gu;
+
 export function readWhen(text: string, today: LocalDate): When {
   const { figures, folded } = readFigures(
-    readFigures(text).folded.replace(LOOSE_HOUR, (_, link: string, hour: string, and: string | undefined, other = "") => `${link} a las ${hour}${and === undefined ? "" : ` ${and} a las ${String(other)}`}`),
+    readFigures(text).folded.replace(HOUR_AND_MORE, "$1 $2,").replace(LOOSE_HOUR, (_, link: string, hour: string, and: string | undefined, other = "") => `${link} a las ${hour}${and === undefined ? "" : ` ${and} a las ${String(other)}`}`),
   );
   // "El 21": in Spanish the day goes alone.
   const alone = figures.some(({ kind }) => kind === "date") ? undefined : /(?<!\p{L})(?:el|dia|the) (\d{1,2})(?![\d:./]| ?(?:%|dolar|peso|hora|semana|dia))/u.exec(folded)?.[1];

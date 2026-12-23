@@ -44,7 +44,7 @@ export interface IntentRule {
    * One tool per step, in order. Each one sees the results of the previous ones,
    * and returns undefined when there is nothing else to ask.
    */
-  steps?: readonly ((context: RuleContext) => { tool: string; input: unknown } | undefined)[];
+  steps?: readonly ((context: RuleContext) => { tool: string; input: unknown; /** Said before asking for it. */ say?: string } | undefined)[];
   /** Must write the answer from `results`: that is what makes a demo real. */
   answer: Record<Language, (context: RuleContext) => string>;
 }
@@ -135,5 +135,5 @@ export function applyRules(rules: MockRules, request: ModelRequest): ScriptedSte
   if (next === undefined) return { text: rule.answer[language](context) };
   // A real model only sees the tools it is given.
   if (!request.tools?.some(({ name }) => name === next.tool)) return { text: UNKNOWN[language] };
-  return { calls: [{ name: next.tool, input: next.input }] };
+  return { ...(next.say === undefined ? {} : { text: next.say }), calls: [{ name: next.tool, input: next.input }] };
 }

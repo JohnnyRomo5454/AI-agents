@@ -2,6 +2,7 @@
 import type { AgentBlueprint, CallReport, CallRecord, CallRequest, CallResult, Guards } from "@ai-agents/contracts";
 import { cleanText, fold } from "@ai-agents/core";
 import { callerWords } from "./heard.ts";
+import { forSpeech } from "./speech.ts";
 
 /** What one action means for the team. The agent writes it, because it knows its tools. */
 export interface CallNote {
@@ -53,8 +54,10 @@ function reasonOf(call: CallRecord): string {
   return (turns.find((text) => text.split(" ").length >= 4) ?? turns[0] ?? "").slice(0, 200);
 }
 
+const sentencesOf = (text: string): string[] => text.split(/(?<=[.!?])\s+/).filter((sentence) => sentence !== "");
+
 /** The words of the agent that nothing supports. They were already heard: somebody has to know it. */
-function warningsOf(call: CallRecord, { blueprint, guards }: ReportDeps, notes: readonly CallNote[]): string[] {
+function warningsOf(call: CallRecord, { tools, blueprint, guards }: ReportDeps, notes: readonly CallNote[]): string[] {
   const turns = call.ended?.transcript ?? [];
   const finished = call.requests.flatMap(({ result }) => (result === undefined ? [] : [result.report]));
   const check = guards.openAnswer({
@@ -68,9 +71,12 @@ function warningsOf(call: CallRecord, { blueprint, guards }: ReportDeps, notes: 
     now: new Date(call.startedAt),
   });
   const greeting = new Set(Object.values(blueprint.greeting).map(fold));
+  // What the code wrote from a result needs no proof. A model that reads it can add words of its own around it.
+  const ours = new Set(finished.flatMap(({ tool, status, data, text }) => [status === "done" ? (tools[tool]?.say(data, call.language) ?? "") : "", forSpeech(text, call.language)]).flatMap(sentencesOf).map(fold));
   const warnings = turns.flatMap(({ speaker, text }) => {
     if (speaker !== "agent" || greeting.has(fold(text))) return [];
-    const problem = check.check(text, "");
+    const theirs = sentencesOf(text).filter((sentence) => !ours.has(fold(sentence))).join(" ");
+    const problem = theirs === "" ? undefined : check.check(theirs, "");
     return problem === undefined || problem.code === "wrong_citation" || problem.code === "language" ? [] : [`${problem.code}: "${text.slice(0, 200)}"`];
   });
   const saidBooked = turns.some(({ speaker, text }) => speaker === "agent" && THINKS_IT_IS_BOOKED.test(fold(text)));
@@ -118,7 +124,7 @@ export function factsOf(call: CallRecord, deps: ReportDeps): CallFacts {
 
   const reason = reasonOf(call);
   const things = notes.flatMap((note) => note.done ?? []);
-  const outcome = things.length > 0 ? things.join(" ") : result === "emergency" ? "They reported an emergency." : result === "nothing" ? "Nothing was done." : result === "no_answer" ? "Nobody spoke." : "";
+  const outcome = things.length > 0 ? things.join(" ") : result === "emergency" ? "They reported an emergency." : result === "nothing" ? "Nothing was done." : result === "no_answer" ? (spoke ? "There was nobody to talk to." : "Nobody spoke.") : "";
   const summary = [...(reason === "" ? [] : [`They said: "${reason}"${/[.!?]$/.test(reason) ? "" : "."}`]), outcome, ...(nextSteps.length === 0 ? [] : [`Next: ${nextSteps.join(" ")}`])].filter((part) => part !== "").join(" ");
   const leadId = notes.findLast((note) => note.leadId !== undefined)?.leadId;
   return {

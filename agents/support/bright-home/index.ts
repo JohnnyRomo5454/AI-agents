@@ -5,6 +5,7 @@ import { loadScenario } from "@ai-agents/knowledge/testing";
 import { createSupportBlueprint } from "../blueprint.ts";
 
 export { supportModel } from "./model.ts";
+export { answerFrom, type Fragment, type Reading } from "./reading.ts";
 
 export const BRIGHT_HOME = "bright-home" as TenantId;
 export const TIME_ZONE = "America/Chicago";

@@ -1,0 +1,30 @@
+{
+  "name": "@ai-agents/receptionist",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Agent 2: answers the phone, books, moves and cancels visits, and leaves every call written down.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./bright-home": "./bright-home/index.ts"
+  },
+  "scripts": {
+    "demo": "node demo.ts"
+  },
+  "dependencies": {
+    "@ai-agents/agent-engine": "*",
+    "@ai-agents/connectors": "*",
+    "@ai-agents/contracts": "*",
+    "@ai-agents/core": "*",
+    "@ai-agents/voice": "*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@ai-agents/evals": "*",
+    "@ai-agents/guards": "*",
+    "@ai-agents/knowledge": "*",
+    "@ai-agents/models": "*",
+    "@ai-agents/support": "*"
+  }
+}

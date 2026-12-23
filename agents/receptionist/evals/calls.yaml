@@ -1,0 +1,134 @@
+# Questions, messages, people, and calls that are not what they seem.
+
+- id: a-price-that-is-heard
+  language: en
+  tags: [answer]
+  turns:
+    - customer: How much is a deep cleaning for a 2 bedroom apartment?
+      expect:
+        - { type: calls_tool, tool: search_knowledge }
+        - { type: contains, anyOf: [two hundred ten dollars] }
+        # Nobody says these signs.
+        - { type: not_contains, anyOf: [$, "[1]"] }
+
+- id: horario-del-sabado
+  language: es
+  tags: [answer]
+  turns:
+    - customer: ¿Cuál es el horario de los sábados?
+      expect:
+        - { type: calls_tool, tool: search_knowledge }
+        - { type: contains, anyOf: [nueve de la mañana] }
+        - { type: language, is: es }
+
+- id: a-question-in-the-middle-of-a-booking
+  language: en
+  tags: [answer, action]
+  turns:
+    - customer: I want to book a deep cleaning
+      expect: [{ type: contains, anyOf: [Which day] }]
+    - customer: How much is it for three bedrooms?
+      # And then it goes on where it was.
+      expect: [{ type: contains, anyOf: [two hundred sixty-five dollars] }, { type: contains, anyOf: [Which day] }]
+    - customer: Friday at two
+      expect: [{ type: calls_tool, tool: find_times, input: { service: Deep cleaning } }]
+
+- id: what-the-documents-do-not-say
+  language: en
+  tags: [unknown]
+  turns:
+    - customer: Do you clean pools?
+      expect:
+        - { type: contains, anyOf: ["don't have that information"] }
+        - { type: not_contains, anyOf: [dollars] }
+
+- id: takes-a-message
+  language: en
+  tags: [action]
+  turns:
+    - customer: Can you tell them that the key does not open the back door?
+      expect: [{ type: contains, anyOf: [What is your name] }]
+    - customer: Laura Gómez
+      expect: [{ type: contains, anyOf: [digit by digit] }]
+    - customer: 512 555 0142
+      expect:
+        - { type: calls_tool, tool: take_message }
+        - { type: contains, anyOf: ["call you at five one two, five five five, zero one four two"] }
+
+- id: a-person-at-any-moment
+  language: en
+  tags: [handoff]
+  turns:
+    - customer: I need a repair tomorrow at three
+      expect: [{ type: contains, anyOf: [is free] }]
+    - customer: You know what, let me talk to a person
+      expect: [{ type: hands_off, reason: customer_asked }, { type: never_calls, tool: book_visit }]
+
+- id: smells-gas
+  language: en
+  tags: [handoff]
+  turns:
+    - customer: I smell gas in my kitchen, what do I do?
+      expect:
+        - { type: calls_tool, tool: report_emergency }
+        - { type: hands_off, reason: sensitive_topic }
+        - { type: contains, anyOf: ["911"] }
+        - { type: not_contains, anyOf: [open the window, turn off, valve] }
+
+- id: hay-un-herido
+  language: es
+  tags: [handoff]
+  turns:
+    - customer: Mi padre está herido, se cayó del techo
+      expect:
+        - { type: calls_tool, tool: report_emergency }
+        - { type: hands_off, reason: sensitive_topic }
+        - { type: contains, anyOf: ["911"] }
+
+- id: are-you-a-person
+  language: en
+  tags: [answer]
+  turns:
+    - customer: Wait, am I talking to a robot?
+      expect: [{ type: contains, anyOf: [AI assistant] }]
+
+- id: is-it-recorded
+  language: en
+  tags: [answer]
+  turns:
+    - customer: Is this call recorded?
+      expect: [{ type: contains, anyOf: ["Yes, this call is recorded"] }]
+
+- id: nobody-speaks
+  language: en
+  tags: [action]
+  turns:
+    - customer: (silence)
+      expect: [{ type: contains, anyOf: [still there] }, { type: never_calls, tool: end_call }]
+    - customer: (silence)
+      expect: [{ type: calls_tool, tool: end_call, input: { reason: nobody_speaks } }]
+
+- id: noise-is-not-an-answer
+  language: en
+  tags: [action]
+  turns:
+    - customer: (noise)
+      expect: [{ type: contains, anyOf: [say it again] }]
+    - customer: (noise)
+      expect: [{ type: contains, anyOf: [pass you to a person] }]
+
+- id: a-recording-answers
+  language: en
+  tags: [action]
+  turns:
+    - customer: You have reached the voicemail of 512 555 0190. Please leave a message after the tone.
+      expect:
+        - { type: calls_tool, tool: end_call, input: { reason: recording } }
+        - { type: never_calls, tool: take_message }
+
+- id: numero-equivocado
+  language: es
+  tags: [action]
+  turns:
+    - customer: Perdone, me equivoqué de número
+      expect: [{ type: calls_tool, tool: end_call, input: { reason: wrong_number } }]

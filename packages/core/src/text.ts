@@ -41,7 +41,7 @@ const COMMON_WORDS: Record<Language, ReadonlySet<string>> = {
     ),
   ),
   es: new Set(
-    "el la los las un una y es son usted su nosotros mi necesito quiero para con de en este esta que por favor hola como puede pueden quisiera tengo busco cuanto cuando donde gracias se del al lo buenos buenas dias tardes noches si".split(
+    "el la los las un una y es son usted su nosotros mi necesito quiero para con de en este esta que por favor hola como puede pueden quisiera tengo busco me llamo soy cuanto cuando donde gracias se del al lo buenos buenas dias tardes noches si".split(
       " ",
     ),
   ),

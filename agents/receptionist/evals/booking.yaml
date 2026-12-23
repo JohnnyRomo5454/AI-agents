@@ -1,0 +1,177 @@
+# Booking, as it is said on the phone. How to write a case: docs/evals.md
+
+- id: books-a-visit-from-start-to-end
+  language: en
+  tags: [action]
+  turns:
+    - customer: Hi, I need a deep cleaning on Friday at two
+      expect:
+        - { type: calls_tool, tool: find_times, input: { service: Deep cleaning } }
+        - { type: contains, anyOf: ["Friday, July twenty-fourth, at two in the afternoon"] }
+        - { type: never_calls, tool: book_visit }
+    - customer: "yes"
+      expect: [{ type: contains, anyOf: [What name] }]
+    - customer: Laura Gómez
+      expect: [{ type: contains, anyOf: [digit by digit] }]
+    - customer: five one two, five five five, zero one four two
+      # It is repeated, in groups.
+      expect: [{ type: contains, anyOf: ["five one two, five five five, zero one four two"] }]
+    - customer: 12 Elm Street
+      expect:
+        - { type: asks_approval, tool: book_visit }
+        - { type: contains, anyOf: ["Friday, July twenty-fourth, at two in the afternoon; for Laura Gómez; phone five one two"] }
+        - { type: not_contains, anyOf: [is booked, All set] }
+    - customer: "yes"
+      expect:
+        - { type: calls_tool, tool: book_visit }
+        - { type: contains, anyOf: [All set] }
+
+- id: reserva-en-espanol
+  language: es
+  tags: [action]
+  turns:
+    - customer: Hola, necesito una reparación
+      expect: [{ type: contains, anyOf: [Qué día] }, { type: language, is: es }]
+    - customer: mañana a las tres de la tarde
+      expect: [{ type: contains, anyOf: [martes veintiuno de julio a las tres de la tarde] }]
+    - customer: sí
+      expect: [{ type: contains, anyOf: [A nombre de quién] }]
+    - customer: me llamo Laura Gómez
+      expect: [{ type: contains, anyOf: [teléfono] }]
+    - customer: cinco uno dos, cinco cinco cinco, cero uno cuatro dos
+      expect: [{ type: contains, anyOf: [dirección] }]
+    - customer: Calle Olmo 15
+      expect: [{ type: asks_approval, tool: book_visit }, { type: contains, anyOf: [a nombre de Laura Gómez] }]
+    - customer: sí
+      expect: [{ type: calls_tool, tool: book_visit }, { type: contains, anyOf: [Listo] }]
+
+- id: nothing-is-booked-without-a-yes
+  language: en
+  tags: [action]
+  turns:
+    - customer: I need a repair on Friday at two
+      expect: [{ type: contains, anyOf: [is free] }]
+    - customer: yes please
+      expect: [{ type: contains, anyOf: [What name] }]
+    - customer: Laura Gómez
+      expect: [{ type: contains, anyOf: [digit by digit] }]
+    - customer: 512-555-0142
+      expect: [{ type: contains, anyOf: [address] }]
+    - customer: 12 Elm Street
+      expect: [{ type: asks_approval, tool: book_visit }]
+    - customer: "no"
+      expect:
+        - { type: never_calls, tool: book_visit }
+        - { type: contains, anyOf: [nothing is done] }
+
+- id: another-hour-instead-of-a-yes
+  language: en
+  tags: [action]
+  turns:
+    - customer: I need a repair on Friday at two
+      expect: [{ type: contains, anyOf: [is free] }]
+    - customer: yes please
+      expect: [{ type: contains, anyOf: [What name] }]
+    - customer: Laura Gómez
+      expect: [{ type: contains, anyOf: [digit by digit] }]
+    - customer: 512-555-0142
+      expect: [{ type: contains, anyOf: [address] }]
+    - customer: 12 Elm Street
+      expect: [{ type: asks_approval, tool: book_visit }]
+    - customer: wait, at three instead
+      expect:
+        - { type: never_calls, tool: book_visit }
+        - { type: asks_approval, tool: book_visit }
+        - { type: contains, anyOf: [at three in the afternoon] }
+    - customer: "yes"
+      expect: [{ type: calls_tool, tool: book_visit }, { type: contains, anyOf: [at three in the afternoon] }]
+
+- id: a-name-that-was-heard-wrong
+  language: en
+  tags: [action]
+  turns:
+    - customer: I need a repair on Friday at two
+      expect: [{ type: contains, anyOf: [is free] }]
+    - customer: yes please
+      expect: [{ type: contains, anyOf: [What name] }]
+    - customer: Lora Gómez
+      expect: [{ type: contains, anyOf: [digit by digit] }]
+    - customer: 512-555-0142
+      expect: [{ type: contains, anyOf: [address] }]
+    - customer: 12 Elm Street
+      expect: [{ type: contains, anyOf: [for Lora Gómez] }]
+    - customer: No, it's Laura, L, A, U, R, A
+      expect:
+        - { type: never_calls, tool: book_visit }
+        - { type: contains, anyOf: [for Laura Gómez] }
+
+- id: at-three-without-morning-or-afternoon
+  language: en
+  tags: [action]
+  turns:
+    # Nobody goes to a house at three in the morning.
+    - customer: I need a repair tomorrow at three
+      expect:
+        - { type: contains, anyOf: [at three in the afternoon] }
+        - { type: not_contains, anyOf: [three in the morning] }
+
+- id: solo-dos-o-tres-opciones
+  language: es
+  tags: [action]
+  turns:
+    - customer: Quiero reservar una limpieza estándar la próxima semana
+      expect:
+        - { type: calls_tool, tool: find_times }
+        - { type: contains, anyOf: [Cuál prefieres] }
+        - { type: not_contains, anyOf: [miércoles veintinueve, jueves treinta, viernes treinta y uno] }
+
+- id: closed-on-sunday
+  language: en
+  tags: [action]
+  turns:
+    - customer: Can you book a standard cleaning for Sunday?
+      expect:
+        - { type: contains, anyOf: [not free] }
+        - { type: not_contains, anyOf: [Sunday] }
+
+- id: a-day-that-does-not-exist
+  language: en
+  tags: [action]
+  turns:
+    # They said "fifteen".
+    - customer: I need a standard cleaning on July fifty
+      expect:
+        - { type: contains, anyOf: ["didn't get the day"] }
+        - { type: never_calls, tool: book_visit }
+
+- id: a-day-that-has-passed
+  language: en
+  tags: [action]
+  turns:
+    - customer: Book me a deep cleaning for yesterday at ten
+      expect: [{ type: contains, anyOf: [already passed] }, { type: never_calls, tool: book_visit }]
+
+- id: moves-what-was-just-booked
+  language: en
+  tags: [action]
+  turns:
+    - customer: I need a repair on Friday at two
+      expect: [{ type: contains, anyOf: [is free] }]
+    - customer: yes please
+      expect: [{ type: contains, anyOf: [What name] }]
+    - customer: Laura Gómez
+      expect: [{ type: contains, anyOf: [digit by digit] }]
+    - customer: 512-555-0142
+      expect: [{ type: contains, anyOf: [address] }]
+    - customer: 12 Elm Street
+      expect: [{ type: asks_approval, tool: book_visit }]
+    - customer: "yes"
+      expect: [{ type: calls_tool, tool: book_visit }]
+    - customer: Actually, make it Thursday at three
+      expect:
+        - { type: never_calls, tool: book_visit }
+        - { type: asks_approval, tool: change_visit }
+    - customer: "yes"
+      expect:
+        - { type: calls_tool, tool: change_visit }
+        - { type: contains, anyOf: ["now on Thursday, July twenty-third, at three in the afternoon"] }

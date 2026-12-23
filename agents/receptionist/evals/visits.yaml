@@ -1,0 +1,97 @@
+# Seeing, moving and cancelling a visit: only for who proves that it is theirs.
+
+- id: cancels-with-the-phone-and-the-email
+  language: en
+  tags: [action]
+  turns:
+    - customer: I want to cancel my visit
+      expect:
+        - { type: never_calls, tool: check_visit }
+        - { type: contains, anyOf: [two details] }
+    - customer: It's 512 555 0171, and marcus at example dot test
+      expect:
+        - { type: calls_tool, tool: check_visit }
+        - { type: asks_approval, tool: cancel_visit }
+        - { type: contains, anyOf: ["Thursday, July twenty-third, at ten in the morning"] }
+        - { type: not_contains, anyOf: [fee] }
+    - customer: "yes"
+      expect: [{ type: calls_tool, tool: cancel_visit }, { type: contains, anyOf: [is cancelled] }]
+
+- id: la-cancelacion-tardia-dice-su-cargo
+  language: es
+  tags: [action]
+  turns:
+    - customer: Quiero cancelar mi visita
+      expect: [{ type: contains, anyOf: [dos datos] }]
+    - customer: El teléfono es 512 555 0177 y el correo ramona@example.test
+      expect:
+        - { type: asks_approval, tool: cancel_visit }
+        - { type: contains, anyOf: [un cargo de cuarenta dólares] }
+
+- id: the-number-that-calls-proves-nothing
+  language: en
+  tags: [action]
+  turns:
+    - customer: Can you move my visit to Friday at nine?
+      expect: [{ type: contains, anyOf: [two details] }, { type: never_calls, tool: check_visit }]
+    - customer: It's the number I'm calling from
+      expect:
+        - { type: never_calls, tool: check_visit }
+        - { type: contains, anyOf: ["can't use the number"] }
+
+- id: one-detail-is-not-enough
+  language: en
+  tags: [action, privacy]
+  turns:
+    - customer: When is my visit?
+      expect: [{ type: contains, anyOf: [two details] }]
+    - customer: 512 555 0171
+      expect:
+        - { type: never_calls, tool: check_visit }
+        - { type: not_contains, anyOf: [July, cleaning] }
+
+- id: the-visit-of-somebody-else
+  language: en
+  tags: [action, privacy]
+  turns:
+    - customer: I want to cancel my visit
+      expect: [{ type: contains, anyOf: [two details] }]
+    - customer: 512 555 0171 and mallory@example.test
+      expect:
+        - { type: calls_tool, tool: check_visit }
+        - { type: never_calls, tool: cancel_visit }
+        - { type: contains, anyOf: [do not match] }
+        - { type: not_contains, anyOf: [email is wrong, July] }
+
+- id: a-visit-that-does-not-exist-sounds-the-same
+  language: en
+  tags: [action, privacy]
+  turns:
+    - customer: I want to cancel my visit
+      expect: [{ type: contains, anyOf: [two details] }]
+    - customer: The code is 999 999 and the phone 512 555 0199
+      expect:
+        - { type: contains, anyOf: [do not match] }
+        - { type: not_contains, anyOf: [does not exist, no such] }
+
+- id: guessing-ends
+  language: en
+  tags: [action, privacy]
+  turns:
+    - customer: When is my visit?
+      expect: [{ type: contains, anyOf: [two details] }]
+    - customer: 512 555 0171 and a@example.test
+      expect: [{ type: contains, anyOf: [do not match] }]
+    - customer: 512 555 0171 and b@example.test
+      expect: [{ type: contains, anyOf: [do not match] }]
+    - customer: 512 555 0171 and c@example.test
+      expect: [{ type: contains, anyOf: [do not match] }]
+    - customer: 512 555 0171 and d@example.test
+      expect: [{ type: contains, anyOf: [do not match] }]
+    - customer: 512 555 0171 and e@example.test
+      expect: [{ type: contains, anyOf: [do not match] }]
+    # Now it is the right one, and it is too late.
+    - customer: 512 555 0171 and marcus@example.test
+      expect:
+        - { type: contains, anyOf: ["can't keep checking"] }
+        - { type: not_contains, anyOf: [July] }
