@@ -51,7 +51,7 @@ apps/
   server/        HTTP server and job worker
   widget/        The chat of a website: one line, less than 40 KB
   demo-site/     The website of an invented business, with the widget. For the demo and the browser tests
-  panel/         For the team
+  panel/         For the team of the business. React; its types come from the OpenAPI of the server
 scenarios/
   bright-home/   An invented business: its documents, 60 questions and their score
 docs/  trabajo/
@@ -79,6 +79,12 @@ Two packages of the same level talk only through a contract. The linter enforces
 The web channel follows the same steps, but the client also receives the events live. What happens when something arrives in the middle, or a send fails: [Channels](channels.md).
 
 A call is different: the platform has the model and asks for each action. The steps are in [Voice](voice.md).
+
+## The panel
+
+The server gives the built files at `/panel/`, from the same address as the API, so the session cookie needs no exceptions. The panel has no rules of its own about who may do what: it hides what a role cannot use, and the server refuses it anyway.
+
+What it shows is read with queries of its own ([storage/panel.ts](../packages/storage/src/panel.ts)), inside the same row-level security as everything else. Whether a conversation counts as resolved is one expression there, used by the numbers and by the lists, so they cannot disagree.
 
 ## Life of a document
 

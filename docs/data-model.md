@@ -48,6 +48,9 @@ The server adds its own, all with `tenant_id` and the same isolation:
 | `widget_keys`, `channel_connections` | Which agent answers each widget, number or bot. The keys of the providers are encrypted |
 | `panel_users`, `panel_sessions`, `api_keys` | Who may come in. Passwords, sessions and keys are saved as hashes |
 | `rate_counters` | How many requests of a hashed key in each minute |
+| `unanswered_questions` | What a customer asked and the documents did not answer, grouped by topic, until somebody answers or dismisses it |
+
+The [panel](../apps/panel/README.md) also needs who attends a conversation (`conversations.taken_by`) and from how much of the daily budget to warn (`tenants.alert_share`).
 
 The [document reader](../agents/document-reader/README.md) has these:
 
@@ -117,6 +120,7 @@ Leases compare the clocks of the servers: they must be synchronized, as any serv
 ## Deleting data
 
 - `privacy.eraseCustomer` deletes the conversations of a person in a channel, and everything that belongs to them. What arrives later for those conversations finds nothing to attach to, and fails.
+- The unanswered questions of a conversation are deleted with it, also when a person asks to be erased.
 - `cleanUp`, for a daily task, deletes the conversations and documents older than the days of each tenant, and the jobs that ended more than 30 days ago. After that, the `dedupeKey` of a deleted job can be used again.
 - A job or a document without `conversationId` cannot be linked to a person. Whoever creates it must fill it in when there is one.
 - The documents of the business are not of any person: they stay until `knowledge.remove`, which deletes them with their fragments and vectors. Do not upload there data of customers.

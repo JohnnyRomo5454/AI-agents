@@ -16,7 +16,11 @@ Three AI agents on one engine, designed to answer from the documents of a busine
 
 [![A call is played: what is said, the calendar with the visit that was booked, and what the code allowed](docs/images/receptionist-booking.png)](agents/receptionist/README.md)
 
-🚧 **In construction.** The first agent works from the website to the database, the second one with calls that are simulated, and the third one with invented documents. There is no real model connected yet, and no panel for the team: a person answers and reviews through the API.
+[![The panel of the business: conversations, how many the assistant resolved, what waits for a person, and the cost](docs/images/panel-home.png)](apps/panel/README.md)
+
+**[The panel](apps/panel/README.md)** is where the business sees what the agents did, takes over a conversation, approves an action, reviews a document and publishes a change to an assistant.
+
+🚧 **In construction.** The first agent works from the website to the database, the second one with calls that are simulated, and the third one with invented documents. There is no real model connected yet, and no sign-up for a new business.
 
 ## Try it (no accounts, no keys)
 
@@ -26,6 +30,7 @@ You need Node.js 22.18 or newer.
 git clone https://github.com/JohnnyRomo5454/AI-agents.git
 cd AI-agents
 npm ci
+npm run demo:panel          # the panel of two invented businesses with a month of activity, on http://localhost:3000/panel/
 npm run demo:support        # a website with its assistant, on http://localhost:3001
 npm run demo:receptionist   # six phone calls that you can see and hear, on http://localhost:3002
 npm run demo:documents      # 40 invented documents go in; data, warnings and what waits come out
@@ -88,6 +93,7 @@ The mock model follows rules. It proves that the code around it works, not how w
 | [Voice](docs/voice.md) | How a call becomes a booking, and how to add a platform |
 | [The document reader](agents/document-reader/README.md) | What it checks, how it is measured, and what it costs |
 | [Add a type of document](docs/new-document-type.md) | One file of data, without touching the process |
+| [The panel](apps/panel/README.md) | Its screens, what is proved about them, and what is not there |
 | [The widget](apps/widget/README.md) | The line for a website, its options, and what happens when something fails |
 | [Create an agent](docs/new-agent.md) | The structure of every agent, and `npm run new:agent` |
 | [Channels and the server](docs/channels.md) | The life of a message, human attention, how to connect WhatsApp and Telegram, and how to add a channel |
@@ -109,14 +115,14 @@ npm run check                      # types, lint and tests
 npm run knowledge:score            # 60 questions to the search, compared with the last result
 npm run documents:score            # 40 documents with known answers: no error may pass without review
 npm run evals -- --agent support   # conversations and attacks, compared with the last result
-npm run test:browser               # the widget and the pages of the demos in a real Chromium
+npm run test:browser               # the widget, the panel and the pages of the demos in a real Chromium
 npm run new:agent <name>           # an agent that already works, to change it
 npm run new:package <name>         # a new package with the right structure
 ```
 
 The numbers of `knowledge:score` are of a **fake** vector model, which compares letters. They show when a change breaks the search, not how good it is with a real model.
 
-TypeScript runs directly on Node, with no build step. Only the widget is built, because a browser needs it: `npm run build:widget`.
+TypeScript runs directly on Node, with no build step. Only what goes to a browser is built: `npm run build:widget` and `npm run build:panel`.
 
 ## Hire me
 

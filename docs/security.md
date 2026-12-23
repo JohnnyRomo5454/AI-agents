@@ -31,7 +31,7 @@ The starting point: **somebody will convince the model.** No prompt avoids it fo
 |---|---|---|
 | Widget | Anybody on the sites of the business | A public key per agent, the list of sites, and a signed token for each visitor. A visitor has no identifier to change: they only reach their own conversation |
 | Webhooks | WhatsApp and Telegram | The signature or the secret of that connection, over the exact bytes |
-| Panel | Users of one business, with a role | A cookie that scripts cannot read, and a token against forged requests |
+| Panel | Users of one business, with a role | A cookie that scripts cannot read, and a token against forged requests. Its pages load nothing from other sites and cannot be put inside a frame |
 | Integrations | API keys with permissions | Only a hash is saved, and they can be revoked |
 
 The business always comes from the credential, never from something else that the client sends. The keys of the channels are saved encrypted. Limits are counted in the database, so they hold with several servers. What fails on the public doors answers without the technical reason. [Tests](../apps/server/test/http.test.ts).

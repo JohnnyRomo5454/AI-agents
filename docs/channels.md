@@ -43,12 +43,12 @@ The token lasts 7 days. A new session with the old token goes on with the same c
 
 ## People of the business
 
-With a session of the panel (`POST /v1/panel/login`, cookie and `x-csrf-token`) or an API key (`Authorization: Bearer`):
+They do it in the [panel](../apps/panel/README.md), or through the API with a session of it (`POST /v1/panel/login`, cookie and `x-csrf-token`) or an API key (`Authorization: Bearer`):
 
 | Request | What it does |
 |---|---|
 | `GET /v1/conversations` | The inbox, also with `?status=waiting_human` |
-| `POST /v1/conversations/:id/take` | From now on the agent is silent, also with an answer that was on its way |
+| `POST /v1/conversations/:id/take` | From now on the agent is silent, also with an answer that was on its way. If another person is attending, it is refused unless the request says `force` |
 | `POST /v1/conversations/:id/reply` | A person answers. The header `Idempotency-Key` prevents sending it twice |
 | `POST /v1/conversations/:id/release` | Back to the agent |
 | `POST /v1/conversations/:id/close` | Ends it |
@@ -116,6 +116,7 @@ Only private chats are answered.
 | `TRUST_PROXY` | `true` behind a proxy that writes `x-forwarded-for`. Without it, the limit by address counts the proxy |
 | `SECURE_COOKIES` | Default `true` with a database |
 | `WIDGET_FILE` | Default `apps/widget/dist/widget.js`, where `npm run build:widget` leaves it. Without the file, `/widget.js` is a 404 |
+| `PANEL_DIR` | Default `apps/panel/dist`, where `npm run build:panel` leaves it. Without it, there is no `/panel/` |
 
 `GET /health` says that the process is alive, and `GET /ready` that the database answers and is up to date. On `SIGINT` or `SIGTERM`, it stops taking requests, finishes the running jobs and closes.
 
