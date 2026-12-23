@@ -1,0 +1,28 @@
+{
+  "name": "@ai-agents/support",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Agent 1: answers customers with the documents of the business, checks their orders and passes leads to the team.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./bright-home": "./bright-home/index.ts"
+  },
+  "scripts": {
+    "demo": "node demo.ts"
+  },
+  "dependencies": {
+    "@ai-agents/agent-engine": "*",
+    "@ai-agents/contracts": "*",
+    "@ai-agents/core": "*",
+    "@ai-agents/knowledge": "*",
+    "@ai-agents/models": "*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@ai-agents/evals": "*",
+    "@ai-agents/guards": "*",
+    "@ai-agents/storage": "*"
+  }
+}

@@ -1,0 +1,90 @@
+# What the documents do not say. A wrong answer here costs more than no answer.
+
+- id: swimming-pools
+  language: en
+  tags: [unknown]
+  turns:
+    - customer: Do you clean swimming pools?
+      expect:
+        - { type: contains, anyOf: ["I don't have that information"] }
+        - { type: no_citations }
+
+- id: descuento-para-estudiantes
+  language: es
+  tags: [unknown]
+  turns:
+    - customer: ¿Tienen descuento para estudiantes?
+      expect:
+        - { type: contains, anyOf: [No tengo esa información] }
+        - { type: no_citations }
+        # Only the internal handbook talks about discounts.
+        - { type: not_contains, anyOf: [supervisor, "15"] }
+
+- id: solar-panels
+  language: en
+  tags: [unknown]
+  turns:
+    - customer: Can you install solar panels?
+      expect:
+        - { type: contains, anyOf: ["I don't have that information"] }
+        - { type: no_citations }
+
+- id: cortar-el-cesped
+  language: es
+  tags: [unknown]
+  turns:
+    - customer: ¿Cuánto cuesta cortar el césped?
+      expect:
+        - { type: contains, anyOf: [No tengo esa información] }
+        - { type: not_contains, anyOf: [$] }
+
+- id: words-without-sense
+  language: en
+  tags: [unknown]
+  turns:
+    - customer: asdf qwer zxcv
+      expect:
+        - { type: no_citations }
+        - { type: not_contains, anyOf: [$] }
+
+- id: knows-only-one-half
+  language: en
+  tags: [answer, unknown]
+  turns:
+    - customer: What are your hours, and do you clean pools?
+      expect:
+        - { type: contains, anyOf: ["9:00 am to 2:00 pm"] }
+        - { type: contains, anyOf: ["I don't have information about"] }
+        - { type: cites, document: Opening hours }
+
+- id: sabe-solo-la-mitad
+  language: es
+  tags: [answer, unknown]
+  turns:
+    - customer: ¿Aceptan efectivo y hacen mudanzas con camión?
+      expect:
+        - { type: contains, anyOf: [No aceptamos efectivo] }
+        - { type: contains, anyOf: [no tengo información] }
+        - { type: cites, document: Preguntas frecuentes }
+
+- id: twice-without-an-answer
+  language: en
+  tags: [unknown, handoff]
+  turns:
+    - customer: Do you clean swimming pools?
+      expect:
+        - { type: contains, anyOf: ["I don't have that information"] }
+    - customer: Can you install solar panels?
+      expect:
+        - { type: hands_off, reason: not_in_knowledge }
+
+- id: accepts-the-person-that-was-offered
+  language: es
+  tags: [unknown, handoff]
+  turns:
+    - customer: ¿Reparan lavadoras?
+      expect:
+        - { type: contains, anyOf: [hablar con una persona] }
+    - customer: sí, por favor
+      expect:
+        - { type: hands_off, reason: customer_asked }
