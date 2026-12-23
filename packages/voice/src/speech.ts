@@ -174,6 +174,8 @@ const EMAIL = /[^\s@,;:<>()[\]"']+@[^\s@,;:<>()[\]"']+\.\p{L}{2,}/gu;
 const LINK = /(?:https?:\/\/|www\.)\S+/giu;
 const PLAIN_NUMBER = /(?<![\p{L}\d])(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?(?![\p{L}\d])/gu;
 
+const MONTH_DAY = new RegExp(`\\b(${MONTHS.en.join("|")}) (\\d{1,2})(?:st|nd|rd|th)?(?![\\d:])`, "g");
+
 const toNumber = (whole = "", decimals = ""): number => Number(`${whole.replaceAll(",", "")}${decimals}`);
 
 /** What any text of ours becomes before it is heard: no lists, links, symbols or digits. */
@@ -200,6 +202,9 @@ export function forSpeech(text: string, language: Language): string {
         const value = (Number(hour) % 12) + (half?.toLowerCase() === "p" ? 12 : 0);
         return article(`${String(value).padStart(2, "0")}:${minute ?? "00"}`);
       }),
+    )
+    .replace(isSpanish ? /(?<!\d)1 de (?=enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)/gi : MONTH_DAY, (found: string, month: string, day: string) =>
+      isSpanish ? "primero de " : Number(day) >= 1 && Number(day) <= 31 ? `${month} ${ordinal(Number(day))}` : found,
     )
     .replace(MONEY, (_, a?: string, b?: string, c?: string, d?: string) => sayMoney(toNumber(a ?? c, b ?? d), language))
     .replace(/(\d+(?:\.\d+)?)\s?%/g, (_, value: string) => `${sayNumber(Number(value), language)} ${isSpanish ? "por ciento" : "percent"}`)
