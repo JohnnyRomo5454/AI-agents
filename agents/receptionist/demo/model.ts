@@ -270,7 +270,7 @@ function joined(before: Memory["when"], words: string, read: When, today: LocalD
 
 /** "Fifteen Elm Street" is written "15 Elm Street", with the capitals that they have. */
 function withFigures(text: string): string {
-  return readFigures(text).folded.replace(/(\d+), (?:\d\W+)+(?=\p{L})/u, "$1 ").replace(/\p{L}+/gu, (word) => (word.length > 2 ? capital(word) : word));
+  return readFigures(text).folded.replace(/(\d+)[,:;.]+ (?:\d\W+)+(?=\p{L})/u, "$1 ").replace(/\p{L}+/gu, (word) => (word.length > 2 ? capital(word) : word));
 }
 
 function learn(memory: Memory, result: Told): void {
@@ -356,7 +356,7 @@ export function createPhoneModel({ voice, today }: PhoneModelDeps): MockModel {
     if (!isTime(when)) return when;
     if (name === undefined || name === "") return ASK.name[language];
     if (phone === undefined) return ASK.phone[language];
-    if (address === undefined) return `${sayPhone(phone, language)}. ${ASK.address[language]}`;
+    if (address === undefined) return `${sayPhone(phone, language).replace(/^\p{L}/u, (letter) => letter.toUpperCase())}. ${ASK.address[language]}`;
     return { tool: "book_visit", input: { service, startsAt: when.startsAt, name, phone, address } };
   }
 
@@ -455,9 +455,11 @@ export function createPhoneModel({ voice, today }: PhoneModelDeps): MockModel {
     return isShort && service !== undefined ? `${text.replace(/[?¿.!]+/g, "")} ${service}?` : text;
   };
   const fromDocuments = (context: RuleContext): string => {
-    const { before, said, results, language } = context;
+    const { text, before, said, results, language } = context;
+    // "And do you clean pools?" is whole: what they asked before is another thing.
+    const isWhole = /\b(?:do you|does|is there|are there|hacen|tienen|hay)\b/.test(fold(text));
     const { hits = [] } = (results.map(readResult).at(-1)?.data ?? {}) as { hits?: Fragment[] };
-    const found = answerFrom({ question: wholeQuestion(context), before: before.at(-1), hits, language });
+    const found = answerFrom({ question: isWhole ? text.replace(/^\W*(?:and|but|so|y|pero)\s+/iu, "") : wholeQuestion(context), before: isWhole ? undefined : before.at(-1), hits, language });
     if (found === undefined) return SAY.unknown[language];
     const slot = slotAsked(said);
     return `${firstSentences(forSpeech(found, language), 260)}${slot === undefined ? "" : ` ${ASK[slot][language]}`}`;

@@ -19,7 +19,7 @@ describe("a call that books", () => {
     const { said, report, end, record } = await call(phone, { steps: [...UNTIL_THE_QUESTION, ...say("yes", "No, that's all")] });
 
     expect(said[0]).toMatch(/AI assistant.*recorded/);
-    expect(said).toContainEqual(expect.stringContaining("five one two, five five five, zero one four two. What is the address"));
+    expect(said).toContainEqual(expect.stringContaining("Five one two, five five five, zero one four two. What is the address"));
     expect(said.filter((text) => /\d|\$|\*|https?:/.test(text))).toEqual([]);
     const [visit, ...others] = newVisits(phone);
     expect(others).toEqual([]);

@@ -117,7 +117,8 @@ export function factsOf(call: CallRecord, deps: ReportDeps): CallFacts {
   const waiting = call.requests.findLast(({ result: one }) => one !== undefined && one.report.messages.length > 0)?.result?.report;
   if (waiting?.status === "needs_yes") nextSteps.push(`They never said yes to this, so it was not done: ${waiting.description ?? waiting.tool}.`);
   if (waiting?.status === "needs_staff") nextSteps.push(`Somebody has to approve this: ${waiting.description ?? waiting.tool}.`);
-  if (handoffs.length > 0 && call.ended?.endedBy !== "transfer" && result !== "emergency") nextSteps.push("Call them back: they needed a person, and the call was not passed to anybody.");
+  // A message already says why to call them.
+  if (handoffs.length > 0 && call.ended?.endedBy !== "transfer" && result !== "emergency" && result !== "message") nextSteps.push("Call them back: they needed a person, and the call was not passed to anybody.");
   for (const { result: one, tool } of call.requests) if (one === undefined) nextSteps.push(`Check by hand whether "${tool}" was done: nobody knows.`);
   const warnings = warningsOf(call, deps, notes);
   if (warnings.length > 0) nextSteps.push("Read the warnings: the agent said something that nothing supports.");

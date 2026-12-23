@@ -10,7 +10,8 @@
     "./bright-home": "./bright-home/index.ts"
   },
   "scripts": {
-    "demo": "node demo.ts"
+    "demo": "node demo.ts",
+    "demo:page": "node demo/main.ts"
   },
   "dependencies": {
     "@ai-agents/agent-engine": "*",
@@ -25,6 +26,9 @@
     "@ai-agents/guards": "*",
     "@ai-agents/knowledge": "*",
     "@ai-agents/models": "*",
-    "@ai-agents/support": "*"
+    "@ai-agents/support": "*",
+    "@fontsource-variable/figtree": "^5.3.0",
+    "axe-core": "^4.10.3",
+    "playwright": "1.63.0"
   }
 }

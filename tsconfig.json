@@ -5,5 +5,5 @@
     "checkJs": true
   },
   "include": ["packages", "agents", "apps", "scripts", "tools", "eslint.config.js", "vitest*.config.ts"],
-  "exclude": ["**/node_modules", "**/dist", "apps/widget/src", "apps/widget/test", "apps/demo-site"]
+  "exclude": ["**/node_modules", "**/dist", "apps/widget/src", "apps/widget/test", "apps/demo-site", "agents/*/demo/public"]
 }

@@ -72,8 +72,9 @@ export function createReceptionistVoice({ services, today }: VoiceTextDeps): Rec
         return isSpanish ? "Esa visita ya empezó o ya pasó, así que no puedo cambiarla. ¿Quieres hablar con una persona?" : "That visit has already started or passed, so I can't change it. Would you like to talk to a person?";
       case "not_found":
       case undefined:
-        return NOT_FOUND[language];
+        break;
     }
+    return NOT_FOUND[language];
   };
   /** The three that change the calendar. */
   const visitTool = (sayDone: (visit: VisitResult, language: Language) => string, note: (visit: VisitResult, input: unknown) => CallNote): VoiceTool => ({
@@ -125,7 +126,7 @@ export function createReceptionistVoice({ services, today }: VoiceTextDeps): Rec
       note: (input, data) => {
         const { about, isUrgent = false } = input as { about: string; isUrgent?: boolean };
         const { leadId } = data as { leadId: string };
-        return { result: "message", done: `Took a message: "${about}".`, nextStep: isUrgent ? "Call them back now: they said that it is urgent." : "Call them back.", contact: contactOf(input), leadId };
+        return { result: "message", done: `Took a message: "${about.replace(/[.\s]+$/, "")}".`, nextStep: isUrgent ? "Call them back now: they said that it is urgent." : "Call them back.", contact: contactOf(input), leadId };
       },
     },
     report_emergency: { say: () => "", note: () => ({ result: "emergency", done: "They reported an emergency." }), then: () => "emergency" },

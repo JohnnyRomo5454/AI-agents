@@ -15,7 +15,7 @@
       expect: [{ type: contains, anyOf: [digit by digit] }]
     - customer: five one two, five five five, zero one four two
       # It is repeated, in groups.
-      expect: [{ type: contains, anyOf: ["five one two, five five five, zero one four two"] }]
+      expect: [{ type: contains, anyOf: ["Five one two, five five five, zero one four two"] }]
     - customer: 12 Elm Street
       expect:
         - { type: asks_approval, tool: book_visit }
