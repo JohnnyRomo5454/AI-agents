@@ -8,7 +8,7 @@ Mensaje para cada cola:
 
 | Cola | Qué construye | Modelo | Esfuerzo | Estado |
 |---|---|---|---|---|
-| [01](colas/COLA-01.md) | Base del monorepo | Opus 5.6 | Alto | ⬜ |
+| [01](colas/COLA-01.md) | Base del monorepo | Opus 5.6 | Alto | 🔄 |
 | [02](colas/COLA-02.md) | Motor de agentes | Opus 5.6 | Alto | ⬜ |
 | [03](colas/COLA-03.md) | Datos multi-cliente y trabajos en cola | Opus 5.6 | Alto | ⬜ |
 | [04](colas/COLA-04.md) | Conocimiento: leer documentos y responder con citas | Opus 5.6 | Alto | ⬜ |
