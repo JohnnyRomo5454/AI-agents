@@ -1,14 +1,11 @@
 import { AppError, type AgentBlueprint, type Language, type TenantStore } from "@ai-agents/contracts";
 import { z } from "zod";
-import type { Sql } from "./database.ts";
 import { json, nowOf, type Tenant } from "./tenant.ts";
 
 /** What exists, so an agent cannot be saved asking for something else. */
 export interface BlueprintCatalog {
   /** Names of the tool registry. */
   tools: readonly string[];
-  /** Knowledge collections of the tenant of this transaction. Default: none. */
-  collections?: (sql: Sql) => Promise<readonly string[]>;
 }
 
 const filled = (max: number) => z.string().trim().min(1).max(max);
@@ -53,6 +50,12 @@ function missing(kind: string, wanted: readonly string[], existing: readonly str
   return wanted.filter((name) => !existing.includes(name)).map((name) => `${kind}: "${name}" does not exist`);
 }
 
+/** The ones with some document. */
+async function collectionsOf(tenant: Tenant): Promise<string[]> {
+  const { rows } = await tenant.query<{ collection: string }>("select distinct collection from knowledge_documents where tenant_id = $1");
+  return rows.map(({ collection }) => collection);
+}
+
 export function agentsOf(tenant: Tenant, catalog: BlueprintCatalog): TenantStore["agents"] {
   return {
     get: async (id, version) => {
@@ -71,7 +74,7 @@ export function agentsOf(tenant: Tenant, catalog: BlueprintCatalog): TenantStore
       const problems = parsed.success
         ? [
             ...missing("tools", parsed.data.tools, catalog.tools),
-            ...missing("collections", parsed.data.collections, parsed.data.collections.length === 0 ? [] : ((await catalog.collections?.(tenant.sql)) ?? [])),
+            ...missing("collections", parsed.data.collections, await collectionsOf(tenant)),
           ]
         : parsed.error.issues.map(({ path, message }) => `${path.join(".")}: ${message}`);
       if (!parsed.success || problems.length > 0) throw new AppError("invalid_input", `The agent is not valid. ${problems.join("; ")}`);

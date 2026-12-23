@@ -132,6 +132,8 @@ describe("a database whose owner is not an administrator, as in most hosted ones
     own.password = "demo";
     const db = await openPostgres({ url: own.href, logger });
     try {
+      await expect(migrate(db)).rejects.toThrow('permission denied to create extension "vector"');
+      await admin("create extension vector", Object.assign(new URL(url.href), { pathname: `/${name}` }).href);
       expect((await migrate(db)).length).toBeGreaterThan(0);
       const storage = new PostgresStorage({ db, clock: systemClock, ids: randomIds, logger, catalog: { tools: TOOLS } });
       const tenantId = "bright-home" as TenantId;

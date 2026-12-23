@@ -2,6 +2,7 @@ import type { AgentBlueprint, PendingApproval } from "./agent.ts";
 import type { Page, PageRequest, TenantId, Timestamp } from "./common.ts";
 import type { ChannelName, Conversation, ConversationStatus, Message } from "./conversation.ts";
 import type { ProcessedDocument, DocumentStatus } from "./document.ts";
+import type { KnowledgeStore } from "./knowledge.ts";
 import type { ModelMessage } from "./model.ts";
 import type { ActionOutcome, OpenAction } from "./run-memory.ts";
 
@@ -66,6 +67,7 @@ export interface TenantStore {
     save(document: ProcessedDocument): Promise<void>;
     list(filter: { status?: DocumentStatus }, page: PageRequest): Promise<Page<ProcessedDocument>>;
   };
+  knowledge: KnowledgeStore;
   /** Jobs are added in the same transaction as the data that causes them. */
   jobs: {
     enqueue(job: NewJob): Promise<{ id: string; created: boolean }>;

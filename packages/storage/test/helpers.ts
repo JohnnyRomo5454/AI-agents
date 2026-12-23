@@ -86,7 +86,7 @@ export function useStorage() {
       clock,
       ids,
       logger,
-      catalog: { tools: TOOLS, collections: async () => ["prices"] },
+      catalog: { tools: TOOLS },
     });
 
   return {
@@ -123,6 +123,22 @@ export const person = (channelUserId: string): Parameters<TenantStore["conversat
   language: "en",
   status: "ai",
 });
+
+/** A document of one chunk that already answers, with a vector of the model "m1". */
+export async function publishDocument({ knowledge }: TenantStore, text: string, options: { title?: string; vector?: number[]; validUntil?: string } = {}) {
+  const { title = "Prices", vector = [1, 0, 0], validUntil } = options;
+  const content = new TextEncoder().encode(text);
+  const input = { collection: "services", title, type: "text" as const, contentHash: text, content, ...(validUntil === undefined ? {} : { validUntil }) };
+  const { document } = await knowledge.add(input);
+  const { id, version } = document;
+  await knowledge.open(id, version);
+  await knowledge.saveChunks(id, version, [{ text, headingPath: "", locator: "p. 1", textHash: text, words: text.toLowerCase() }], []);
+  const model = await knowledge.activeModel("m1");
+  const pending = await knowledge.withoutVector(model, { documentId: id, version }, 10);
+  await knowledge.saveVectors(model, pending.map(({ id: chunkId }) => ({ chunkId, vector })));
+  if (!(await knowledge.publish(id, version))) throw new Error("It was not published");
+  return id;
+}
 
 export const talkTo = (storage: PostgresStorage, tenantId: TenantId, channelUserId = "555-0101"): Promise<Conversation> =>
   storage.forTenant(tenantId, (store) => store.conversations.create(person(channelUserId)));

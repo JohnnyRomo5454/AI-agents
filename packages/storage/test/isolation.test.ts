@@ -1,7 +1,7 @@
 import type { ProcessedDocument, TenantId, TenantStore } from "@ai-agents/contracts";
 import { describe, expect, it } from "vitest";
 import { OF_A_CONVERSATION } from "../src/privacy.ts";
-import { blueprint, person, talkTo, useStorage } from "./helpers.ts";
+import { blueprint, person, publishDocument, talkTo, useStorage } from "./helpers.ts";
 
 const t = useStorage();
 const at = "2026-01-05T12:00:00.000Z";
@@ -33,11 +33,13 @@ async function fill(tenantId: TenantId) {
     await store.history.append(conversationId, "run_1", [{ role: "user", parts: [{ type: "text", text: "secret" }] }]);
     await store.documents.save(documentOf(`${tenantId}:doc`, conversationId));
     await store.costs.add({ kind: "model", provider: "mock", model: "m", costUsd: 0.1, at });
+    await publishDocument(store, "secret");
     const job = await store.jobs.enqueue({ type: "answer", payload: "secret", conversationId, dedupeKey: "d1" });
     return { jobId: job.id, messageId: message.id };
   });
   await t.admin("update jobs set status = 'dead', finished_at = $2::timestamptz, last_error = 'x' where id = $1", [jobId, at]);
-  return { conversationId, jobId, messageId, actionKey: action.key, documentId: `${tenantId}:doc` };
+  const [knowledge] = await t.admin<{ document_id: string; id: string }>("select document_id, id from knowledge_chunks where tenant_id = $1", [tenantId]);
+  return { conversationId, jobId, messageId, actionKey: action.key, documentId: `${tenantId}:doc`, sourceId: knowledge?.document_id ?? "", chunkId: knowledge?.id ?? "" };
 }
 
 /** Everything that the administrator sees of one tenant. */
@@ -54,7 +56,7 @@ async function contentOf(tenantId: TenantId): Promise<Record<string, unknown[]>>
 describe("one tenant with the ids of another", () => {
   it("cannot read, write, change or delete anything through any method", async () => {
     const [mine, theirs] = [await t.newTenant(), await t.newTenant()];
-    const { conversationId, jobId, actionKey, documentId } = await fill(theirs);
+    const { conversationId, jobId, actionKey, documentId, sourceId, chunkId } = await fill(theirs);
     const before = await contentOf(theirs);
     for (const [table, rows] of Object.entries(before)) expect(rows.length, `${table} needs a row for this test`).toBeGreaterThan(0);
 
@@ -87,6 +89,28 @@ describe("one tenant with the ids of another", () => {
         (s) => s.documents.get(documentId),
         (s) => s.documents.list({}, {}).then(({ items }) => items.length),
         (s) => s.documents.save(documentOf("doc_2", conversationId)),
+      ],
+      knowledge: [
+        (s) => s.knowledge.get(sourceId),
+        (s) => s.knowledge.list({}, {}).then(({ items }) => items.length),
+        (s) => s.knowledge.open(sourceId, 1),
+        (s) => s.knowledge.remove(sourceId),
+        (s) => s.knowledge.fail(sourceId, 1, "stolen"),
+        (s) => s.knowledge.saveChunks(sourceId, 1, [{ text: "x", headingPath: "", locator: "", textHash: "h", words: "x" }], ["stolen"]),
+        (s) => s.knowledge.saveVectors("m2", [{ chunkId, vector: [1, 0, 0] }]),
+        (s) => s.knowledge.publish(sourceId, 1).then(() => undefined),
+        (s) => s.knowledge.withoutVector("m2", { documentId: sourceId, version: 1 }, 10).then(({ length }) => length),
+        (s) => s.knowledge.withoutVector("m2", "live", 10).then(({ length }) => length),
+        (s) => s.knowledge.activeModel("m1").then(() => undefined),
+        (s) => s.knowledge.activate("m2").then(() => undefined),
+        (s) =>
+          s.knowledge
+            .search({ collections: ["services"], model: "m1", vector: [1, 0, 0], words: [{ word: "secret", weight: 1 }], limit: 5 })
+            .then(({ length }) => length),
+        (s) =>
+          s.knowledge
+            .add({ collection: "services", title: "Prices", type: "text", contentHash: "other", content: new Uint8Array([2]) })
+            .then(({ created }) => (created ? undefined : "it found the one of another tenant")),
       ],
       jobs: [
         (s) => s.jobs.listDead({}).then(({ items }) => items.length),

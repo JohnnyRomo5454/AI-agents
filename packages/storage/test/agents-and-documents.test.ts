@@ -28,6 +28,9 @@ describe("agents", () => {
 
   it("may use the collections that exist", async () => {
     const tenantId = await t.newTenant();
+    await expect(save(tenantId, { collections: ["prices"] })).rejects.toMatchObject({ code: "invalid_input" });
+    const prices = { collection: "prices", title: "Prices", type: "text" as const, contentHash: "h", content: new Uint8Array([1]) };
+    await t.storage.forTenant(tenantId, ({ knowledge }) => knowledge.add(prices));
     expect(await save(tenantId, { collections: ["prices"] })).toMatchObject({ collections: ["prices"] });
   });
 

@@ -7,7 +7,8 @@ import { databaseError, guardTransaction, type Database, type Sql } from "./data
  */
 export async function openPglite(folder?: string): Promise<Database> {
   const { PGlite } = await import("@electric-sql/pglite");
-  const db = await PGlite.create(folder === undefined ? {} : { dataDir: folder });
+  const { vector } = await import("@electric-sql/pglite-pgvector");
+  const db = await PGlite.create({ extensions: { vector }, ...(folder === undefined ? {} : { dataDir: folder }) });
 
   const sqlOf = (tx: Transaction): Sql => ({
     query: async <Row>(text: string, params: readonly unknown[] = []) => {

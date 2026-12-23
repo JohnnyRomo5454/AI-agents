@@ -17,6 +17,7 @@ import { conversationsOf, historyOf, messagesOf } from "./conversations.ts";
 import type { Database, Sql } from "./database.ts";
 import { documentsOf } from "./documents.ts";
 import { jobsOf } from "./jobs.ts";
+import { knowledgeOf } from "./knowledge.ts";
 import { cleanTenant, privacyOf, type Cleaned } from "./privacy.ts";
 import { actionsOf, approvalsIn, budgetIn, costsOf, ledgerIn, traceIn } from "./run-memory.ts";
 import { nowOf, tenantOf, type Tenant } from "./tenant.ts";
@@ -76,6 +77,7 @@ export class PostgresStorage implements Storage {
         history: historyOf(tenant),
         actions: actionsOf(tenant),
         documents: documentsOf(tenant),
+        knowledge: knowledgeOf(tenant),
         jobs: jobsOf(tenant),
         costs: costsOf(tenant),
         privacy: privacyOf(tenant),

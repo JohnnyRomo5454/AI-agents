@@ -15,6 +15,7 @@
     "@ai-agents/contracts": "*",
     "@ai-agents/core": "*",
     "@electric-sql/pglite": "^0.6.4",
+    "@electric-sql/pglite-pgvector": "^0.2.0",
     "pg": "^8.23.1",
     "zod": "^4.6.7"
   },
