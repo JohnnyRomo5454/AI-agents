@@ -23,13 +23,13 @@ A channel is how a customer writes: the website, WhatsApp or Telegram. Its adapt
 
 ## The website (widget)
 
-The widget itself is not built yet. Its server side is, and the [API description](../apps/server/src/http/routes.ts) is served at `/v1/openapi.json`.
+[The widget](../apps/widget/README.md) is one line in a page, and the server gives it at `/widget.js`. This is how it talks to the server, for whoever wants another one. The [API description](../apps/server/src/http/routes.ts) is served at `/v1/openapi.json`.
 
 | Step | Request |
 |---|---|
 | Open a visit | `POST /v1/widget/session` with the key of the widget. Only from the sites in its list |
 | Send | `POST /v1/widget/messages` with the token, an `id` of your own and the `text` |
-| Receive | `GET /v1/widget/events` (Server-Sent Events). `EventSource` sends `Last-Event-ID` by itself, and receives what it missed |
+| Receive | `GET /v1/widget/events` (Server-Sent Events). With `Last-Event-ID`, it receives what it missed. The token goes in `Authorization`; `EventSource` cannot send it, and has `?token=` |
 | Reload | `GET /v1/widget/conversation`. Its `cursor` goes as `Last-Event-ID` in the next request of events, so nothing is lost and nothing comes twice |
 
 | Event | What to do with it |
@@ -115,6 +115,7 @@ Only private chats are answered.
 | `PORT` | Default 3000 |
 | `TRUST_PROXY` | `true` behind a proxy that writes `x-forwarded-for`. Without it, the limit by address counts the proxy |
 | `SECURE_COOKIES` | Default `true` with a database |
+| `WIDGET_FILE` | Default `apps/widget/dist/widget.js`, where `npm run build:widget` leaves it. Without the file, `/widget.js` is a 404 |
 
 `GET /health` says that the process is alive, and `GET /ready` that the database answers and is up to date. On `SIGINT` or `SIGTERM`, it stops taking requests, finishes the running jobs and closes.
 

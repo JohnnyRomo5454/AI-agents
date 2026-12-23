@@ -6,13 +6,15 @@ Three AI agents on one engine, designed to answer from the documents of a busine
 
 > 🇪🇸 Agentes de IA para empresas: atienden la web, contestan el teléfono y leen documentos. Todo se puede probar sin cuentas ni llaves.
 
-| Agent | What it will do | Status |
+| Agent | What it does | Status |
 |---|---|---|
-| **Website support** | Answers customers from the documents of the business, with the source of each answer | 🔜 |
-| **Phone receptionist** | Answers calls, books appointments and takes messages | 🔜 |
-| **Document reader** | Turns invoices and forms into checked data, and asks a person when in doubt | 🔜 |
+| [**Website support**](agents/support/README.md) | Answers customers from the documents of the business, with the source of each answer | ✅ Works in the demo, with a mock model |
+| **Phone receptionist** | Will answer calls, book appointments and take messages | 🔜 |
+| **Document reader** | Will turn invoices and forms into checked data, and ask a person when in doubt | 🔜 |
 
-🚧 **In construction.** Today you can run the base that the agents will stand on: the engine that runs every agent, the search that answers from the documents of a business, the checks of everything that an agent says, 32 attacks that it must stop, the database that keeps each client apart, a mock model, and the server that receives messages by web, WhatsApp and Telegram and hands the conversation to a person. There is no screen yet: you talk to it with `curl`.
+[![The chat of an invented company gives a price, and shows the document where it is](docs/images/support-desktop.png)](agents/support/README.md)
+
+🚧 **In construction.** The first agent works from the website to the database. There is no real model connected yet, and no panel for the team: a person answers through the API.
 
 ## Try it (no accounts, no keys)
 
@@ -22,13 +24,15 @@ You need Node.js 22.18 or newer.
 git clone https://github.com/JohnnyRomo5454/AI-agents.git
 cd AI-agents
 npm ci
-npm run demo
+npm run demo:support     # a website with its assistant, on http://localhost:3001
 ```
 
-## Talk to an agent
+`npm run demo` shows the rest in the terminal, piece by piece.
+
+## Talk to it without the website
 
 ```bash
-npm run dev      # server and worker on http://localhost:3000, with an invented cleaning company
+npm run dev      # server and worker on http://localhost:3000, with the same invented company
 ```
 
 In another terminal:
@@ -45,7 +49,7 @@ curl -N http://localhost:3000/v1/widget/events -H "authorization: Bearer $TOKEN"
 
 `npm run demo:channels` shows one person writing by the website, by a fake WhatsApp and by a fake Telegram, a booking confirmed with a button, and a person of the team taking over.
 
-An invented cleaning company attends its customers in English and Spanish. One asks for free times, books a visit, changes the time instead of confirming, confirms, and asks for a person. You see each event: the tools, the approval, the cost and the handoff. Everything is saved in a Postgres that runs inside Node, with nothing to install. Run only that part with `npm run demo:engine`.
+`npm run demo:engine` shows a customer who asks for free times, books a visit, changes the time instead of confirming, confirms, and asks for a person. You see each event: the tools, the approval, the cost and the handoff. Everything is saved in a Postgres that runs inside Node, with nothing to install.
 
 `npm run demo:knowledge` loads 15 documents of that company in 7 formats and answers with the source of each answer. Some are traps: an old price, two policies that contradict each other, and a page with hidden instructions for the AI.
 
@@ -63,6 +67,7 @@ The mock model follows rules. It proves that the code around it works, not how w
 - **What it says is checked before anybody reads it.** A price must come from a document or a tool, and belong to what is being said. If not, the customer gets an honest "I don't have that confirmed". [What is checked, and what is not](docs/security.md), with [tests](packages/guards/test/output.test.ts).
 - **It is tested with a model that falls.** Convincing the model is not enough to get a refund, the data of another client or an invented discount. [The attacks](docs/security.md#how-it-is-proved), with [their tests](packages/evals/test/attacks.test.ts).
 - **A message can arrive five times, and it is answered once.** A send that fails is tried again without paying the model again, and when a person takes a conversation the agent stops, also in the middle of an answer. [How it works](docs/channels.md), with [tests](apps/server/test/flow.test.ts).
+- **The chat loses nothing and repeats nothing.** Two tabs, a server that falls in the middle of an answer, a page with hostile styles, a strict security policy: [each one is tried in a real browser](apps/demo-site/test/hard.browser.test.ts).
 - **Each client sees only its own data.** The database itself enforces it, and [a test](packages/storage/test/isolation.test.ts) tries to cross the line through every method. [How it works](docs/data-model.md#how-each-client-is-isolated).
 - **An agent is configuration.** A new client is a row, and a new provider is one adapter that passes the [contract tests](packages/models/src/testing/model-contract.ts).
 - **Layers that cannot get tangled.** `contracts ← core ← packages ← agents ← apps`, and [the linter fails](tools/eslint/dependency-rule.ts) when an import breaks the order.
@@ -72,6 +77,9 @@ The mock model follows rules. It proves that the code around it works, not how w
 | [Architecture](docs/architecture.md) | The pieces, the life of a message, and what happens when it grows |
 | [Decisions](docs/decisions/README.md) | Why it is built this way, and what each choice costs |
 | [Agent engine](docs/agent-engine.md) | The loop, the approvals, the limits, and how to create a tool |
+| [The website support agent](agents/support/README.md) | What it does and does not do, how it adapts to a business, and what it costs |
+| [The widget](apps/widget/README.md) | The line for a website, its options, and what happens when something fails |
+| [Create an agent](docs/new-agent.md) | The structure of every agent, and `npm run new:agent` |
 | [Channels and the server](docs/channels.md) | The life of a message, human attention, how to connect WhatsApp and Telegram, and how to add a channel |
 | [Knowledge](docs/knowledge.md) | How documents are read and searched, how to add a format, and how to adjust it for a client |
 | [Data model](docs/data-model.md) | The tables, how clients are kept apart, the job queue, and how data is deleted |
@@ -90,12 +98,14 @@ The mock model follows rules. It proves that the code around it works, not how w
 npm run check                      # types, lint and tests
 npm run knowledge:score            # 60 questions to the search, compared with the last result
 npm run evals -- --agent support   # conversations and attacks, compared with the last result
+npm run test:browser               # the widget in a real Chromium
+npm run new:agent <name>           # an agent that already works, to change it
 npm run new:package <name>         # a new package with the right structure
 ```
 
 The numbers of `knowledge:score` are of a **fake** vector model, which compares letters. They show when a change breaks the search, not how good it is with a real model.
 
-TypeScript runs directly on Node, with no build step.
+TypeScript runs directly on Node, with no build step. Only the widget is built, because a browser needs it: `npm run build:widget`.
 
 ## Hire me
 

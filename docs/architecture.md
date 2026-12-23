@@ -44,11 +44,14 @@ packages/
   connectors/     Calendar, CRM, sheets, accounting, MCP
   evals/          Runner, checks and the attacks that every agent must stop
 agents/
-  support/        Agent 1: answers from the documents of the business
+  support/        Agent 1: answers from the documents of the business. It is the model for the others: new-agent.md
   receptionist/   Agent 2: answers the phone and books
   document-reader/ Agent 3: turns documents into data
 apps/
-  server/  widget/  panel/
+  server/        HTTP server and job worker
+  widget/        The chat of a website: one line, less than 40 KB
+  demo-site/     The website of an invented business, with the widget. For the demo and the browser tests
+  panel/         For the team
 scenarios/
   bright-home/   An invented business: its documents, 60 questions and their score
 docs/  trabajo/
@@ -61,7 +64,7 @@ Two packages of the same level talk only through a contract. The linter enforces
 
 - Only the public entries of a package, the `exports` of its `package.json`, can be imported.
 - Every import must be declared in the `package.json` of the package that uses it.
-- Tests and demos put real pieces together, so they may use packages of their own level. Never of a higher one.
+- Tests, evals and demos put real pieces together, so they may use packages of their own level. Never of a higher one.
 
 ## Life of a message
 
