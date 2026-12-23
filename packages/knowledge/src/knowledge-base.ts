@@ -23,7 +23,7 @@ import { toPieces } from "./chunk.ts";
 import { completeQuestion } from "./follow-up.ts";
 import { toCandidates, toResult, type Candidate } from "./rank.ts";
 import { DEFAULT_LIMITS, type ReadLimits } from "./read/blocks.ts";
-import { readInThread } from "./read/in-thread.ts";
+import { readApart } from "./read/apart.ts";
 import { tuningSchema, type SearchTuning, type Tunings } from "./tuning.ts";
 import { indexedWords } from "./words.ts";
 
@@ -220,9 +220,9 @@ export class Knowledge implements KnowledgeBase {
 
   /** Returns what is wrong with the file, for the person who uploaded it. */
   async #read(tenantId: TenantId, { id, version, type, title }: SourceDocument, content: Uint8Array, signal: AbortSignal): Promise<string | undefined> {
-    let read: Awaited<ReturnType<typeof readInThread>>;
+    let read: Awaited<ReturnType<typeof readApart>>;
     try {
-      read = await readInThread(type, content, this.#limits, signal);
+      read = await readApart(type, content, this.#limits, signal);
     } catch (error) {
       const { code, message } = toAppError(error);
       if (code !== "invalid_input") throw error;

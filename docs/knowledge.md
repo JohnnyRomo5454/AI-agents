@@ -4,7 +4,7 @@
 
 ```mermaid
 flowchart LR
-  File["File"] --> Save["Saved, with a job"] --> Read["Read<br/>in its own thread"] --> Cut["Cut by<br/>its structure"] --> Vector["Vectors<br/>in batches"] --> Live["Published<br/>in one step"]
+  File["File"] --> Save["Saved, with a job"] --> Read["Read<br/>in its own process"] --> Cut["Cut by<br/>its structure"] --> Vector["Vectors<br/>in batches"] --> Live["Published<br/>in one step"]
   Question --> Complete["Completed with<br/>the ones before"] --> Search["Vectors + words<br/>joined by position"] --> Enough{"Above the<br/>threshold?"}
   Live -.-> Search
   Enough -- yes --> Fragments["Numbered fragments"]
@@ -24,7 +24,7 @@ flowchart LR
 
 A scanned PDF, a file with a password or a broken one ends as `failed`, with a message for the person who uploaded it. A PDF with only some pages scanned is read, and `warnings` says which ones are missing.
 
-**Files come from anybody**, so each one is read in its own thread, with limits of size, pages, characters, time and memory. A file that never ends, or that opens into something huge, is stopped there, and the process goes on.
+**Files come from anybody**, so each one is read in its own process, with limits of size, pages, characters, time and memory. A file that never ends, or that opens into something huge, is stopped there, and the server goes on.
 
 **Hidden text** can carry orders for the model. What a page or a Word document hides in the usual ways is removed, and a warning says it. In a PDF, invisible text only gives a warning, because the text of a scan is also invisible. Nobody can recognize every trick, so the fragments also reach the model marked as information and never as instructions.
 

@@ -3,7 +3,7 @@ import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { heading, item, makeDocx, makePdf, paragraph, table, type PdfText } from "../demo/make-files.ts";
 import { DEFAULT_LIMITS, type Block, type ReadLimits } from "../src/read/blocks.ts";
-import { readInThread } from "../src/read/in-thread.ts";
+import { readApart } from "../src/read/apart.ts";
 import { readDocument } from "../src/read/index.ts";
 import { bytes } from "./helpers.ts";
 
@@ -189,24 +189,29 @@ describe("a file that wants to break the process", () => {
   const deep = "<div>".repeat(20_000);
   const limits = (change: Partial<ReadLimits>): ReadLimits => ({ ...DEFAULT_LIMITS, ...change });
 
-  it("only breaks its own thread", async () => {
-    await expect(readInThread("html", bytes(deep), DEFAULT_LIMITS)).rejects.toMatchObject({ code: "invalid_input" });
-    expect((await readInThread("text", bytes("Hello"), DEFAULT_LIMITS)).blocks).toEqual([{ type: "text", text: "Hello" }]);
+  it("only breaks its own process", async () => {
+    await expect(readApart("html", bytes(deep), DEFAULT_LIMITS)).rejects.toMatchObject({ code: "invalid_input" });
+    expect((await readApart("text", bytes("Hello"), DEFAULT_LIMITS)).blocks).toEqual([{ type: "text", text: "Hello" }]);
   });
 
   it("is stopped when it takes too long", async () => {
     const slow = bytes("a,".repeat(5_000_000));
-    await expect(readInThread("csv", slow, limits({ timeoutMs: 100 }))).rejects.toMatchObject({ code: "invalid_input", message: expect.stringMatching(/seconds/) as string });
+    await expect(readApart("csv", slow, limits({ timeoutMs: 100 }))).rejects.toMatchObject({ code: "invalid_input", message: expect.stringMatching(/seconds/) as string });
   });
 
   it("is stopped when it takes too much memory", async () => {
     const big = bytes("a,b\n".repeat(4_000_000));
-    await expect(readInThread("csv", big, limits({ maxMemoryMb: 40 }))).rejects.toMatchObject({ code: "invalid_input", message: expect.stringMatching(/memory/) as string });
+    await expect(readApart("csv", big, limits({ maxMemoryMb: 40 }))).rejects.toMatchObject({ code: "invalid_input", message: expect.stringMatching(/memory/) as string });
+  });
+
+  it("does not take the server with it when Node itself ends without memory", async () => {
+    // So little that the reader cannot even start: Node aborts it, and nothing inside can prevent it.
+    await expect(readApart("text", bytes("Hello"), limits({ maxMemoryMb: 2 }))).rejects.toMatchObject({ code: "invalid_input", message: expect.stringMatching(/memory/) as string });
   });
 
   it("is stopped when the job is", async () => {
     const stop = new AbortController();
-    const reading = readInThread("csv", bytes("a,".repeat(5_000_000)), DEFAULT_LIMITS, stop.signal);
+    const reading = readApart("csv", bytes("a,".repeat(5_000_000)), DEFAULT_LIMITS, stop.signal);
     stop.abort();
     await expect(reading).rejects.toMatchObject({ code: "timeout" });
   });
