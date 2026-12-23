@@ -1,0 +1,884 @@
+import { createHash } from "node:crypto";
+import {
+  AppError,
+  type AgentEvent,
+  type Citation,
+  type ErrorCode,
+  type HandoffReason,
+  type Language,
+  type ModelMessage,
+  type ModelRequest,
+  type PendingApproval,
+  type StopReason,
+  type Tool,
+  type ToolCall,
+  type ToolOutcome,
+} from "@ai-agents/contracts";
+import { abortError, detectLanguage, sleep, toAppError, withTimeout, type Logger } from "@ai-agents/core";
+import { z } from "zod";
+import { append, fitHistory, repairHistory, textOf } from "./context.ts";
+import { asksForPerson, readReply, sensitiveTopic } from "./customer-words.ts";
+import { readSearch, unansweredInARow } from "./knowledge-signal.ts";
+import type { ActionOutcome, ActionRecord, ConversationRef } from "./ports.ts";
+import { REQUEST_HUMAN, type RegisteredTool } from "./registry.ts";
+import { Spending } from "./spending.ts";
+import { buildSystemPrompt } from "./system-prompt.ts";
+import { TEXTS, approvalQuestion, doneNotice, handoffSummary } from "./texts.ts";
+import { Tracer } from "./tracer.ts";
+import type { AgentRun, DecisionInput, EngineDeps, MessageInput } from "./types.ts";
+
+const DEFAULT_TOOL_TIMEOUT_MS = 10_000;
+/** The first time is a request, the second a doubt, the third a loop. */
+const MAX_SAME_CALL = 3;
+/** One mistake and one chance to correct it. */
+const MAX_BAD_CALLS = 2;
+
+/** With these answers the other system says no. After any other failure, nobody knows whether it did the work. */
+const NOT_DONE_CODES: ReadonlySet<ErrorCode> = new Set([
+  "invalid_input",
+  "not_found",
+  "unauthorized",
+  "forbidden",
+  "conflict",
+  "rate_limited",
+  "budget_exceeded",
+  "not_supported",
+]);
+
+/** What the model reads when a tool fails. The real message can carry internal details, so it only goes to the log. */
+const FAILURES: Partial<Record<ErrorCode, string>> = {
+  invalid_input: "The system rejected these details.",
+  not_found: "It was not found.",
+  conflict: "It is no longer available: something changed or somebody else took it.",
+  not_supported: "The system cannot do that.",
+};
+const FAILED = "The tool failed. Do not guess its result.";
+const UNKNOWN = "Nobody knows whether this was done. Do not repeat it and do not say that it is done.";
+const NOT_RUN = "Not run: the conversation stopped before. Nothing was done.";
+
+const requestHumanInput = z.object({
+  reason: z.enum(["customer_asked", "not_in_knowledge", "sensitive_topic", "upset_customer"]).catch("customer_asked"),
+  summary: z.string().catch(""),
+});
+
+const requestHumanDefinition = {
+  name: REQUEST_HUMAN,
+  description: "Passes the conversation to a person of the business. Use it when the rules say so.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      reason: { type: "string", enum: ["customer_asked", "not_in_knowledge", "sensitive_topic", "upset_customer"] },
+      summary: { type: "string", description: "What the customer wants, in one sentence, for the person who takes over." },
+    },
+    required: ["reason", "summary"],
+    additionalProperties: false,
+  },
+};
+
+/** Why and how the run ends. */
+interface Ending {
+  stop: StopReason;
+  /** Said by the engine after whatever the model said. */
+  text?: string;
+  handoff?: { reason: HandoffReason; wants?: string; missing?: string[] };
+  approval?: PendingApproval;
+}
+
+interface ReadyCall {
+  call: ToolCall;
+  tool: Tool;
+  input: unknown;
+  /** Same tool and same input, same value. */
+  fingerprint: string;
+}
+
+interface Performed {
+  outcome: ActionOutcome;
+  /** It reached another system and nobody knows how it ended. */
+  unknown: boolean;
+}
+
+/** The same object written in another order is the same request. */
+function canonical(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (typeof value !== "object" || value === null) return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([key, item]) => [key, canonical(item)]),
+  );
+}
+
+const fingerprintOf = (tool: string, input: unknown): string =>
+  `${tool}:${createHash("sha256")
+    .update(JSON.stringify(canonical(input)) ?? "")
+    .digest("hex")
+    .slice(0, 32)}`;
+
+const approvalIdOf = (runId: string): string => `approval_${runId}`;
+const approvalKey = (approvalId: string): string => `approval:${approvalId}`;
+
+export class Run implements AgentRun {
+  readonly messages: ModelMessage[] = [];
+  readonly #deps: EngineDeps;
+  readonly #input: MessageInput | DecisionInput;
+  readonly #ref: ConversationRef;
+  readonly #language: Language;
+  readonly #logger: Logger;
+  readonly #tracer: Tracer;
+  readonly #stopper = new AbortController();
+  readonly #signal: AbortSignal;
+  #started = false;
+  #timedOut = false;
+
+  #tools: ReadonlyMap<string, RegisteredTool> = new Map();
+  #spending: Spending | undefined;
+  /** The history, repaired. What this run adds is in `messages`. */
+  #history: ModelMessage[] = [];
+  /** The history as the model reads it. */
+  #fitted: ModelMessage[] | undefined;
+  /** What an earlier attempt of this same run did and this one has not asked for yet. */
+  #previous: ActionRecord[] = [];
+  /** Actions of the earlier requests of the conversation. */
+  #earlier: ActionRecord[] = [];
+  /** Results of the actions of this run, by fingerprint: the same action is not done twice. */
+  readonly #finished = new Map<string, ActionOutcome>();
+  readonly #sameCalls = new Map<string, number>();
+  readonly #badCalls = new Map<string, number>();
+  /** Two mistakes in the same step are one: the model has not read the first error yet. */
+  readonly #badThisStep = new Set<string>();
+  readonly #citations = new Map<string, Citation>();
+  #toolCalls = 0;
+  #steps = 0;
+  #text = "";
+  /** For the person who takes over. */
+  readonly #done: string[] = [];
+  /** Done, and the customer has not been told yet. */
+  #untold: string[] = [];
+  #waitingForStaff: PendingApproval | undefined;
+
+  constructor(deps: EngineDeps, input: MessageInput | DecisionInput) {
+    const { blueprint, conversationId, runId } = input;
+    const { tenantId } = blueprint;
+    this.#deps = deps;
+    this.#input = input;
+    this.#ref = { tenantId, conversationId };
+    this.#logger = deps.logger.child("engine", { tenantId, conversationId, runId });
+    this.#tracer = new Tracer({
+      ids: { tenantId, conversationId, runId },
+      sink: deps.trace,
+      logger: this.#logger,
+      showValues: deps.options?.traceValues ?? false,
+    });
+    this.#signal = input.signal === undefined ? this.#stopper.signal : AbortSignal.any([input.signal, this.#stopper.signal]);
+
+    const spoken = "message" in input ? detectLanguage(input.message, input.language) : input.language;
+    this.#language = blueprint.languages.includes(spoken) ? spoken : (blueprint.languages[0] ?? "en");
+  }
+
+  [Symbol.asyncIterator](): AsyncIterator<AgentEvent> {
+    if (this.#started) throw new AppError("internal", "The events of a run can be read only once");
+    this.#started = true;
+    return this.#events();
+  }
+
+  async *#events(): AsyncGenerator<AgentEvent, void, undefined> {
+    const timer = setTimeout(() => {
+      this.#timedOut = true;
+      this.#stopper.abort(new AppError("timeout", "The run took too long"));
+    }, this.#input.blueprint.limits.timeoutMs);
+    try {
+      let ending: Ending;
+      try {
+        ending = yield* this.#play();
+      } catch (error) {
+        ending = this.#endingFor(error);
+      }
+      yield* this.#close(ending);
+    } finally {
+      clearTimeout(timer);
+      // Nothing may keep working for a run that ended, also when the reader left halfway.
+      this.#stopper.abort();
+    }
+  }
+
+  // ---------------------------------------------------------------- the loop
+
+  async *#play(): AsyncGenerator<AgentEvent, Ending, undefined> {
+    const { blueprint, runId, history } = this.#input;
+    if (this.#signal.aborted) throw abortError(this.#signal);
+
+    this.#tools = this.#deps.tools.forAgent(blueprint);
+    this.#spending = new Spending({
+      limitUsd: blueprint.limits.maxCostUsd,
+      prices: this.#deps.prices,
+      expectedModel: this.#deps.expectedModel,
+      logger: this.#logger,
+    });
+    const records = await this.#deps.ledger.ofConversation(this.#ref);
+    this.#previous = records.filter((record) => record.runId === runId);
+    this.#earlier = records.filter((record) => record.runId !== runId);
+    const { messages, unfinished } = repairHistory(history);
+    this.#history = messages;
+
+    const opened = yield* this.#open(unfinished);
+    if (opened !== undefined) return opened;
+
+    while (this.#steps < blueprint.limits.maxSteps) {
+      const answer = yield* this.#askModel(this.#spending);
+      if ("stop" in answer) return answer;
+
+      append(this.messages, { role: "assistant", text: answer.text, toolCalls: answer.calls });
+      if (answer.calls.length === 0) return this.#finishAnswer(answer);
+      const ending = yield* this.#runCalls(answer.calls);
+      if (ending !== undefined) return ending;
+    }
+    return this.#limit("steps");
+  }
+
+  #finishAnswer({ text, reason }: { text: string; reason: string }): Ending {
+    if (reason === "refused") return { stop: "completed", text: TEXTS.refused[this.#language] };
+    if (reason === "max_tokens") return { stop: "completed", text: TEXTS.cutShort[this.#language] };
+
+    const { maxUnanswered } = this.#input.blueprint.handoff;
+    const turn = [...this.#history, ...this.messages];
+    // Counted only when this turn searched and found nothing: "thank you" after two failures is not a third one.
+    const [now, before] = [unansweredInARow(turn), unansweredInARow(this.#history)];
+    if (now > before && now >= Math.max(1, maxUnanswered)) return { stop: "handed_off", handoff: { reason: "not_in_knowledge" } };
+
+    // With something done and not told, `#close` has what to say.
+    const isSilent = text.trim() === "" && this.#untold.length === 0;
+    return isSilent ? { stop: "completed", text: TEXTS.silent[this.#language] } : { stop: "completed" };
+  }
+
+  #limit(name: string): Ending {
+    this.#logger.warn("Limit reached", { limit: name });
+    this.#record({ kind: "guard", name: `limit_${name}`, ok: false });
+    return { stop: "limit_reached", text: TEXTS.limit[this.#language] };
+  }
+
+  #endingFor(cause: unknown): Ending {
+    if (this.#timedOut) return this.#limit("time");
+    if (this.#input.signal?.aborted) return { stop: "cancelled" };
+    this.#logger.error("Run failed", { error: toAppError(cause) });
+    return { stop: "failed", text: TEXTS.failed[this.#language] };
+  }
+
+  /** The last words of the run. Every way to end passes through here. */
+  async *#close(ending: Ending): AsyncGenerator<AgentEvent, void, undefined> {
+    const { blueprint, runId } = this.#input;
+    const { stop, handoff, approval } = ending;
+    let text = ending.text ?? "";
+
+    if (handoff !== undefined) {
+      const summary = handoffSummary(
+        {
+          wants: handoff.wants?.trim() || this.#lastRequest(),
+          done: [...this.#earlier.filter(({ outcome }) => outcome?.ok).map(({ tool, input }) => this.#nameOf(tool, input)), ...this.#done],
+          missing: handoff.missing ?? [],
+        },
+        this.#language,
+      );
+      this.#record({ kind: "handoff", name: handoff.reason, ok: true });
+      yield { type: "handoff", reason: handoff.reason, summary };
+      text = blueprint.handoff.message[this.#language];
+    }
+    if (approval !== undefined) {
+      yield { type: "approval_needed", approval };
+      text = approvalQuestion(approval, this.#language);
+    }
+    if (stop !== "cancelled") {
+      text = [doneNotice(this.#untold, this.#language), text].filter((part) => part !== "").join(" ");
+    }
+    if (text !== "") {
+      yield* this.#say(text, true);
+      append(this.messages, { role: "assistant", text, toolCalls: [] });
+    }
+
+    await this.#tracer.flush();
+    yield {
+      type: "finished",
+      result: {
+        runId,
+        stop,
+        text: this.#text,
+        citations: [...this.#citations.values()],
+        usage: { ...(this.#spending?.usage ?? { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0 }) },
+        costUsd: this.#spending?.costUsd ?? 0,
+        steps: this.#steps,
+      },
+    };
+  }
+
+  /** All the text of a run passes here, so the pieces joined are exactly the final text. */
+  *#say(delta: string, startsParagraph: boolean): Generator<AgentEvent, void, undefined> {
+    if (startsParagraph && this.#text !== "") {
+      this.#text += "\n\n";
+      yield { type: "text", delta: "\n\n" };
+    }
+    this.#text += delta;
+    yield { type: "text", delta };
+  }
+
+  #lastRequest(): string {
+    const lastUser = [...this.#history, ...this.messages].findLast(({ role }) => role === "user");
+    return lastUser === undefined ? "" : textOf(lastUser);
+  }
+
+  // ---------------------------------------------------------------- how a run starts
+
+  /** Deals by code with everything that does not need the model. Undefined: now it is its turn. */
+  async *#open(unfinished: readonly ToolCall[]): AsyncGenerator<AgentEvent, Ending | undefined, undefined> {
+    if (unfinished.length > 0) {
+      const last = this.#history.at(-1);
+      const lost = last?.role === "tool" ? last.results.filter(({ callId }) => unfinished.some(({ id }) => id === callId)) : [];
+      // The stored history does not have these results: they belong to what this run adds.
+      if (last?.role === "tool") last.results = last.results.filter((result) => !lost.includes(result));
+      if (last?.role === "tool" && last.results.length === 0) this.#history.pop();
+      this.messages.push({ role: "tool", results: lost });
+    }
+
+    const input = this.#input;
+    const repeated = this.#previous.find(({ key }) => key.startsWith("approval:"));
+    const lostAction = unfinished.find(({ name }) => this.#tools.get(name)?.tool.effect === "external");
+
+    if ("message" in input) this.messages.push({ role: "user", parts: [{ type: "text", text: input.message }] });
+    if (lostAction !== undefined) {
+      return { stop: "handed_off", handoff: { reason: "tool_failed", missing: [this.#toCheck(lostAction.name, lostAction.input)] } };
+    }
+    if (repeated !== undefined) return this.#recover(repeated);
+    return "message" in input ? yield* this.#openMessage(input) : yield* this.#openDecision(input);
+  }
+
+  async *#openMessage({ message, sentAt, runId }: MessageInput): AsyncGenerator<AgentEvent, Ending | undefined, undefined> {
+    const { approvals, clock } = this.#deps;
+    const { handoff } = this.#input.blueprint;
+    const pending = await approvals.get(this.#ref);
+
+    // This same message created it in an earlier attempt, so it cannot be the answer to it.
+    if (pending?.id === approvalIdOf(runId)) return { stop: "waiting_approval", approval: pending };
+
+    const byCustomer = pending?.by === "customer" ? pending : undefined;
+    const wantsPerson = asksForPerson(message);
+    const topic = wantsPerson ? undefined : sensitiveTopic(message, handoff.sensitiveTopics);
+    if (wantsPerson || topic !== undefined) {
+      if (byCustomer !== undefined) await approvals.take(this.#ref, byCustomer.id);
+      const missing = byCustomer === undefined ? [] : [byCustomer.description];
+      return { stop: "handed_off", handoff: { reason: wantsPerson ? "customer_asked" : "sensitive_topic", missing } };
+    }
+
+    if (pending !== null && byCustomer === undefined) {
+      if (this.#isExpired(pending)) await approvals.take(this.#ref, pending.id);
+      else {
+        this.#waitingForStaff = pending;
+        this.#resolve(pending, { ok: true, content: "Still waiting for the team to approve it. Nothing was done yet." }, "before");
+      }
+      return undefined;
+    }
+    if (byCustomer === undefined) return undefined;
+
+    const isLate = sentAt !== undefined && this.#wasWrittenBefore(sentAt, byCustomer);
+    const reply = isLate ? "other" : readReply(message);
+    const taken = await approvals.take(this.#ref, byCustomer.id);
+    this.#record({ kind: "approval", name: byCustomer.tool, ok: taken !== null && reply === "yes", detail: { by: "customer", reply } });
+
+    // Somebody answered it a moment ago: the same "yes" sent twice.
+    if (taken === null) return reply === "other" ? undefined : { stop: "completed", text: TEXTS.alreadyDecided[this.#language] };
+    if (reply === "other") {
+      const content = "Not done and no longer waiting: the customer answered something else. If they still want it, call the tool again with the new details.";
+      this.#resolve(taken, { ok: true, content }, "before");
+      return undefined;
+    }
+    if (reply === "no") {
+      this.#resolve(taken, { ok: true, content: "The customer said no. Nothing was done." });
+      return undefined;
+    }
+    if (this.#isExpired(taken)) {
+      this.#logger.info("Approval expired", { approvalId: taken.id, now: clock.now().toISOString() });
+      this.#resolve(taken, { ok: true, content: "The confirmation came too late and nothing was done. Check again and call the tool again if they still want it." });
+      return undefined;
+    }
+    return yield* this.#runApproved(taken);
+  }
+
+  async *#openDecision({ approvalId, approved }: DecisionInput): AsyncGenerator<AgentEvent, Ending | undefined, undefined> {
+    const pending = await this.#deps.approvals.get(this.#ref);
+    // What the customer must confirm is not for the staff to accept.
+    const isTheirs = pending?.id === approvalId && pending.by === "staff";
+    const taken = isTheirs ? await this.#deps.approvals.take(this.#ref, approvalId) : null;
+    this.#record({ kind: "approval", name: pending?.tool ?? "none", ok: taken !== null && approved, detail: { by: "staff", approved } });
+
+    // Already used, replaced or never existed. There is nothing to do and nothing to tell the customer.
+    if (taken === null) return { stop: "completed" };
+    if (!approved) {
+      this.#resolve(taken, { ok: true, content: "The team did not approve it. Nothing was done." });
+      return undefined;
+    }
+    if (this.#isExpired(taken)) {
+      this.#resolve(taken, { ok: true, content: "The approval came too late and nothing was done." });
+      return undefined;
+    }
+    return yield* this.#runApproved(taken);
+  }
+
+  /** Not the id that the model gave: that call already has a result. Short, because some providers limit its length. */
+  #callIdFor(approvalId: string): string {
+    return `call_${createHash("sha256").update(`${approvalId} ${this.#input.runId}`).digest("hex").slice(0, 24)}`;
+  }
+
+  #isExpired({ expiresAt }: PendingApproval): boolean {
+    // Written this way so a date that cannot be read counts as expired.
+    return !(Date.parse(expiresAt) > this.#deps.clock.now().getTime());
+  }
+
+  #approvalMs(by: "customer" | "staff"): number {
+    return this.#deps.options?.approvalMs?.[by] ?? (by === "customer" ? 30 * 60_000 : 24 * 60 * 60_000);
+  }
+
+  /** Channels deliver late and out of order. Some give the time only in seconds, hence the margin. */
+  #wasWrittenBefore(sentAt: string, approval: PendingApproval): boolean {
+    const askedAt = Date.parse(approval.expiresAt) - this.#approvalMs(approval.by);
+    return Date.parse(sentAt) + 1000 <= askedAt;
+  }
+
+  /** Runs exactly what was approved. The model is not asked again. */
+  async *#runApproved(approval: PendingApproval): AsyncGenerator<AgentEvent, Ending | undefined, undefined> {
+    const tool = this.#tools.get(approval.tool)?.tool;
+    if (tool === undefined) {
+      this.#resolve(approval, { ok: false, content: "That action is no longer available. Nothing was done." });
+      return undefined;
+    }
+    this.#toolCalls++;
+    const callId = this.#callIdFor(approval.id);
+    const { input, description } = approval;
+    const fingerprint = fingerprintOf(tool.name, input);
+    const started = this.#deps.clock.now();
+    yield { type: "tool_started", tool: tool.name, callId };
+    const performed = await this.#perform({ call: { id: callId, name: tool.name, input }, tool, input, fingerprint }, approvalKey(approval.id), description);
+    this.#resolve(approval, performed.outcome);
+    yield this.#toolFinished(tool.name, callId, performed, started);
+    return performed.unknown ? this.#unknownEnding(tool.name, input) : undefined;
+  }
+
+  /** This run was cut after acting on an approval, and it is being processed again. */
+  #recover({ tool, input, outcome, key }: ActionRecord): Ending | undefined {
+    const id = key.slice("approval:".length);
+    if (outcome === undefined) {
+      this.#resolve({ id, tool, input }, { ok: false, content: UNKNOWN });
+      return this.#unknownEnding(tool, input);
+    }
+    this.#finished.set(fingerprintOf(tool, input), outcome);
+    this.#previous = this.#previous.filter((record) => record.key !== key);
+    if (outcome.ok) this.#markDone(tool, input);
+    this.#resolve({ id, tool, input }, outcome);
+    return undefined;
+  }
+
+  /**
+   * Tells the model how an approval ended, as the result of its call. `before` puts it ahead of the message
+   * of the customer, when that message is a new request and not the answer.
+   */
+  #resolve(approval: Pick<PendingApproval, "id" | "tool" | "input">, outcome: ActionOutcome, position: "after" | "before" = "after"): void {
+    const callId = this.#callIdFor(approval.id);
+    const pair: ModelMessage[] = [
+      { role: "assistant", text: "", toolCalls: [{ id: callId, name: approval.tool, input: approval.input }] },
+      { role: "tool", results: [{ callId, ...outcome }] },
+    ];
+    const at = position === "before" ? this.messages.findLastIndex(({ role }) => role === "user") : this.messages.length;
+    this.messages.splice(at, 0, ...pair);
+  }
+
+  // ---------------------------------------------------------------- the model
+
+  async *#askModel(
+    spending: Spending,
+  ): AsyncGenerator<AgentEvent, { text: string; calls: ToolCall[]; reason: string } | Ending, undefined> {
+    const { model, clock, options = {} } = this.#deps;
+    const { blueprint } = this.#input;
+    this.#fitted ??= await fitHistory(this.#history, options.maxHistoryChars ?? 24_000, options.summarize);
+    const messages = structuredClone(this.#fitted);
+    for (const message of this.messages) append(messages, structuredClone(message));
+
+    const request: Omit<ModelRequest, "maxOutputTokens"> = {
+      system: buildSystemPrompt(blueprint, clock.now()),
+      messages,
+      tools: [...[...this.#tools.values()].map(({ definition }) => definition), requestHumanDefinition],
+      tier: "smart",
+    };
+    this.#steps++;
+
+    for (let attempt = 1; ; attempt++) {
+      if (this.#signal.aborted) throw abortError(this.#signal);
+      const quote = spending.quote(request, options.maxOutputTokens ?? 1000);
+      if (quote === undefined) return this.#limit("cost");
+      const reservation = await this.#deps.reserveBudget(this.#ref.tenantId, quote.estimatedUsd);
+      if (reservation === null) return this.#limit("daily_budget");
+
+      const startedAt = clock.now();
+      let text = "";
+      const calls: ToolCall[] = [];
+      let cost: number | undefined;
+      try {
+        for await (const event of model.stream({ ...request, maxOutputTokens: quote.maxOutputTokens }, this.#signal)) {
+          if (event.type === "text") {
+            if (event.delta === "") continue;
+            const isFirst = text === "";
+            text += event.delta;
+            yield* this.#say(event.delta, isFirst);
+          } else if (event.type === "tool_call") {
+            calls.push(event.call);
+          } else {
+            cost = spending.charge(event.usage, event.model);
+            this.#record({
+              kind: "model",
+              name: event.model,
+              ok: true,
+              startedAt,
+              usage: event.usage,
+              costUsd: cost,
+              detail: { reason: event.reason, attempt, tools: calls.map(({ name }) => name), text: this.#tracer.values(text) },
+            });
+            if (text.trim() !== "") this.#untold = [];
+            // An answer cut by its length can carry a call with half of its data.
+            const complete = event.reason !== "max_tokens" && event.reason !== "refused";
+            return { text, calls: complete ? withUniqueIds(calls, this.#knownCallIds()) : [], reason: event.reason };
+          }
+        }
+        throw new AppError("unavailable", "The model stopped before finishing its answer");
+      } catch (cause) {
+        const error = toAppError(cause);
+        const saidSomething = text !== "" || calls.length > 0;
+        cost ??= saidSomething || this.#signal.aborted ? spending.chargeEstimate(quote.inputTokens, text + JSON.stringify(calls)) : 0;
+        this.#record({ kind: "model", name: model.name, ok: false, startedAt, costUsd: cost, detail: { error: error.code, attempt } });
+        if (this.#signal.aborted) throw abortError(this.#signal);
+        if (saidSomething) append(this.messages, { role: "assistant", text, toolCalls: [] });
+        // Once the customer has read something, trying again would say it twice.
+        if (saidSomething || !error.retryable || attempt >= (options.modelAttempts ?? 2)) throw error;
+        this.#logger.warn("The model failed: trying again", { error, attempt });
+      } finally {
+        // Without a cost here, the reader left in the middle of the answer.
+        await this.#settle(reservation, cost ?? spending.chargeEstimate(quote.inputTokens, text));
+      }
+      await sleep((options.retryDelayMs ?? 500) * attempt, this.#signal);
+    }
+  }
+
+  async #settle(reservation: { settle(actualUsd: number): Promise<void> }, cost: number): Promise<void> {
+    try {
+      await reservation.settle(cost);
+    } catch (error) {
+      // The estimate stays reserved: the tenant can spend a little less today, never more.
+      this.#logger.error("The real cost could not be saved", { costUsd: cost, error });
+    }
+  }
+
+  #knownCallIds(): Set<string> {
+    const all = [...this.#history, ...this.messages];
+    return new Set(all.flatMap((message) => (message.role === "assistant" ? message.toolCalls.map(({ id }) => id) : [])));
+  }
+
+  // ---------------------------------------------------------------- the tools
+
+  /** Reads run together. Everything else runs alone, in the order in which the model asked for it. */
+  async *#runCalls(calls: readonly ToolCall[]): AsyncGenerator<AgentEvent, Ending | undefined, undefined> {
+    const outcomes = new Map<string, ActionOutcome>();
+    const reads: ReadyCall[] = [];
+    this.#badThisStep.clear();
+    try {
+      for (const call of calls) {
+        if (this.#signal.aborted) throw abortError(this.#signal);
+        if (call.name === REQUEST_HUMAN) {
+          yield* this.#runReads(reads.splice(0), outcomes);
+          outcomes.set(call.id, { ok: true, content: "A person will take over." });
+          const { reason, summary } = requestHumanInput.catch({ reason: "customer_asked", summary: "" }).parse(call.input);
+          return { stop: "handed_off", handoff: { reason, wants: summary } };
+        }
+        const next = this.#check(call);
+        if (!("problem" in next) && next.tool.effect === "read" && next.tool.approval === "none") {
+          reads.push(next);
+          continue;
+        }
+        yield* this.#runReads(reads.splice(0), outcomes);
+        if ("problem" in next) {
+          outcomes.set(call.id, { ok: false, content: next.problem });
+          if (next.ending !== undefined) return next.ending;
+          continue;
+        }
+        const ending = yield* this.#act(next, outcomes);
+        if (ending !== undefined) return ending;
+      }
+      yield* this.#runReads(reads.splice(0), outcomes);
+      return undefined;
+    } finally {
+      // Whatever happened, the history never keeps a call without its result.
+      const results = calls.map(({ id }): ToolOutcome => ({ callId: id, ...(outcomes.get(id) ?? { ok: false, content: NOT_RUN }) }));
+      this.messages.push({ role: "tool", results });
+    }
+  }
+
+  /** Everything that can be decided before running: limits, permissions, loops and the shape of the input. */
+  #check(call: ToolCall): ReadyCall | { problem: string; ending?: Ending } {
+    if (++this.#toolCalls > this.#input.blueprint.limits.maxToolCalls) return { problem: NOT_RUN, ending: this.#limit("tool_calls") };
+
+    const tool = this.#tools.get(call.name)?.tool;
+    if (tool === undefined) {
+      this.#logger.warn("The model asked for a tool that this agent does not have", { tool: call.name });
+      return this.#badCall(call, `There is no tool called "${call.name}". Use only the tools you were given.`, "unknown_tool");
+    }
+    const parsed = tool.input.safeParse(call.input);
+    if (!parsed.success) return this.#badCall(call, `Invalid input. Nothing was done.\n${z.prettifyError(parsed.error)}`, "invalid_input");
+    this.#badCalls.delete(call.name);
+
+    const fingerprint = fingerprintOf(tool.name, parsed.data);
+    const times = (this.#sameCalls.get(fingerprint) ?? 0) + 1;
+    this.#sameCalls.set(fingerprint, times);
+    if (times >= MAX_SAME_CALL) return { problem: NOT_RUN, ending: this.#limit("repeated_call") };
+
+    return { call, tool, input: parsed.data, fingerprint };
+  }
+
+  #badCall(call: ToolCall, problem: string, error: string): { problem: string; ending?: Ending } {
+    const times = (this.#badCalls.get(call.name) ?? 0) + (this.#badThisStep.has(call.name) ? 0 : 1);
+    this.#badThisStep.add(call.name);
+    this.#badCalls.set(call.name, times);
+    this.#record({ kind: "tool", name: call.name, ok: false, detail: { error, input: this.#tracer.values(call.input) } });
+    if (times < MAX_BAD_CALLS) return { problem };
+    return { problem, ending: { stop: "handed_off", handoff: { reason: "tool_failed" } } };
+  }
+
+  async *#runReads(reads: readonly ReadyCall[], outcomes: Map<string, ActionOutcome>): AsyncGenerator<AgentEvent, void, undefined> {
+    const started = this.#deps.clock.now();
+    for (const { tool, call } of reads) yield { type: "tool_started", tool: tool.name, callId: call.id };
+    const running = new Map(
+      reads.map((ready) => {
+        const work = this.#perform(ready, this.#keyFor(ready)).then(
+          (performed) => ({ ready, performed }),
+          (error: unknown) => ({ ready, error }),
+        );
+        return [ready.call.id, work] as const;
+      }),
+    );
+    while (running.size > 0) {
+      const finished = await Promise.race(running.values());
+      const { call, tool } = finished.ready;
+      running.delete(call.id);
+      if ("error" in finished) throw finished.error;
+      outcomes.set(call.id, finished.performed.outcome);
+      yield this.#toolFinished(tool.name, call.id, finished.performed, started);
+    }
+  }
+
+  async *#act(ready: ReadyCall, outcomes: Map<string, ActionOutcome>): AsyncGenerator<AgentEvent, Ending | undefined, undefined> {
+    const { call, tool, input, fingerprint } = ready;
+    const known = this.#finishedBefore(fingerprint);
+    if (known !== undefined) {
+      outcomes.set(call.id, { ok: known.ok, content: `This was already asked in this conversation and was not repeated. Its result: ${known.content}` });
+      return undefined;
+    }
+    // An earlier request tried exactly this and nobody knows how it ended.
+    const isOpen = this.#earlier.some((record) => record.outcome === undefined && fingerprintOf(record.tool, record.input) === fingerprint);
+    if (isOpen) {
+      outcomes.set(call.id, { ok: false, content: UNKNOWN });
+      return this.#unknownEnding(tool.name, input);
+    }
+    if (tool.approval !== "none") return this.#askApproval(ready, tool.approval, outcomes);
+
+    const isDoubtful = (record: ActionRecord): boolean =>
+      record.tool === tool.name && record.key !== this.#keyFor(ready) && record.outcome?.ok !== false;
+    if (tool.effect === "external" && this.#previous.some(isDoubtful)) {
+      // An earlier attempt of this run already used this tool with other words. It may be the same request.
+      outcomes.set(call.id, { ok: false, content: UNKNOWN });
+      return this.#unknownEnding(tool.name, input);
+    }
+
+    const started = this.#deps.clock.now();
+    yield { type: "tool_started", tool: tool.name, callId: call.id };
+    const performed = await this.#perform(ready, this.#keyFor(ready));
+    outcomes.set(call.id, performed.outcome);
+    // What was read before may have changed: reading it again is not a loop.
+    this.#sameCalls.clear();
+    this.#sameCalls.set(fingerprint, 1);
+    yield this.#toolFinished(tool.name, call.id, performed, started);
+    return performed.unknown ? this.#unknownEnding(tool.name, input) : undefined;
+  }
+
+  #keyFor({ fingerprint }: ReadyCall): string {
+    return `${this.#input.runId}:${fingerprint}`;
+  }
+
+  #finishedBefore(fingerprint: string): ActionOutcome | undefined {
+    const key = `${this.#input.runId}:${fingerprint}`;
+    const earlier = this.#previous.find((record) => record.key === key);
+    if (earlier?.outcome !== undefined) {
+      this.#previous = this.#previous.filter((record) => record !== earlier);
+      this.#finished.set(fingerprint, earlier.outcome);
+      if (earlier.outcome.ok) this.#markDone(earlier.tool, earlier.input);
+    }
+    return this.#finished.get(fingerprint);
+  }
+
+  /** Stops here. What is stored is the validated input, and that is what will run. */
+  async #askApproval(
+    { call, tool, input }: ReadyCall,
+    by: PendingApproval["by"],
+    outcomes: Map<string, ActionOutcome>,
+  ): Promise<Ending | undefined> {
+    if (this.#waitingForStaff !== undefined) {
+      outcomes.set(call.id, { ok: false, content: "Not done: another request is waiting for the team, and only one can wait at a time." });
+      return undefined;
+    }
+    const description = this.#describe(tool, input);
+    if (description === undefined) {
+      // Nobody can approve what cannot be read.
+      outcomes.set(call.id, { ok: false, content: FAILED });
+      return undefined;
+    }
+    const approval: PendingApproval = {
+      id: approvalIdOf(this.#input.runId),
+      tool: tool.name,
+      by,
+      description,
+      input,
+      expiresAt: new Date(this.#deps.clock.now().getTime() + this.#approvalMs(by)).toISOString(),
+    };
+    await this.#deps.approvals.set(this.#ref, approval);
+    const who = by === "customer" ? "the customer" : "the team";
+    outcomes.set(call.id, { ok: true, content: `Waiting for ${who} to approve it. Nothing was done yet.` });
+    this.#record({ kind: "approval", name: tool.name, ok: true, detail: { by, asked: true, input: this.#tracer.values(input) } });
+    return { stop: "waiting_approval", approval };
+  }
+
+  /**
+   * Runs a tool once. An action that reaches another system is written down before and after, and when nobody
+   * knows how it ended it stays open: that is what stops the next attempt.
+   */
+  async #perform({ tool, input, fingerprint }: ReadyCall, key: string, approvedAs?: string): Promise<Performed> {
+    const { ledger, clock, options } = this.#deps;
+    const { tenantId, conversationId } = this.#ref;
+    const { runId } = this.#input;
+    const isExternal = tool.effect === "external";
+    const isWrittenDown = isExternal || approvedAs !== undefined;
+    if (this.#signal.aborted) throw abortError(this.#signal);
+
+    if (isWrittenDown) {
+      try {
+        const { created, record } = await ledger.begin(tenantId, { key, conversationId, runId, tool: tool.name, input });
+        if (!created) return { outcome: record.outcome ?? { ok: false, content: UNKNOWN }, unknown: record.outcome === undefined };
+      } catch (error) {
+        this.#logger.error("The action was not started: it could not be written down", { tool: tool.name, error });
+        return { outcome: { ok: false, content: `${FAILED} Nothing was done.` }, unknown: false };
+      }
+    }
+
+    let outcome: ActionOutcome;
+    try {
+      const output = await withTimeout(
+        (signal) => tool.run(input, { tenantId, conversationId, runId, idempotencyKey: key, clock, signal }),
+        { ms: tool.timeoutMs ?? DEFAULT_TOOL_TIMEOUT_MS, signal: this.#signal, what: `The tool ${tool.name}` },
+      );
+      for (const citation of readSearch(output)?.citations ?? []) {
+        this.#citations.set(JSON.stringify([citation.documentId, citation.locator, citation.quote]), citation);
+      }
+      outcome = { ok: true, content: writeResult(output, options?.maxResultChars ?? 8000) };
+    } catch (cause) {
+      const error = toAppError(cause);
+      this.#logger.warn("Tool failed", { tool: tool.name, error });
+      if (isExternal && !NOT_DONE_CODES.has(error.code)) return { outcome: { ok: false, content: UNKNOWN }, unknown: true };
+      if (this.#signal.aborted) throw abortError(this.#signal);
+      outcome = { ok: false, content: FAILURES[error.code] ?? FAILED };
+    }
+
+    if (isWrittenDown) {
+      try {
+        await ledger.finish(tenantId, key, outcome);
+      } catch (error) {
+        // It is done. If this run is processed again, the open record sends it to a person instead of repeating it.
+        this.#logger.error("The result of an action could not be written down", { tool: tool.name, error });
+      }
+    }
+    if (tool.effect !== "read") {
+      if (isExternal || outcome.ok) this.#finished.set(fingerprint, outcome);
+      if (outcome.ok) this.#markDone(tool.name, input, approvedAs);
+    }
+    return { outcome, unknown: false };
+  }
+
+  #toolFinished(tool: string, callId: string, { outcome, unknown }: Performed, startedAt: Date): AgentEvent {
+    const detail = { ...(unknown ? { unknown } : {}), result: this.#tracer.values(outcome.content) };
+    this.#record({ kind: "tool", name: tool, ok: outcome.ok, startedAt, detail });
+    return { type: "tool_finished", tool, callId, ok: outcome.ok, ms: this.#msSince(startedAt) };
+  }
+
+  #describe(tool: Tool, input: unknown): string | undefined {
+    try {
+      return tool.describe?.(input, this.#language).trim() || undefined;
+    } catch (error) {
+      this.#logger.error("`describe` failed", { tool: tool.name, error });
+      return undefined;
+    }
+  }
+
+  #markDone(name: string, input: unknown, description?: string): void {
+    const tool = this.#tools.get(name)?.tool;
+    const readable = description ?? (tool === undefined ? undefined : this.#describe(tool, input));
+    this.#done.push(readable ?? name);
+    // The name of a tool is not something to show to a customer.
+    if (readable !== undefined) this.#untold.push(readable);
+  }
+
+  /** For the staff: the description of the action, or at least the name of the tool. */
+  #nameOf(name: string, input: unknown): string {
+    const tool = this.#tools.get(name)?.tool;
+    return (tool === undefined ? undefined : this.#describe(tool, input)) ?? name;
+  }
+
+  #toCheck(name: string, input: unknown): string {
+    const what = this.#nameOf(name, input);
+    return this.#language === "es" ? `comprobar si esto se hizo: ${what}` : `check whether this was done: ${what}`;
+  }
+
+  #unknownEnding(tool: string, input: unknown): Ending {
+    return { stop: "handed_off", handoff: { reason: "tool_failed", missing: [this.#toCheck(tool, input)] } };
+  }
+
+  // ---------------------------------------------------------------- the trace
+
+  #msSince(start: Date): number {
+    return Math.max(0, this.#deps.clock.now().getTime() - start.getTime());
+  }
+
+  #record(step: {
+    kind: "model" | "tool" | "guard" | "approval" | "handoff";
+    name: string;
+    ok: boolean;
+    startedAt?: Date;
+    usage?: { inputTokens: number; outputTokens: number; cachedInputTokens: number };
+    costUsd?: number;
+    detail?: Record<string, unknown>;
+  }): void {
+    const { startedAt = this.#deps.clock.now(), detail = {}, ...rest } = step;
+    this.#tracer.record({ ...rest, startedAt: startedAt.toISOString(), ms: this.#msSince(startedAt), detail });
+  }
+}
+
+/** Some models repeat ids, or leave them empty, and then a result could be read as the answer to another call. */
+function withUniqueIds(calls: readonly ToolCall[], known: Set<string>): ToolCall[] {
+  return calls.map((call, index) => {
+    let id = call.id === "" ? `call_${index + 1}` : call.id;
+    for (let copy = 2; known.has(id); copy++) id = `${call.id || "call"}_${copy}`;
+    known.add(id);
+    return { ...call, id };
+  });
+}
+
+function writeResult(output: unknown, maxChars: number): string {
+  let text: string;
+  try {
+    text = typeof output === "string" ? output : (JSON.stringify(output) ?? "Done.");
+  } catch {
+    // It did run. Calling it a failure would make the model try again.
+    return "Done, but the result cannot be shown.";
+  }
+  if (text.length <= maxChars) return text;
+  return `${text.slice(0, maxChars)}\n[Cut: these are the first ${maxChars} of ${text.length} characters. Ask for something more specific to see the rest.]`;
+}

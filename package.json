@@ -20,6 +20,7 @@
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
     "demo": "npm run demo --workspaces --if-present",
+    "demo:engine": "npm run demo --workspace @ai-agents/agent-engine",
     "demo:models": "npm run demo --workspace @ai-agents/models",
     "new:package": "node scripts/new-package.ts"
   },
