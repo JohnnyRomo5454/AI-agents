@@ -18,6 +18,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@ai-agents/guards": "*",
     "@ai-agents/models": "*",
     "@ai-agents/storage": "*"
   }

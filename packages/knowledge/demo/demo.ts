@@ -1,6 +1,7 @@
 /** An agent that answers with the documents of an invented business and says where it read it. No keys, no network, same output every time. */
 import type { AgentBlueprint, Language, ModelMessage } from "@ai-agents/contracts";
 import { AgentEngine, MemoryApprovals, MemoryLedger, ToolRegistry } from "@ai-agents/agent-engine";
+import { createGuards } from "@ai-agents/guards";
 import { MockModel, type MockRules, type RuleContext } from "@ai-agents/models";
 import { createSearchTool, type SearchKnowledgeOutput } from "../src/index.ts";
 import { completeQuestion } from "../src/follow-up.ts";
@@ -73,6 +74,7 @@ const blueprint: AgentBlueprint = {
 
 const engine = new AgentEngine({
   model: MockModel.rules(rules),
+  guards: createGuards(),
   tools: new ToolRegistry([createSearchTool(knowledge)]),
   // Invented, in USD per million tokens.
   prices: { "mock-1": { input: 3, cachedInput: 0.3, output: 15 } },

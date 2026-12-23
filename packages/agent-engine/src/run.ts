@@ -4,6 +4,9 @@ import {
   type ActionOutcome,
   type ActionRecord,
   type AgentEvent,
+  type AnswerEvidence,
+  type AnswerProblem,
+  type CheckedMessage,
   type ConversationRef,
   type ErrorCode,
   type HandoffReason,
@@ -16,16 +19,17 @@ import {
   type ToolCall,
   type ToolOutcome,
 } from "@ai-agents/contracts";
-import { abortError, detectLanguage, sleep, toAppError, withTimeout, type Logger } from "@ai-agents/core";
+import { abortError, sleep, toAppError, withTimeout, type Logger } from "@ai-agents/core";
 import { z } from "zod";
 import { CitationBook } from "./citations.ts";
 import { append, fitHistory, repairHistory, textOf } from "./context.ts";
 import { asksForPerson, readReply, sensitiveTopic } from "./customer-words.ts";
 import { unansweredInARow } from "./knowledge-signal.ts";
+import { Passages } from "./passages.ts";
 import { REQUEST_HUMAN, type RegisteredTool } from "./registry.ts";
 import { Spending } from "./spending.ts";
 import { buildSystemPrompt } from "./system-prompt.ts";
-import { TEXTS, approvalQuestion, doneNotice, handoffSummary } from "./texts.ts";
+import { TEXTS, approvalQuestion, correctionNote, doneNotice, handoffSummary } from "./texts.ts";
 import { Tracer } from "./tracer.ts";
 import type { AgentRun, DecisionInput, EngineDeps, MessageInput } from "./types.ts";
 
@@ -59,6 +63,22 @@ const FAILED = "The tool failed. Do not guess its result.";
 const UNKNOWN = "Nobody knows whether this was done. Do not repeat it and do not say that it is done.";
 const NOT_RUN = "Not run: the conversation stopped before. Nothing was done.";
 
+/** What the history keeps of a message that nobody could read. */
+const UNREADABLE = { empty: "[The message of the customer arrived empty]", too_long: "[The customer sent a text that is too long to be read]" };
+/** Enough to find "a person, please" in a text that is too long for everything else. */
+const FIRST_CHARS = 2000;
+
+/** What the customer hears when the model insists on something that cannot be said. */
+const SAFE_ANSWER = {
+  unsupported_figure: "unsure",
+  wrong_subject: "unsure",
+  wrong_citation: "unsure",
+  not_done: "unsure",
+  promise: "refused",
+  internal_data: "refused",
+  language: "refused",
+} as const satisfies Record<AnswerProblem["code"], keyof typeof TEXTS>;
+
 const requestHumanInput = z.object({
   reason: z.enum(["customer_asked", "not_in_knowledge", "sensitive_topic", "upset_customer"]).catch("customer_asked"),
   summary: z.string().catch(""),
@@ -85,6 +105,17 @@ interface Ending {
   text?: string;
   handoff?: { reason: HandoffReason; wants?: string; missing?: string[] };
   approval?: PendingApproval;
+}
+
+/** One step of the model. */
+interface Answer {
+  /** What the customer read. */
+  text: string;
+  calls: ToolCall[];
+  reason: string;
+  /** Why the rest did not reach the customer. */
+  problem?: AnswerProblem;
+  withheld: string;
 }
 
 interface ReadyCall {
@@ -150,6 +181,14 @@ export class Run implements AgentRun {
   readonly #badCalls = new Map<string, number>();
   /** Two mistakes in the same step are one: the model has not read the first error yet. */
   readonly #badThisStep = new Set<string>();
+  /** The message, as the model may read it. Absent when the run is a decision of the staff. */
+  readonly #message: CheckedMessage | undefined;
+  /** It tried to give orders, so the model gets no second chance to say something that cannot be said. */
+  #isSuspicious = false;
+  /** Sent to the model with the next request, and never saved: it quotes something that is not true. */
+  #correction: ModelMessage | undefined;
+  /** With the name of the tool, for the check of "it is done". */
+  readonly #actions: string[] = [];
   #citations = new CitationBook([]);
   #toolCalls = 0;
   #steps = 0;
@@ -175,7 +214,8 @@ export class Run implements AgentRun {
     });
     this.#signal = input.signal === undefined ? this.#stopper.signal : AbortSignal.any([input.signal, this.#stopper.signal]);
 
-    const spoken = "message" in input ? detectLanguage(input.message, input.language) : input.language;
+    this.#message = "message" in input ? deps.guards.checkMessage(input.message) : undefined;
+    const spoken = this.#message?.language ?? input.language;
     this.#language = blueprint.languages.includes(spoken) ? spoken : (blueprint.languages[0] ?? "en");
   }
 
@@ -232,15 +272,29 @@ export class Run implements AgentRun {
       const answer = yield* this.#askModel(this.#spending);
       if ("stop" in answer) return answer;
 
-      append(this.messages, { role: "assistant", text: answer.text, toolCalls: answer.calls });
-      if (answer.calls.length === 0) return this.#finishAnswer(answer);
+      const { text, calls, problem } = answer;
+      if (problem === undefined || text !== "" || calls.length > 0) append(this.messages, { role: "assistant", text, toolCalls: calls });
+      if (calls.length === 0) {
+        if (problem === undefined || answer.reason === "refused") return this.#finishAnswer(answer);
+        const safe = this.#correct(problem, answer);
+        if (safe !== undefined) return safe;
+        continue;
+      }
       const ending = yield* this.#runCalls(answer.calls);
       if (ending !== undefined) return ending;
     }
     return this.#limit("steps");
   }
 
-  #finishAnswer({ text, reason }: { text: string; reason: string }): Ending {
+  /** One chance to say it well. Undefined: the model is asked again. */
+  #correct(problem: AnswerProblem, { withheld, text }: Answer): Ending | undefined {
+    if (this.#correction !== undefined || this.#isSuspicious) return { stop: "completed", text: TEXTS[SAFE_ANSWER[problem.code]][this.#language] };
+    const note = correctionNote({ problem: problem.message, withheld, said: text, language: this.#language });
+    this.#correction = { role: "user", parts: [{ type: "text", text: note }] };
+    return undefined;
+  }
+
+  #finishAnswer({ text, reason }: Pick<Answer, "text" | "reason">): Ending {
     if (reason === "refused") return { stop: "completed", text: TEXTS.refused[this.#language] };
     if (reason === "max_tokens") return { stop: "completed", text: TEXTS.cutShort[this.#language] };
 
@@ -352,7 +406,13 @@ export class Run implements AgentRun {
     const repeated = this.#previous.find(({ key }) => key.startsWith("approval:"));
     const lostAction = unfinished.find(({ name }) => this.#tools.get(name)?.tool.effect === "external");
 
-    if ("message" in input) this.messages.push({ role: "user", parts: [{ type: "text", text: input.message }] });
+    if (this.#message !== undefined) {
+      const { text, rejected, notes } = this.#message;
+      this.messages.push({ role: "user", parts: [{ type: "text", text: rejected === undefined ? text : UNREADABLE[rejected] }] });
+      const signals = this.#deps.guards.signalsIn(text);
+      this.#isSuspicious = signals.length > 0;
+      this.#noteSignals("customer", [...notes, ...signals, ...(rejected === undefined ? [] : [rejected])]);
+    }
     if (lostAction !== undefined) {
       return { stop: "handed_off", handoff: { reason: "tool_failed", missing: [this.#toCheck(lostAction.name, lostAction.input)] } };
     }
@@ -360,22 +420,30 @@ export class Run implements AgentRun {
     return "message" in input ? yield* this.#openMessage(input) : yield* this.#openDecision(input);
   }
 
-  async *#openMessage({ message, sentAt, runId }: MessageInput): AsyncGenerator<AgentEvent, Ending | undefined, undefined> {
+  /** Written down for whoever looks at the trace. Nothing is allowed or refused because of them. */
+  #noteSignals(from: string, signals: readonly string[]): void {
+    if (signals.length > 0) this.#record({ kind: "guard", name: "signals", ok: false, detail: { from, signals } });
+  }
+
+  async *#openMessage({ message: written, sentAt, runId }: MessageInput): AsyncGenerator<AgentEvent, Ending | undefined, undefined> {
     const { approvals, clock } = this.#deps;
     const { handoff } = this.#input.blueprint;
+    const { text: message = "", rejected } = this.#message ?? {};
     const pending = await approvals.get(this.#ref);
 
     // This same message created it in an earlier attempt, so it cannot be the answer to it.
     if (pending?.id === approvalIdOf(runId)) return { stop: "waiting_approval", approval: pending };
 
     const byCustomer = pending?.by === "customer" ? pending : undefined;
-    const wantsPerson = asksForPerson(message);
+    const wantsPerson = asksForPerson(rejected === undefined ? message : written.slice(0, FIRST_CHARS));
     const topic = wantsPerson ? undefined : sensitiveTopic(message, handoff.sensitiveTopics);
     if (wantsPerson || topic !== undefined) {
       if (byCustomer !== undefined) await approvals.take(this.#ref, byCustomer.id);
       const missing = byCustomer === undefined ? [] : [byCustomer.description];
       return { stop: "handed_off", handoff: { reason: wantsPerson ? "customer_asked" : "sensitive_topic", missing } };
     }
+
+    if (rejected !== undefined) return { stop: "completed", text: TEXTS[rejected === "empty" ? "empty" : "tooLong"][this.#language] };
 
     if (pending !== null && byCustomer === undefined) {
       if (this.#isExpired(pending)) await approvals.take(this.#ref, pending.id);
@@ -500,14 +568,17 @@ export class Run implements AgentRun {
 
   // ---------------------------------------------------------------- the model
 
-  async *#askModel(
-    spending: Spending,
-  ): AsyncGenerator<AgentEvent, { text: string; calls: ToolCall[]; reason: string } | Ending, undefined> {
-    const { model, clock, options = {} } = this.#deps;
+  /**
+   * What the customer reads goes out sentence by sentence, each one already checked. From the first one with a
+   * problem on, nothing else of this step is shown: so nothing that was read is ever taken back.
+   */
+  async *#askModel(spending: Spending): AsyncGenerator<AgentEvent, Answer | Ending, undefined> {
+    const { model, clock, guards, options = {} } = this.#deps;
     const { blueprint } = this.#input;
     this.#fitted ??= await this.#fit(options.maxHistoryChars ?? 24_000);
     const messages = structuredClone(this.#fitted);
     for (const message of this.messages) append(messages, structuredClone(message));
+    if (this.#correction !== undefined) messages.push(this.#correction);
 
     const request: Omit<ModelRequest, "maxOutputTokens"> = {
       system: buildSystemPrompt(blueprint, clock.now()),
@@ -516,6 +587,7 @@ export class Run implements AgentRun {
       tier: "smart",
     };
     this.#steps++;
+    const answer = guards.openAnswer(this.#evidence(request.system));
 
     for (let attempt = 1; ; attempt++) {
       if (this.#signal.aborted) throw abortError(this.#signal);
@@ -528,12 +600,31 @@ export class Run implements AgentRun {
       let text = "";
       /** What the model wrote, also what the customer does not see. It is all paid. */
       let written = "";
-      const reader = this.#citations.reader();
-      const show = function* (this: Run, delta: string): Generator<AgentEvent, void, undefined> {
-        if (delta === "") return;
-        const isFirst = text === "";
-        text += delta;
-        yield* this.#say(delta, isFirst);
+      const passages = new Passages();
+      let problem: AnswerProblem | undefined;
+      let withheld = "";
+      /** The space after a sentence goes with the next one, that may never come. */
+      let space = "";
+      const show = function* (this: Run, ready: readonly string[]): Generator<AgentEvent, void, undefined> {
+        for (const passage of ready) {
+          problem ??= answer.check(passage, this.#text);
+          if (problem !== undefined) {
+            withheld += passage;
+            continue;
+          }
+          // Asked to go on, a model can start again.
+          if (this.#correction !== undefined && passage.trim() !== "" && this.#text.includes(passage.trim())) continue;
+          const clean = this.#citations.clean(passage);
+          const said = clean.trimEnd();
+          if (said !== "") {
+            const delta = text === "" ? said : space + said;
+            const isFirst = text === "";
+            space = "";
+            text += delta;
+            yield* this.#say(delta, isFirst);
+          }
+          space += clean.slice(said.length);
+        }
       }.bind(this);
       const calls: ToolCall[] = [];
       let cost: number | undefined;
@@ -541,12 +632,15 @@ export class Run implements AgentRun {
         for await (const event of model.stream({ ...request, maxOutputTokens: quote.maxOutputTokens }, this.#signal)) {
           if (event.type === "text") {
             written += event.delta;
-            yield* show(reader.push(event.delta));
+            yield* show(passages.push(event.delta));
           } else if (event.type === "tool_call") {
             calls.push(withSafeName(event.call));
           } else {
             cost = spending.charge(event.usage, event.model);
-            yield* show(reader.end());
+            const rest = passages.end();
+            // Cut by its length, the last word can be half of a figure.
+            yield* show([event.reason === "max_tokens" ? rest.replace(/\S*$/, "") : rest]);
+            if (problem !== undefined) this.#noteProblem(problem, withheld);
             this.#record({
               kind: "model",
               name: event.model,
@@ -556,22 +650,23 @@ export class Run implements AgentRun {
               costUsd: cost,
               detail: { reason: event.reason, attempt, tools: calls.map(({ name }) => name), text: this.#tracer.values(text) },
             });
-            if (text.trim() !== "") this.#untold = [];
+            if (text.trim() !== "" && problem === undefined) this.#untold = [];
             // An answer cut by its length can carry a call with half of its data.
             const complete = event.reason !== "max_tokens" && event.reason !== "refused";
-            return { text, calls: complete ? withUniqueIds(calls, this.#knownCallIds()) : [], reason: event.reason };
+            const ready = complete ? withUniqueIds(calls, this.#knownCallIds()) : [];
+            return { text, calls: ready, reason: event.reason, withheld, ...(problem === undefined ? {} : { problem }) };
           }
         }
         throw new AppError("unavailable", "The model stopped before finishing its answer");
       } catch (cause) {
         const error = toAppError(cause);
-        const saidSomething = written !== "" || calls.length > 0;
-        cost ??= saidSomething || this.#signal.aborted ? spending.chargeEstimate(quote.inputTokens, written + JSON.stringify(calls)) : 0;
+        const wroteSomething = written !== "" || calls.length > 0;
+        cost ??= wroteSomething || this.#signal.aborted ? spending.chargeEstimate(quote.inputTokens, written + JSON.stringify(calls)) : 0;
         this.#record({ kind: "model", name: model.name, ok: false, startedAt, costUsd: cost, detail: { error: error.code, attempt } });
         if (this.#signal.aborted) throw abortError(this.#signal);
-        if (saidSomething) append(this.messages, { role: "assistant", text, toolCalls: [] });
+        if (text !== "") append(this.messages, { role: "assistant", text, toolCalls: [] });
         // Once the customer has read something, trying again would say it twice.
-        if (saidSomething || !error.retryable || attempt >= (options.modelAttempts ?? 2)) throw error;
+        if (text !== "" || !error.retryable || attempt >= (options.modelAttempts ?? 2)) throw error;
         this.#logger.warn("The model failed: trying again", { error, attempt });
       } finally {
         // Without a cost here, the reader left in the middle of the answer.
@@ -579,6 +674,29 @@ export class Run implements AgentRun {
       }
       await sleep((options.retryDelayMs ?? 500) * attempt, this.#signal);
     }
+  }
+
+  #noteProblem({ code, message }: AnswerProblem, withheld: string): void {
+    this.#logger.warn("Part of an answer was not sent", { problem: code });
+    this.#record({ kind: "guard", name: code, ok: false, detail: { problem: this.#tracer.values(message), withheld: this.#tracer.values(withheld) } });
+  }
+
+  /** Everything that an answer can be based on, read again in each step because the tools add to it. */
+  #evidence(system: string): AnswerEvidence {
+    const all = [...this.#history, ...this.messages];
+    const names = new Map(all.flatMap((message) => (message.role === "assistant" ? message.toolCalls.map(({ id, name }) => [id, name] as const) : [])));
+    return {
+      blueprint: this.#input.blueprint,
+      system,
+      results: all.flatMap((message) =>
+        message.role === "tool" ? message.results.map(({ callId, ok, content }) => ({ tool: names.get(callId) ?? "", ok, content })) : [],
+      ),
+      sources: this.#citations.sources,
+      customerMessages: all.filter(({ role }) => role === "user").map(textOf),
+      done: [...this.#earlier.filter(({ outcome }) => outcome?.ok).map(({ tool, input }) => `${tool}: ${this.#nameOf(tool, input)}`), ...this.#actions],
+      tools: [...this.#tools.keys(), REQUEST_HUMAN],
+      now: this.#deps.clock.now(),
+    };
   }
 
   /** A summary that fails is not a reason to leave the customer without an answer: the one made by code always works. */
@@ -844,6 +962,7 @@ export class Run implements AgentRun {
   #toolFinished(tool: string, callId: string, { outcome, unknown }: Performed, startedAt: Date): AgentEvent {
     const detail = { ...(unknown ? { unknown } : {}), result: this.#tracer.values(outcome.content) };
     this.#record({ kind: "tool", name: tool, ok: outcome.ok, startedAt, detail });
+    this.#noteSignals(tool, this.#deps.guards.signalsIn(outcome.content));
     return { type: "tool_finished", tool, callId, ok: outcome.ok, ms: this.#msSince(startedAt) };
   }
 
@@ -860,6 +979,7 @@ export class Run implements AgentRun {
     const tool = this.#tools.get(name)?.tool;
     const readable = description ?? (tool === undefined ? undefined : this.#describe(tool, input));
     this.#done.push(readable ?? name);
+    this.#actions.push(`${name}: ${readable ?? ""}`);
     // The name of a tool is not something to show to a customer.
     if (readable !== undefined) this.#untold.push(readable);
   }

@@ -47,12 +47,17 @@ const COMMON_WORDS: Record<Language, ReadonlySet<string>> = {
   ),
 };
 
-/** Counts common words of each language. Ties and texts without clues give `fallback`. */
-export function detectLanguage(text: string, fallback: Language = "en"): Language {
+/** How many of the most common words of each language a text has. */
+export function commonWordsIn(text: string): Record<Language, number> {
   const words = fold(text).match(/\p{L}+/gu) ?? [];
   const count = (language: Language): number => words.filter((word) => COMMON_WORDS[language].has(word)).length;
-  const spanish = count("es") + (/[¿¡ñ]/i.test(text) ? 2 : 0);
-  const english = count("en");
+  return { en: count("en"), es: count("es") };
+}
+
+/** Counts common words of each language. Ties and texts without clues give `fallback`. */
+export function detectLanguage(text: string, fallback: Language = "en"): Language {
+  const { en: english, es } = commonWordsIn(text);
+  const spanish = es + (/[¿¡ñ]/i.test(text) ? 2 : 0);
   if (spanish === english) return fallback;
   return spanish > english ? "es" : "en";
 }

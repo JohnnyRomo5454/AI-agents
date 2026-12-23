@@ -4,13 +4,13 @@ import { call, handoffOf, kinds, play, setup } from "./helpers.ts";
 
 describe("the loop", () => {
   it("answers without tools", async () => {
-    const { engine, input, model } = setup([{ text: "We open at 9." }]);
+    const { engine, input, model } = setup([{ text: "We open at 9. See you!" }]);
     const { events, result, messages } = await play(engine.run(input("When do you open?")));
-    expect(result).toMatchObject({ runId: "run_1", stop: "completed", text: "We open at 9.", steps: 1 });
-    expect(events.length).toBeGreaterThan(2);
+    expect(result).toMatchObject({ runId: "run_1", stop: "completed", text: "We open at 9. See you!", steps: 1 });
+    expect(events.map((event) => (event.type === "text" ? event.delta : event.type))).toEqual(["We open at 9.", " See you!", "finished"]);
     expect(messages).toEqual([
       { role: "user", parts: [{ type: "text", text: "When do you open?" }] },
-      { role: "assistant", text: "We open at 9.", toolCalls: [] },
+      { role: "assistant", text: "We open at 9. See you!", toolCalls: [] },
     ]);
     expect(model.requests[0]?.system).not.toContain("When do you open?");
   });
@@ -143,10 +143,10 @@ describe("the loop", () => {
   });
 
   it("does not run a call that arrived in an answer cut by its length", async () => {
-    const { engine, input, ran } = setup([{ text: "I will", calls: [call("send_message", { text: "Lau" })], reason: "max_tokens" }]);
+    const { engine, input, ran } = setup([{ text: "I will do it now", calls: [call("send_message", { text: "Lau" })], reason: "max_tokens" }]);
     const { result } = await play(engine.run(input("Hi")));
     expect(ran).toHaveLength(0);
-    expect(result).toMatchObject({ stop: "completed", text: "I will\n\nThat was only part of the answer. Shall I continue?" });
+    expect(result).toMatchObject({ stop: "completed", text: "I will do it\n\nThat was only part of the answer. Shall I continue?" });
   });
 
   it("always has something to say", async () => {
@@ -173,15 +173,20 @@ describe("when the model fails", () => {
   });
 
   it("does not repeat what the customer already read, and ends with dignity", async () => {
-    const { engine, input, model, ran } = setup([{ cut: "The price is" }, { text: "never" }]);
+    const { engine, input, model, ran } = setup([{ cut: "Good question. The price is" }, { text: "never" }]);
     const { result, messages } = await play(engine.run(input("Hi")));
     expect(model.requests).toHaveLength(1);
     expect(ran).toHaveLength(0);
     expect(result.stop).toBe("failed");
-    expect(result.text).toMatch(/^The price is\n\nI'm having a problem/);
+    expect(result.text).toMatch(/^Good question\.\n\nI'm having a problem/);
     expect(result.text).not.toContain("Provider");
     expect(result.costUsd).toBeGreaterThan(0);
     expect(messages.at(-1)).toMatchObject({ role: "assistant" });
+  });
+
+  it("tries again when it was cut before the customer read anything", async () => {
+    const { engine, input } = setup([{ cut: "The price is" }, { text: "It is $38." }]);
+    expect((await play(engine.run(input("Hi")))).result).toMatchObject({ stop: "completed", text: "It is $38." });
   });
 
   it("does not insist with a bad key", async () => {
@@ -199,11 +204,11 @@ describe("when the model fails", () => {
 describe("cancellation", () => {
   it("stops the model at once and says nothing more", async () => {
     const controller = new AbortController();
-    const { engine, input } = setup([{ hangs: "Let me" }]);
+    const { engine, input } = setup([{ hangs: "Of course. Let me" }]);
     const { result } = await play(engine.run(input("Hi", { signal: controller.signal })), (event) => {
       if (event.type === "text") controller.abort();
     });
-    expect(result).toMatchObject({ stop: "cancelled", text: "Let" });
+    expect(result).toMatchObject({ stop: "cancelled", text: "Of course." });
   });
 
   it("stops during a tool, tells the tool, and leaves a complete history", async () => {

@@ -4,9 +4,6 @@ import type { Citation, ModelMessage, NumberedCitation } from "@ai-agents/contra
 const NUMBER_IN_RESULT = /(?<!\\)"number":(\d{1,9})/g;
 /** "[3]", "[1, 2]", with the space before it. */
 const MARK = /(\s*)\[(\s*\d{1,9}(?:\s*,\s*\d{1,9})*\s*)\]/g;
-/** What could still become a mark, or the space before one, when the next piece arrives. */
-const UNFINISHED_MARK = /\s*(?:\[[\d,\s]{0,60})?$/;
-
 /**
  * The sources that the tools of one run found. The model only writes a number, and the code turns it into
  * a citation: a source that nobody found cannot be cited.
@@ -33,6 +30,11 @@ export class CitationBook {
     return source.number;
   };
 
+  /** All the ones that can be cited now. */
+  get sources(): NumberedCitation[] {
+    return [...this.#sources.values()];
+  }
+
   /** What the answer really cites, in the order in which it does. */
   get cited(): NumberedCitation[] {
     return [...this.#cited.values()];
@@ -43,26 +45,8 @@ export class CitationBook {
     return [...this.#rejected];
   }
 
-  /** Leaves in the text only the numbers that exist. Works piece by piece, without showing anything that is removed later. */
-  reader(): { push(piece: string): string; end(): string } {
-    let waiting = "";
-    return {
-      push: (piece) => {
-        waiting += piece;
-        const ready = UNFINISHED_MARK.exec(waiting)?.index ?? waiting.length;
-        const text = this.#check(waiting.slice(0, ready));
-        waiting = waiting.slice(ready);
-        return text;
-      },
-      end: () => {
-        const text = this.#check(waiting);
-        waiting = "";
-        return text;
-      },
-    };
-  }
-
-  #check(text: string): string {
+  /** Leaves in a passage only the numbers that exist. What passes here is what the customer reads. */
+  clean(text: string): string {
     return text.replace(MARK, (_, space: string, list: string) => {
       const valid = list.split(",").map(Number).filter((number) => this.#accept(number));
       return valid.length === 0 ? "" : `${space}[${valid.join(", ")}]`;

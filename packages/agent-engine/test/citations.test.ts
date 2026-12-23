@@ -1,6 +1,7 @@
 import type { Citation, ModelMessage } from "@ai-agents/contracts";
 import { describe, expect, it } from "vitest";
 import { CitationBook } from "../src/citations.ts";
+import { Passages } from "../src/passages.ts";
 import { call, play, setup } from "./helpers.ts";
 
 const source = (quote: string): Citation => ({ documentId: "d1", title: "Prices", locator: "p. 1", quote });
@@ -64,9 +65,9 @@ describe("citations", () => {
     for (let size = 1; size <= text.length; size++) {
       const book = new CitationBook([]);
       for (const quote of ["a", "b"]) book.cite(source(quote));
-      const reader = book.reader();
-      const pieces = Array.from({ length: Math.ceil(text.length / size) }, (_, index) => reader.push(text.slice(index * size, (index + 1) * size)));
-      expect([...pieces, reader.end()].join("")).toBe("Yes [1] and  [1, 2], see [the list], [2x], a [1");
+      const passages = new Passages();
+      const pieces = Array.from({ length: Math.ceil(text.length / size) }, (_, index) => passages.push(text.slice(index * size, (index + 1) * size))).flat();
+      expect([...pieces, passages.end()].map((passage) => book.clean(passage)).join("")).toBe("Yes [1] and  [1, 2], see [the list], [2x], a [1");
     }
   });
 

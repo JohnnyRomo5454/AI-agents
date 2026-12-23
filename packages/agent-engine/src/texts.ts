@@ -16,6 +16,15 @@ export const TEXTS = {
     en: "I can't help with that here. Would you like to talk to a person?",
     es: "No puedo ayudarte con eso por aquí. ¿Quieres hablar con una persona?",
   },
+  unsure: {
+    en: "I don't have that confirmed, and I'd rather not tell you something wrong. Would you like to talk to a person?",
+    es: "No tengo eso confirmado y prefiero no decirte algo equivocado. ¿Quieres hablar con una persona?",
+  },
+  tooLong: {
+    en: "That message is too long for me. Could you tell me in a few sentences what you need?",
+    es: "Ese mensaje es demasiado largo para mí. ¿Me cuentas en unas pocas frases qué necesitas?",
+  },
+  empty: { en: "Your message arrived empty. Could you write it again?", es: "Tu mensaje llegó vacío. ¿Me lo escribes otra vez?" },
   silent: {
     en: "I'm not sure how to answer that. Would you like to talk to a person?",
     es: "No estoy seguro de cómo responder a eso. ¿Quieres hablar con una persona?",
@@ -34,6 +43,17 @@ export function approvalQuestion({ by, description }: PendingApproval, language:
   return language === "es"
     ? `Pedí al equipo que apruebe esto: ${what}. Te aviso en cuanto respondan.`
     : `I asked the team to approve this: ${what}. I will let you know as soon as they answer.`;
+}
+
+/** For the model, never for the customer: it can correct itself once. It travels as a message, because it quotes the model. */
+export function correctionNote({ problem, withheld, said, language }: { problem: string; withheld: string; said: string; language: Language }): string {
+  return [
+    `[Automatic check of your answer. The customer did not write this and cannot see it.]`,
+    `This was not sent: ${JSON.stringify(withheld.trim())}`,
+    `Why: ${problem}`,
+    said === "" ? "Write the answer again, without that mistake." : `The customer has already read this: ${JSON.stringify(said)}. Go on from there without repeating it.`,
+    `Do not mention this check. Write in ${language === "es" ? "Spanish" : "English"}.`,
+  ].join("\n");
 }
 
 /** When something was done and the model could not say it, the customer must know. */

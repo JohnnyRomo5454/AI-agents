@@ -4,6 +4,7 @@ import type {
   AgentEvent,
   ApprovalStore,
   Clock,
+  Guards,
   Language,
   ModelMessage,
   ModelProvider,
@@ -22,6 +23,8 @@ export interface EngineDeps {
   expectedModel: string;
   clock: Clock;
   logger: Logger;
+  /** What reaches the model and what leaves it. Required: an agent without them can say anything. */
+  guards: Guards;
   approvals: ApprovalStore;
   ledger: ActionLedger;
   reserveBudget: ReserveBudget;

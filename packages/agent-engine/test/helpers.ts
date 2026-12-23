@@ -1,5 +1,5 @@
-import type { AgentBlueprint, AgentEvent, ModelProvider, RunResult, TenantId, Tool, TraceStep } from "@ai-agents/contracts";
-import { ManualClock, createLogger } from "@ai-agents/core";
+import type { AgentBlueprint, AgentEvent, Guards, ModelProvider, RunResult, TenantId, Tool, TraceStep } from "@ai-agents/contracts";
+import { ManualClock, createLogger, detectLanguage } from "@ai-agents/core";
 import { MockModel, type ScriptedStep } from "@ai-agents/models";
 import { z } from "zod";
 import {
@@ -112,6 +112,13 @@ export function createTools(replace: Partial<Record<string, Partial<Tool>>> = {}
 
 export const call = (name: string, input: unknown, id?: string) => ({ name, input, ...(id === undefined ? {} : { id }) });
 
+/** They let everything pass: these tests are about the engine, and the real ones have theirs in `packages/guards`. */
+export const openGuards: Guards = {
+  checkMessage: (text) => (detectLanguage(text, "en") === detectLanguage(text, "es") ? { text, language: detectLanguage(text), notes: [] } : { text, notes: [] }),
+  signalsIn: () => [],
+  openAnswer: () => ({ check: () => undefined }),
+};
+
 export interface SetupOptions {
   tools?: Partial<Record<string, Partial<Tool>>>;
   model?: ModelProvider;
@@ -128,6 +135,7 @@ export function setup(steps: readonly ScriptedStep[], options: SetupOptions = {}
   const trace: TraceStep[] = [];
   const logs: string[] = [];
   const engine = new AgentEngine({
+    guards: openGuards,
     model: options.model ?? model,
     tools: new ToolRegistry(tools),
     prices: { "mock-1": { input: 1, cachedInput: 0.1, output: 10 } },

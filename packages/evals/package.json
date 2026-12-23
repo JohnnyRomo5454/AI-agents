@@ -1,0 +1,15 @@
+{
+  "name": "@ai-agents/evals",
+  "version": "0.1.0",
+  "private": true,
+  "description": "",
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@ai-agents/contracts": "*",
+    "@ai-agents/core": "*"
+  }
+}

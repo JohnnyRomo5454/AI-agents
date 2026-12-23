@@ -1,6 +1,7 @@
 /** A conversation from the first question to a person, with every event, saved in Postgres. No keys, no network, same output every time. */
 import type { AgentEvent } from "@ai-agents/contracts";
 import { ManualClock, createLogger, sequentialIds } from "@ai-agents/core";
+import { createGuards } from "@ai-agents/guards";
 import { MockModel } from "@ai-agents/models";
 import { PostgresStorage, migrate, openPglite } from "@ai-agents/storage";
 import { AgentEngine, ToolRegistry } from "../src/index.ts";
@@ -21,6 +22,7 @@ function start() {
   const storage = new PostgresStorage({ db, clock, ids, logger, catalog: { tools: tools.map(({ name }) => name) } });
   const engine = new AgentEngine({
     model: MockModel.rules(rules),
+    guards: createGuards(),
     tools: new ToolRegistry(tools),
     // Invented prices, in USD per million tokens.
     prices: { "mock-1": { input: 3, cachedInput: 0.3, output: 15 } },

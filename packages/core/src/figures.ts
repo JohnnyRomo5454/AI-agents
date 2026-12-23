@@ -19,12 +19,14 @@ export interface Figure {
   currency?: string;
   /** As it was written, in lowercase and without accents. */
   text: string;
-  /** Where it starts in the folded text. */
+  /** Where it starts in `folded`. */
   at: number;
 }
 
 export interface FiguresRead {
   figures: Figure[];
+  /** The text that was read: folded, and with its numbers in digits. */
+  folded: string;
   /** The folded text without its figures. Codes and plain numbers stay: "3 bedrooms" says what is being talked about. */
   rest: string;
 }
@@ -229,7 +231,8 @@ const LIST_MARKERS = /(?:^|\n)\s*\d{1,2}[.)](?=\s)/g;
 
 export function readFigures(text: string): FiguresRead {
   // Only the lines say what is the marker of a list, and folding joins them.
-  let rest = withDigits(fold(text.replace(LIST_MARKERS, "\n")));
+  const folded = withDigits(fold(text.replace(LIST_MARKERS, "\n")));
+  let rest = folded;
   const figures: Figure[] = [];
   const add = (at: number, found: string, list: readonly Found[]): void => {
     for (const figure of list) figures.push({ ...figure, text: found.trim(), at });
@@ -253,7 +256,7 @@ export function readFigures(text: string): FiguresRead {
   for (const reader of others) rest = run(reader);
   const hidden = rest;
   for (const reader of STAYING) rest = run(reader);
-  return { figures: figures.sort((a, b) => a.at - b.at), rest: hidden.replace(/\s+/g, " ").trim() };
+  return { figures: figures.sort((a, b) => a.at - b.at), folded, rest: hidden.replace(/\s+/g, " ").trim() };
 }
 
 const isSameDate = (a: string, b: string): boolean => {

@@ -1,5 +1,6 @@
 import type { AgentBlueprint, AgentEvent, TenantId } from "@ai-agents/contracts";
 import { AgentEngine, MemoryApprovals, MemoryLedger, ToolRegistry } from "@ai-agents/agent-engine";
+import { createGuards } from "@ai-agents/guards";
 import { MockModel, type ScriptedStep } from "@ai-agents/models";
 import { describe, expect, it } from "vitest";
 import { createSearchTool, type SearchKnowledgeOutput } from "../src/index.ts";
@@ -27,6 +28,7 @@ async function talk(tenantId: TenantId, base: ReturnType<typeof t.open>, steps: 
   const model = MockModel.script(steps);
   const engine = new AgentEngine({
     model,
+    guards: createGuards(),
     tools: new ToolRegistry([createSearchTool(base.knowledge)]),
     prices: { "mock-1": { input: 1, cachedInput: 1, output: 1 } },
     expectedModel: "mock-1",
