@@ -8,10 +8,16 @@ export interface RawRequest {
   query: Record<string, string>;
 }
 
+/** Something a customer sent that the agent cannot read. */
+export type AttachmentKind = "audio" | "image" | "video" | "location" | "document" | "other";
+
 export interface InboundMessage {
+  /** The same delivery always gives the same one, and no other message of this tenant and channel has it. */
   externalId: string;
   customer: Customer;
+  /** Empty when there is only an attachment. A caption is text. */
   text: string;
+  attachment?: AttachmentKind;
   sentAt: Timestamp;
 }
 
