@@ -289,6 +289,26 @@ describe("orders, files with several documents and hard files", () => {
     expect(document.fields.total).toMatchObject({ value: 138.56, confidence: "review", issue: "Read from a picture: there is no text to compare" });
   });
 
+  it("a credit note keeps its negative numbers as numbers in CSV", async () => {
+    const w = await world();
+    const sample = samples().find(({ name }) => name === "credit-note");
+    const document = await w.process(sample?.files[0]?.content ?? new Uint8Array());
+    expect(document.status).toBe("exported");
+    const csv = await w.readExport(`${document.id}.csv`);
+    expect(csv).toMatch(/,-\d/);
+    expect(csv).not.toContain("'-");
+  });
+
+  it("a credit note keeps its negative numbers as numbers in CSV", async () => {
+    const w = await world();
+    const sample = samples().find(({ name }) => name === "credit-note");
+    const document = await w.process(sample?.files[0]?.content ?? new Uint8Array());
+    expect(document.status).toBe("exported");
+    const csv = await w.readExport(`${document.id}.csv`);
+    expect(csv).toMatch(/,-\d/);
+    expect(csv).not.toContain("'-");
+  });
+
   it("CSV cells that a spreadsheet would run are neutralized", async () => {
     const w = await world();
     const document = await w.process(pdfOf({ supplier: '=HYPERLINK("http://bad.example.test","x")', lines: [["@SUM(A1)", 1, 5]] }));

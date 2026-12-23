@@ -111,7 +111,7 @@ for (const document of documents) {
 }
 
 const count = (status: ProcessedDocument["status"]): number => documents.filter((one) => one.status === status).length;
-console.log(`\n${documents.length} documents: ${count("approved")} approved, ${count("needs_review")} wait for a person, ${count("duplicate")} repeated, ${count("failed")} could not be read.`);
+console.log(`\nDocuments: ${documents.length}. Approved: ${count("approved")}. Waiting for a person: ${count("needs_review")}. Repeated: ${count("duplicate")}. Could not be read: ${count("failed")}.`);
 
 // What a person does with one that waits: here, the invoice whose total does not add up.
 const wrong = documents.find((document) => document.status === "needs_review" && document.failedRules.some(({ id }) => id === "total"));

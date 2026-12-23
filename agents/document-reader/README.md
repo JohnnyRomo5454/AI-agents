@@ -30,7 +30,7 @@ Somebody types supplier invoices into a spreadsheet or an accounting program. It
 
 ## What it does, and what it does not
 
-Each line is proved by a test: of [the process](test/process.test.ts), of [the review](test/review.test.ts), of [the checks](../../packages/documents/test/check.test.ts) or of [the API](../../apps/server/test/documents.test.ts).
+Each line is proved by a test: of [the process](test/process.test.ts), of [the review](test/review.test.ts), of [the checks](../../packages/documents/test/check.test.ts), of [the values](../../packages/documents/test/values.test.ts) or of [the API](../../apps/server/test/documents.test.ts).
 
 | It does | It does not |
 |---|---|

@@ -30,7 +30,7 @@ Alguien copia a mano las facturas de proveedores a una hoja de cálculo o al pro
 
 ## Qué hace y qué no
 
-Cada línea está demostrada por un test: [del proceso](test/process.test.ts), [de la revisión](test/review.test.ts), [de las comprobaciones](../../packages/documents/test/check.test.ts) o [de la API](../../apps/server/test/documents.test.ts).
+Cada línea está demostrada por un test: [del proceso](test/process.test.ts), [de la revisión](test/review.test.ts), [de las comprobaciones](../../packages/documents/test/check.test.ts), [de los valores](../../packages/documents/test/values.test.ts) o [de la API](../../apps/server/test/documents.test.ts).
 
 | Hace | No hace |
 |---|---|
