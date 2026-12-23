@@ -50,6 +50,8 @@ The screenshots of that run stay in `.data/screenshots/panel`. Who may do what t
 - Signing in is with email and password. There is no Google login and no password reset by email.
 - The names of the fields of a document are in English also when the panel is in Spanish.
 - Lists refresh every few seconds. They are not pushed the instant something happens.
+- The warning of the daily cap shows on the home screen and goes to the log of the server. No email or message is sent.
+- Calls have no audio: there is the transcript and what was done.
 
 ## With your own database
 

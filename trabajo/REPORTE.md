@@ -1,65 +1,67 @@
-# Reporte: cola 09, lector de documentos
+# Reporte: cola 10, panel de administración
 
-**Resultado:** terminada. Los criterios de aceptación se cumplen con el modelo FALSO y documentos inventados. **No se ha probado con un modelo real ni con un escaneo real.**
+**Resultado:** terminada. Todo se probó con el modelo FALSO y dos negocios inventados. **No se ha usado con un modelo real ni con clientes reales.**
 
 ## Qué se hizo
-- **Revisión de la cola 08:** veredicto CORREGIR. Tres problemas (emergencias que no se oían, una llamada que empezaba tarde, fines de semana y días descartados), ya arreglados y con test. Detalle en `trabajo/revisiones/cola-08.md`.
-- **`packages/documents`:** el proceso (`read`, `classify`, `extract`, `check`, `decide`, `export`), cada paso un trabajo en cola que se retoma. La confianza la calcula el código: la cita está en la página, contiene el valor, está junto a las palabras de ese campo; reglas, duplicados y cruce con la orden. Revisión humana (corregir, aprobar, rechazar, decir el tipo, reintentar), precisión por campo y proveedor, CSV y JSON.
-- **`agents/document-reader`:** factura, nota de crédito, orden de compra, formulario y contrato; modelo falso; 39 archivos de prueba (40 documentos) en inglés y español; `documents:score` y `demo:documents`.
-- **Datos:** migración `0007_documents.sql`, con aislamiento por cliente y borrado junto con la conversación.
-- **Servidor:** `/v1/documents` (subir, listar, ver, corregir, aprobar, rechazar, tipo, reintentar, precisión, exportar), con su propio trabajador de cola.
-- README en inglés y español, `docs/new-document-type.md`, decisiones 44 a 49, y al día el README principal, arquitectura, datos y seguridad.
-
-De `payment-verification` (AI-automation) se tomó la idea: la IA lee, el código decide y compara con el texto de origen.
+- **Revisión de la cola 09:** veredicto CORREGIR. Cuatro problemas (un importe negativo que se aprobaba en positivo, la misma factura pagable dos veces, `L.L.C.` que parecía otra empresa y llaves huérfanas), ya arreglados y con test. Detalle en `trabajo/revisiones/cola-09.md`.
+- **`apps/panel`:** React y Vite, en inglés y español, claro y oscuro, escritorio y móvil. Inicio, bandeja, documentos, conocimiento, asistentes, llamadas, costos y ajustes. Los tipos de la API se generan desde el OpenAPI.
+- **Servidor:** rutas `/v1/panel/*` (números, conversaciones, aprobaciones, conocimiento, preguntas sin respuesta, asistentes, llamadas, costos, ajustes, equipo, canales), con las respuestas descritas en el OpenAPI. Tomar una conversación que atiende otra persona pide confirmación (`force`). Sirve el panel construido en `/panel/`.
+- **Datos:** migración `0008_panel.sql` (quién atiende, preguntas sin respuesta, desde cuánto del tope avisar), con aislamiento por cliente y borrado.
+- **Demo:** `npm run demo:panel` y `npm run seed`: Bright Home y Harbor Dental, con un mes de actividad hecha pasando mensajes, llamadas y archivos por el código de verdad.
 
 ## Criterios de aceptación
 | Criterio | Cómo se comprobó |
 |---|---|
-| Cero errores silenciosos, y el README dice qué se mide | `npm run documents:score`: **0**, con el modelo falso y con 9 formas de leer mal. Sale con error si no es 0, y corre en CI. README, "How it is measured" |
-| 25 pruebas de extremo a extremo como mínimo | 45 en `agents/document-reader/test` (proceso y revisión sobre Postgres) y 7 en `apps/server/test/documents.test.ts` |
-| README con los mismos apartados que el agente 1 | Los mismos, más "How it is measured" |
-| Casos obligatorios con test | Tabla de abajo |
-| `npm run check` en verde y demos anteriores | Check en verde; `demo`, `knowledge:score`, evals de ejemplo, soporte y recepcionista, y `build:widget`, bien. Toda la suite pasó también sobre Postgres 16 real |
+| `npm run demo:panel` abre todo con datos y sin llaves | Arrancado y recorrido; `apps/panel/test/demo.test.ts` comprueba los datos y que sembrar dos veces no cambia nada |
+| Cada pantalla revisada mirando su captura | Escritorio claro y oscuro (también en español), móvil, solo lectura y el segundo negocio, más diálogos, comparación de versiones y aviso de evaluaciones |
+| Los números de Inicio coinciden con la base, con test | `apps/server/test/panel.test.ts` y `apps/panel/test/panel.browser.test.ts` |
+| Casos de prueba con test | Tabla de abajo |
+| `npm run check` en verde y demos anteriores | 1929 tests en verde (1936 sobre Postgres 16 real), 45 de navegador, `npm run demo` bien |
 
-| Caso obligatorio | Test (`agents/document-reader/test/process.test.ts`) |
+| Caso | Test (`apps/panel/test/panel.browser.test.ts`, y en la API `apps/server/test/panel.test.ts`) |
 |---|---|
-| Valor inventado con cita falsa, y con cita real que no lo contiene | "a model that is wrong" |
-| Mismo archivo dos veces, y misma factura en otro archivo | "the same thing twice" |
-| Se cae entre exportar y guardar | "a process that dies after sending and before saving does not send twice" |
-| 200 documentos de golpe | "never spend more than the budget of the day, do not stop the chats…" |
-
-Lectura del modelo falso: 408 de 415 campos (98,3 %). No dice nada de un modelo real. Los 7 mal leídos están en documentos que van a revisión.
-
-## Decisiones que conviene saber
-- **De una imagen no se acepta nada** sin una persona, salvo los tipos de campo que el negocio ponga en `acceptFromScans`.
-- **Los documentos usan como máximo el 70 % del presupuesto del día** (`documentsBudgetShare`). Con 200 de golpe se veía que podían dejar a los chats sin dinero para el modelo.
-- Sin ningún destino configurado, lo aprobado queda `approved`, no `exported`. El servidor no tiene destino por defecto: se descarga por la API.
-- No se usó `npm run new:agent`: ese molde es para un agente que conversa. En vez de una línea de evals, CI corre `documents:score`.
+| Dos personas en la misma conversación y en el mismo documento | "two people at the same time" |
+| `viewer` no escribe, ni en la pantalla ni por API | "somebody who can only look" |
+| Cambiar de negocio no deja nada del anterior | "changing of business" |
+| Mil conversaciones | "a thousand conversations" |
+| Recorridos en escritorio y móvil, con capturas | "every screen" (quedan en `.data/screenshots/panel`) |
 
 ## Qué falló y se arregló
-- **Un error anterior a esta cola:** el proceso aparte que lee un archivo (`knowledge`) a veces terminaba antes de que llegara su respuesta, y el archivo quedaba como ilegible. Con 200 documentos pasaba 1 o 2 veces. Ahora lo termina quien lo pidió. Lo demuestra el test de los 200; el test nuevo de `core` no lo reproduce por sí solo.
-- El CSV sacaba las columnas en el orden en que las devolvía la base de datos.
-- Sin destinos, un documento decía `exported` sin haberse enviado a ninguna parte.
+Lo encontraron los recorridos y las capturas:
+- Al cambiar de negocio se veía un instante el anterior. Ahora cada entrada y salida empieza una sesión nueva de la página.
+- «Añadir la respuesta» a una pregunta sin respuesta la guardaba en los documentos internos, que el asistente no lee.
+- El visor de PDF rompía al cerrarse; al guardar con el teclado se veía un instante el valor viejo; en el móvil la aprobación quedaba cortada.
 
 ## Lo que NO está hecho
-- **No hay modelo real.** El falso lee los PDF armados como los de prueba, y las imágenes de una marca dentro del archivo: no demuestra qué tan bien se lee una imagen.
-- No hay pantalla de revisión (cola 10), ni Sheets ni QuickBooks (cola 12), ni entrada por correo.
-- La política de cada cliente está en código: no se guarda en la base ni se cambia por la API.
-- La API no devuelve todavía el archivo original.
-- Borrar a una persona borra sus documentos solo si se subieron con `conversationId`; los demás caen por antigüedad. Los archivos que escribe `fileSink` quedan fuera del borrado.
-- Nada comprueba que una factura sea auténtica, ni si una imagen fue retocada.
-- El video no está grabado: hay guion de 1 minuto en el README.
+- No hay alta de negocios ni pagos (fuera de alcance), ni acceso con Google, ni recuperar contraseña.
+- El aviso del tope diario se ve en Inicio y queda en el log del servidor: **no se manda correo ni mensaje**.
+- Las listas se refrescan cada pocos segundos; no llegan al instante.
+- Los nombres de los campos de un documento salen en inglés también en español.
+- Las llamadas no tienen audio: se ve la transcripción y las acciones.
+- La accesibilidad se comprobó con las reglas automáticas (axe, WCAG A y AA) y con teclado en documentos. No se probó con un lector de pantalla.
+- Los costos de la demo son inventados (tabla de precios de la demo).
 
 ## `[VERIFICAR]`
 Ninguno nuevo: esta cola no usa APIs externas.
 
 ## Avisos para las colas siguientes
-- **CAMBIARON LOS CONTRATOS**, en un commit propio: **`document.ts`** GANA EL PUERTO **`DocumentStore`** (CON `DocumentRecord`, `DocumentChange`, `DocumentPart` Y `DocumentMediaType`), Y `ProcessedDocument` LOS CAMPOS OPCIONALES `pages`, `warnings`, `duplicateKey`, `duplicateOf`, `derived`, `revision`, `decision` Y `exports`.
-- **MIGRACIÓN NUEVA:** `0007_documents.sql`.
-- Leer un archivo en otro proceso está ahora en `@ai-agents/core/apart`.
-- **Cola 10:** la pantalla usa la API de arriba. Aprobar pide la `revision` que la persona vio. Para mostrar el original hace falta una ruta sobre `storage.documents.parts(tenantId, fileId)`. La precisión ya sale en `/v1/documents/accuracy`.
-- **Cola 11:** el adaptador del modelo debe aceptar PDF e imágenes (`FilePart`) y `outputSchema`. Para un archivo con varios documentos se envía entero, diciendo qué páginas leer. Correr `documents:score` con el modelo real, con escaneos de verdad.
-- **Cola 12:** Sheets y contabilidad son un `DocumentSink`; deben ser seguros al repetir con la misma llave.
+- **Los contratos (`packages/contracts`) no cambiaron.**
+- **MIGRACIÓN NUEVA:** `0008_panel.sql`.
+- **Cola 11:** el chat de prueba y «publicar» usan el motor y los casos de `agents/support/evals`. En el borrador solo corren de verdad las herramientas de lectura; las demás fingen. Con un modelo real hay que ver cuánto cuesta correr los casos al publicar. Sin la tabla de precios del modelo real, Costos no sirve.
+- **Cola 12:** `send_quote` existe solo en la demo del panel (`apps/panel/demo/businesses.ts`), para tener algo que apruebe el equipo.
+- **Cola 13:** hay que construir el panel (`npm run build:panel`) antes de arrancar el servidor, o no hay `/panel/`. `npm run seed` crea cuentas con contraseña pública: nunca sobre datos reales.
+- **Cola 14:** para el video, `npm run demo:panel`. Capturas en `docs/images/panel-*.png`.
 
 ## Dependencias nuevas
-Ninguna de terceros. `packages/documents` usa `unpdf`, que ya estaba en `knowledge`.
+Todas con mantenimiento activo. Ninguna llega al servidor: son del navegador o de construcción.
+
+| Paquete | Licencia | Para qué, y por qué no a mano |
+|---|---|---|
+| `react`, `react-dom` | MIT | Lo pedía la cola |
+| `vite`, `@vitejs/plugin-react` | MIT | Lo pedía la cola |
+| `@tanstack/react-query` | MIT | Leer, refrescar y no mezclar datos viejos con nuevos; a mano es donde salen los errores |
+| `pdfjs-dist` | Apache-2.0 | Dibujar el PDF original y marcar las palabras |
+| `@fontsource-variable/figtree` | OFL-1.1 | La misma letra que el widget, sin pedirla a otro sitio |
+| `@types/react`, `@types/react-dom` | MIT | Tipos |
+
+`axe-core` y `playwright` ya estaban en el repo. No se usó `openapi-typescript`: pide TypeScript 5 y el repo usa 6.
