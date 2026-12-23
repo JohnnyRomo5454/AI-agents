@@ -69,6 +69,8 @@ Before an external action, the engine writes it in the `ActionLedger`. After it,
 
 It depends on one thing: **the same request must always come with the same `runId`**.
 
+Approvals, ledger and budget are saved in Postgres by [`packages/storage`](data-model.md). The versions in memory are for tests, and both pass the same [contract tests](../packages/agent-engine/src/testing/run-memory-contract.ts). An action in doubt stays open until a person closes it with `actions.close`.
+
 ## Limits
 
 `maxSteps`, `maxToolCalls`, `maxCostUsd` and `timeoutMs` come from the blueprint, and `reserveBudget` brings the daily budget of the tenant. Before each model call, the engine estimates its cost, lowers the longest possible answer to what is left, and reserves it. Afterwards it settles with the real usage. The estimate of the input is approximate, so the last call can pass the limit by a small amount.
@@ -83,7 +85,7 @@ The rules recognize common phrases in English and Spanish, not every possible on
 
 ## Context
 
-`run.messages` is what each run adds to the history: append it and pass everything in the next one. The engine repairs calls without a result, keeps the latest turns whole, and replaces the older ones with a summary made by code. That summary travels as a message, never as an instruction.
+`run.messages` is what each run adds to the history: save it with `history.append` and pass everything in the next one. The engine repairs calls without a result, keeps the latest turns whole, and replaces the older ones with a summary made by code. That summary travels as a message, never as an instruction.
 
 `buildSystemPrompt` is the only place that writes instructions. Text of customers, documents or tools never enters there.
 
@@ -93,5 +95,4 @@ Each model call, tool, approval, limit and handoff is a `TraceStep` with time, t
 
 ## What it does not do yet
 
-- The approvals, the ledger and the budget live in memory. Their database versions come with `packages/storage` 🔜
 - It does not check the answer against its sources. That comes with `packages/guards` 🔜

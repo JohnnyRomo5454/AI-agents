@@ -130,6 +130,22 @@ describe("a line of jobs", () => {
     expect(seen).toEqual(["first", "other", "first", "second"]);
   });
 
+  it("that is busy does not hold the other jobs of its tenant", async () => {
+    const tenantId = await t.newTenant();
+    for (const payload of ["first", "second"]) await enqueue(tenantId, { payload, concurrencyKey: "c" });
+    await enqueue(tenantId, { payload: "other" });
+    const seen: unknown[] = [];
+    const other = newWorker();
+    other.on("answer", async ({ payload }) => void seen.push(payload));
+    const worker = newWorker();
+    worker.on("answer", async ({ payload }) => {
+      if (payload === "first") await other.runDue();
+      seen.push(payload);
+    });
+    await worker.runDue();
+    expect(seen).toEqual(["other", "first", "second"]);
+  });
+
   it("is not held by a job for later", async () => {
     const tenantId = await t.newTenant();
     const runAt = new Date(t.clock.now().getTime() + 60_000).toISOString();

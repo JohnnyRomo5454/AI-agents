@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile, cp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { migrate, readMigrations, type Database } from "../src/index.ts";
+import { migrate, openPglite, readMigrations, type Database } from "../src/index.ts";
 import { openEmptyDatabase, type TestDatabase } from "./helpers.ts";
 
 let database: TestDatabase | undefined;
@@ -84,6 +84,20 @@ describe("migrations", () => {
     await cp(join(import.meta.dirname, "..", "migrations"), folder, { recursive: true });
     expect(await migrate(db, folder)).toEqual(names);
   });
+});
+
+describe("PGlite in a folder", () => {
+  it("keeps the data when it is opened again", async () => {
+    const data = join(folder, "data");
+    const first = await openPglite(data);
+    expect((await migrate(first)).length).toBeGreaterThan(0);
+    await first.transaction((sql) => sql.script("create table a (id int); insert into a values (7);"));
+    await first.close();
+    const second = await openPglite(data);
+    expect(await migrate(second)).toEqual([]);
+    expect((await second.transaction((sql) => sql.query("select id from a"))).rows).toEqual([{ id: 7 }]);
+    await second.close();
+  }, 30_000);
 });
 
 describe("a transaction", () => {

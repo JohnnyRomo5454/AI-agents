@@ -21,6 +21,7 @@
     "test": "vitest run",
     "demo": "npm run demo --workspaces --if-present",
     "demo:engine": "npm run demo --workspace @ai-agents/agent-engine",
+    "demo:storage": "npm run demo --workspace @ai-agents/storage",
     "demo:models": "npm run demo --workspace @ai-agents/models",
     "new:package": "node scripts/new-package.ts"
   },
