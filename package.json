@@ -16,10 +16,11 @@
   ],
   "scripts": {
     "check": "npm run typecheck && npm run lint && npm run test",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p apps/widget",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
     "dev": "node apps/server/src/main.ts",
+    "build:widget": "npm run build --workspace @ai-agents/widget",
     "demo": "npm run demo --workspaces --if-present",
     "demo:engine": "npm run demo --workspace @ai-agents/agent-engine",
     "demo:storage": "npm run demo --workspace @ai-agents/storage",
