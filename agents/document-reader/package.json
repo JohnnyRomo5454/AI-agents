@@ -1,0 +1,26 @@
+{
+  "name": "@ai-agents/document-reader",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Agent 3: turns invoices, orders, forms and contracts into data that was checked, and passes every doubt to a person.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./testing": "./testset/all.ts"
+  },
+  "scripts": {
+    "demo": "node demo.ts",
+    "score": "node demo/score.ts"
+  },
+  "dependencies": {
+    "@ai-agents/contracts": "*",
+    "@ai-agents/core": "*",
+    "@ai-agents/documents": "*",
+    "@ai-agents/models": "*"
+  },
+  "devDependencies": {
+    "@ai-agents/guards": "*",
+    "@ai-agents/storage": "*"
+  }
+}

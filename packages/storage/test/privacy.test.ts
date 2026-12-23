@@ -46,7 +46,7 @@ describe("deleting a person", () => {
     expect(await isStored("person-to-erase")).toHaveLength(8);
 
     const erase = (user: string) => t.storage.forTenant(mine, (store) => store.privacy.eraseCustomer("whatsapp", user));
-    const counts = { conversations: 2, messages: 4, history: 2, actions: 2, trace_steps: 2, jobs: 2, documents: 2, deliveries: 2, conversation_events: 2, call_requests: 0, calls: 0 };
+    const counts = { conversations: 2, messages: 4, history: 2, actions: 2, trace_steps: 2, jobs: 2, documents: 2, document_files: 0, deliveries: 2, conversation_events: 2, call_requests: 0, calls: 0 };
     expect(await erase("person-to-erase")).toEqual(counts);
     expect(await isStored("person-to-erase")).toEqual([]);
     expect((await isStored(first)).sort()).toEqual([]);

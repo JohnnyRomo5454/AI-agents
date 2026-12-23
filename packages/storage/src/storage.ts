@@ -4,6 +4,7 @@ import {
   type ActionLedger,
   type ApprovalStore,
   type CallStore,
+  type DocumentStore,
   type Clock,
   type ReserveBudget,
   type Storage,
@@ -17,6 +18,7 @@ import { agentsOf, type BlueprintCatalog } from "./agents.ts";
 import { callsIn } from "./calls.ts";
 import { conversationsOf, historyOf, messagesOf } from "./conversations.ts";
 import type { Database, Sql } from "./database.ts";
+import { documentStoreIn } from "./document-store.ts";
 import { documentsOf } from "./documents.ts";
 import { jobsOf } from "./jobs.ts";
 import { knowledgeOf } from "./knowledge.ts";
@@ -63,6 +65,8 @@ export class PostgresStorage implements Storage {
   readonly trace: TraceSink;
   /** What the voice gateway needs somebody to remember. */
   readonly calls: CallStore;
+  /** What the document process needs somebody to remember. */
+  readonly documents: DocumentStore;
   readonly #options: StorageOptions;
 
   constructor(options: StorageOptions) {
@@ -73,6 +77,7 @@ export class PostgresStorage implements Storage {
     this.reserveBudget = budgetIn(run);
     this.trace = traceIn(run);
     this.calls = callsIn(run);
+    this.documents = documentStoreIn(run);
   }
 
   forTenant<T>(tenantId: TenantId, work: (store: TenantStore) => Promise<T>): Promise<T> {

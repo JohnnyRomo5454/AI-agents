@@ -49,6 +49,13 @@ async function fill(tenantId: TenantId) {
   });
   await t.storage.calls.open(tenantId, { callId: "c1", agentId: "support", from: "secret", to: "", language: "en", startedAt: at });
   await t.storage.calls.begin(tenantId, "c1", { toolCallId: "t1", tool: "book_visit", input: "secret", at, turn: 0 });
+  const document = { ...documentOf(`${tenantId}:file-doc`, conversationId), createdAt: at };
+  await t.storage.documents.receive(
+    tenantId,
+    { fileId: "f1", parts: [{ name: "secret", mediaType: "application/pdf", content: new Uint8Array([1]) }] },
+    { document, work: "secret", jobs: [] },
+  );
+  await t.storage.documents.claim(tenantId, "secret", document.id);
   await t.admin("update jobs set status = 'dead', finished_at = $2::timestamptz, last_error = 'x' where id = $1", [jobId, at]);
   const [knowledge] = await t.admin<{ document_id: string; id: string }>("select document_id, id from knowledge_chunks where tenant_id = $1", [tenantId]);
   return { conversationId, jobId, messageId, actionKey: action.key, documentId: `${tenantId}:doc`, sourceId: knowledge?.document_id ?? "", chunkId: knowledge?.id ?? "" };

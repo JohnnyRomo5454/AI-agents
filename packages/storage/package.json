@@ -23,6 +23,7 @@
   "devDependencies": {
     "@ai-agents/agent-engine": "*",
     "@ai-agents/connectors": "*",
+    "@ai-agents/documents": "*",
     "@ai-agents/guards": "*",
     "@ai-agents/voice": "*",
     "@types/pg": "^8.23.1"

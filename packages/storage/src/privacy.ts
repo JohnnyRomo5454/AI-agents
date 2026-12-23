@@ -2,7 +2,7 @@ import type { TenantStore } from "@ai-agents/contracts";
 import { iso, type Tenant } from "./tenant.ts";
 
 /** Tables with rows of one conversation. A test compares this list with the database. */
-export const OF_A_CONVERSATION = ["messages", "history", "actions", "trace_steps", "jobs", "documents", "deliveries", "conversation_events", "call_requests", "calls"] as const;
+export const OF_A_CONVERSATION = ["messages", "history", "actions", "trace_steps", "jobs", "documents", "document_files", "deliveries", "conversation_events", "call_requests", "calls"] as const;
 
 export function privacyOf(tenant: Tenant): TenantStore["privacy"] {
   return {
@@ -60,9 +60,19 @@ export async function cleanTenant(run: <T>(work: (tenant: Tenant) => Promise<T>)
 
   const jobs = await remove("jobs", "id", "status in ('done', 'dead') and finished_at", before(Math.min(JOB_DAYS, days ?? JOB_DAYS)));
   if (days === null) return { conversations: 0, documents: 0, jobs };
+  const conversations = await remove("conversations", "id", "last_message_at", before(days));
+  const documents = await remove("documents", "id", "conversation_id is null and created_at", before(days));
+  // A file without any document left has nothing to be kept for.
+  await run((tenant) =>
+    tenant.query(
+      `delete from document_files f where f.tenant_id = $1 and f.created_at < $2::timestamptz
+       and not exists (select 1 from documents d where d.tenant_id = $1 and d.file_id = f.id)`,
+      before(days),
+    ),
+  );
   return {
-    conversations: await remove("conversations", "id", "last_message_at", before(days)),
-    documents: await remove("documents", "id", "conversation_id is null and created_at", before(days)),
+    conversations,
+    documents,
     jobs,
   };
 }

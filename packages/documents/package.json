@@ -1,0 +1,18 @@
+{
+  "name": "@ai-agents/documents",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Turns invoices, orders, forms and contracts into data that code has verified: read, classify, extract with evidence, check, decide, export.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/index.ts"
+  },
+  "dependencies": {
+    "@ai-agents/contracts": "*",
+    "@ai-agents/core": "*",
+    "unpdf": "^3.1.0",
+    "zod": "^4.6.7"
+  }
+}
