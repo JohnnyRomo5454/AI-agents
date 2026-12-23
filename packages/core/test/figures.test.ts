@@ -97,3 +97,22 @@ describe("what is a figure and what is not", () => {
     expect(performance.now() - started).toBeLessThan(3000);
   });
 });
+
+describe('"once" is eleven only in Spanish', () => {
+  it.each(["Once your booking is all set, you get a note.", "Once it is approved, we write to you.", "We come once or twice."])("%s", (text) =>
+    expect(readFigures(text).figures).toEqual([]),
+  );
+
+  it.each([
+    ["Son once dólares.", "money", "11"],
+    ["Abrimos a las once.", "time", "11:00"],
+    ["Cuesta once pesos.", "money", "11"],
+    ["Dura once horas.", "duration", "660"],
+    ["Tenemos once.", "number", "11"],
+  ])("%s", (text, kind, value) => {
+    const [figure, ...others] = readFigures(text).figures;
+    expect(others).toEqual([]);
+    expect(figure?.kind).toBe(kind);
+    expect(figure?.values).toContain(value);
+  });
+});

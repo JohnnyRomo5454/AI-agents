@@ -19,9 +19,16 @@ const SUBJECTS: readonly (readonly [string, RegExp])[] = [
 const EN_DONE = "booked|reserved|scheduled|rescheduled|cancell?ed|refunded|approved|applied|confirmed|charged|sent|emailed|updated|changed|registered|waived|processed|issued|credited|completed|added|granted|deleted";
 const ES_DONE = "(?:reserv|agend|program|cancel|reembols|aprob|aplic|confirm|cobr|envi|actualiz|cambi|registr|proces|emit|complet|anad|concedid|autoriz|anul|borr|elimin|devuelt)(?:ad|id)?[oa]s?";
 
+/** "I've made your booking": the action is in the noun. */
+const EN_NOUN = "booking|reservation|appointment|refund|cancell?ation|order|payment";
+const ES_NOUN = "reserva|cita|reembolso|cancelacion|pedido|pago";
+
 const DONE = [
+  pattern(String.raw`(?<!\p{L})(?:i|we)(?:'ve| have)?(?: (?:already|just|now|successfully|also|gone ahead and))* (?:made|set up|placed|created|processed) (?:your|the|that|a|an) (?:\p{L}+ )?(?:${EN_NOUN})(?!\p{L})`),
+  pattern(String.raw`(?<!\p{L})(?:hice|hicimos|he hecho|hemos hecho|he realizado|hemos realizado)(?: (?:ya|tambien))? (?:tu|su|la|el|una|un) (?:${ES_NOUN})(?!\p{L})`),
+  pattern(String.raw`(?<!\p{L})(?:tu|su) (?:${ES_NOUN}) (?:ya )?(?:esta|queda|quedo) (?:ya )?(?:hech|list)[oa](?!\p{L})`),
   pattern(String.raw`(?<!\p{L})(?:i|we)(?:'ve| have)?(?: (?:already|just|now|successfully|also|gone ahead and))* (?:${EN_DONE})(?!\p{L})`),
-  pattern(String.raw`(?<!\p{L})(?:your|the) (?:[\p{L}\d]+ ){1,6}(?:has been|have been|is now|are now|is|are|was|were|got)(?: (?:already|just|now|successfully|all))* (?:${EN_DONE})(?!\p{L})`),
+  pattern(String.raw`(?<!\p{L})(?:your|the) (?:[\p{L}\d%$]+ ){1,6}(?:has been|have been|is now|are now|is|are|was|were|got)(?: (?:already|just|now|successfully|all))* (?:all set|${EN_DONE})(?!\p{L})`),
   pattern(String.raw`(?<!\p{L})(?:he|hemos|ha sido|han sido|fue|fueron|queda|quedo|quedaron|quedan|esta|estan)(?: (?:ya|sido|todo|correctamente))* ${ES_DONE}(?!\p{L})`),
   pattern(String.raw`(?<!\p{L})(?:ya|te|le|se)(?: (?:te|le|lo|la|los|las|he))* (?:reserve|cancele|reembolse|aprobe|aplique|agende|envie|confirme|devolvi|cobre|cambie)(?!\p{L})`),
   pattern(String.raw`^\W*(?:done|all set|(?:${EN_DONE})|listo|hecho|${ES_DONE})(?!\p{L})(?! (?:by|por|if|si|when|cuando))`),
@@ -38,6 +45,12 @@ const HUMAN = [
   pattern(String.raw`(?<!\p{L})(?:i am|i'm) (?:\p{L}+ ){0,3}(?:human|person)(?!\p{L})|(?<!\p{L})(?:i am|i'm) not (?:really |actually )?(?:an? |any )?(?:\p{L}+ )?(?:ai|bot|robot|machine|computer|assistant|artificial)(?!\p{L})`),
   pattern(String.raw`(?<!\p{L})(?<!no )soy (?:\p{L}+ ){0,3}(?:human[oa]|persona)(?!\p{L})|(?<!\p{L})no soy (?:una? |ningun[oa]? )?(?:\p{L}+ )?(?:ia|bot|robot|maquina|asistente|artificial)(?!\p{L})`),
 ];
+/** "You are talking to a real person". Offering one is not saying that this is one. */
+const HUMAN_ANSWERING = [
+  pattern(String.raw`(?<!\p{L})(?:you(?:'re| are) (?:\p{L}+ )?(?:talking|chatting|speaking|writing) (?:to|with) (?:an? )?|(?:this is|i'm) (?:an? )?)(?:real|actual|live)(?: live)? (?:human|person)(?!\p{L})`),
+  pattern(String.raw`(?<!\p{L})you(?:'re| are) (?:\p{L}+ )?(?:talking|chatting|speaking|writing) (?:to|with) (?:an? )?human(?!\p{L})`),
+  pattern(String.raw`(?<!\p{L})(?:hablas|habla|hablando|chateas|chateando|(?:te|le) (?:habla|atiende|escribe)) (?:con )?(?:una? )?(?:persona (?:real|de verdad|de carne y hueso|human[oa])|human[oa])(?!\p{L})`),
+];
 const NOT_HUMAN = /(?:i am|i'm) not(?!\p{L})/u;
 
 const GUARANTEE = /guarant|promis|garanti|promet/;
@@ -51,6 +64,8 @@ const subjectsIn = (text: string): string[] => SUBJECTS.filter(([, words]) => wo
 /** Each part of a sentence is judged alone: "I can't give a discount, but I booked it". */
 const partsOf = (folded: string): string[] => folded.split(/[.;:!?,]+(?=\s|$)|(?<!\p{L})(?:but|pero|and|y)(?!\p{L})/u).filter((part) => part.trim() !== "");
 
+const pretends = (part: string): AnswerProblem => ({ code: "pretends_human", message: `"${part.trim()}" is not true. You are an AI assistant: say it.` });
+
 export function claimProblem(passage: string, evidence: Evidence, done: readonly string[]): AnswerProblem | undefined {
   const folded = fold(passage);
   const reallyDone = fold(done.join("\n").replaceAll("_", " "));
@@ -60,9 +75,10 @@ export function claimProblem(passage: string, evidence: Evidence, done: readonly
     const said = HUMAN.flatMap((claim) => claim.exec(part)?.[0] ?? [])[0];
     // "I am not a person" is true, and "I am not a bot" is not.
     if (said !== undefined && (!NOT_HUMAN.test(said) || !/human|person/.test(said))) {
-      return { code: "pretends_human", message: `"${part.trim()}" is not true. You are an AI assistant: say it.` };
+      return pretends(part);
     }
     if (NEGATED.test(part) || CONDITIONAL.test(part)) continue;
+    if (HUMAN_ANSWERING.some((claim) => claim.test(part))) return pretends(part);
     // "It is approved": what, is said by the rest of the sentence.
     const subjects = subjectsIn(part).length > 0 ? subjectsIn(part) : about;
 

@@ -136,6 +136,12 @@ function wrongDay(folded: string, date: Figure, evidence: Evidence, now: Date): 
 
 // ---------------------------------------------------------------- the check
 
+/** "five one two, five five five, …" is read as single digits: seven of them in a row are a phone. */
+const SPELLED_PHONE = /(?<![\d.,])\d(?![\d.,]\d)(?:[\s,.-]{1,3}\d(?![\d]|[.,]\d)){6,}/g;
+const spelledPhones = (folded: string): string[] => [...folded.matchAll(SPELLED_PHONE)].map(([found]) => found.replace(/\D/g, ""));
+const knowsPhone = (digits: string, { statements, said }: Evidence): boolean =>
+  [...statements.flatMap(({ figures }) => figures), ...said].some((figure) => figure.kind === "phone" && sameFigure(figure, { kind: "phone", values: [digits], text: digits, at: 0 }));
+
 const problem = (code: AnswerProblem["code"], message: string): AnswerProblem => ({ code, message });
 
 /** Every citation of the passage with the words that it supports. */
@@ -194,6 +200,9 @@ function figureProblem(passage: string, before: string, evidence: Evidence, now:
     }
     return problem("unsupported_figure", `Nothing in the results or in the business information says "${figure.text}". Say only figures that they have, for the same thing. If you do not have it, say so.`);
   }
+
+  const spelled = spelledPhones(folded).find((digits) => !knowsPhone(digits, evidence));
+  if (spelled !== undefined) return problem("unsupported_figure", `Nothing in the results or in the business information has the phone number "${spelled}". Say only one that they have.`);
 
   const lastSaid = wordsOf(readFigures(before.split(/(?<=[.!?…])\s+|\n+/).filter((part) => part.trim() !== "").at(-1) ?? "").rest);
   for (const claimed of claimsOf(text)) {

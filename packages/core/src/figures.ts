@@ -90,9 +90,16 @@ function readNumberWords(words: string): string {
   return [...joined, total + current].join(" ");
 }
 
+/** "Once it is approved" is English. Eleven is said after some words and before others. */
+const BEFORE_ONCE = /(?<!\p{L})(?:las|los|son|de|desde|hasta|cuesta|cuestan|vale|valen|por|unos|unas|tenemos|hay|y) $/u;
+const AFTER_ONCE = /^\s?(?:dolares|pesos|euros|centavos|por ciento|%|horas?|dias?|semanas?|mes(?:es)?|anos?|minutos?|de la|y media)(?!\p{L})/u;
+
+const numberFrom = (found: string, at: number, text: string): string =>
+  found === "once" && !BEFORE_ONCE.test(text.slice(0, at)) && !AFTER_ONCE.test(text.slice(at + found.length)) ? found : readNumberWords(found);
+
 const withDigits = (folded: string): string =>
   folded
-    .replace(NUMBER_WORDS, readNumberWords)
+    .replace(NUMBER_WORDS, numberFrom)
     .replace(/(\d) and a half (hours?|days?|weeks?|months?|years?)/g, "$1.5 $2")
     .replace(/(\d+|una?|an?|1) (hours?|horas?) (?:and a half|y media)/g, (_, count: string, unit: string) => `${/\d/.test(count) ? count : 1}.5 ${unit}`)
     .replace(/half an hour|media hora/g, "30 minutes")
