@@ -124,8 +124,16 @@ export const callStoreContract: readonly CallStoreCase[] = [
       const { store, mine, theirs } = await create();
       await store.open(mine, started());
       assert.equal(await store.get(theirs, "c1"), null);
-      for (const work of [store.begin(theirs, "c1", request()), store.finish(theirs, "c1", "t1", result()), store.end(theirs, "c1", ending, "en"), store.saveReport(theirs, "c1", summary("x")), store.setLead(theirs, "c1", "l")]) {
-        await assert.rejects(work, (error) => error instanceof AppError && error.code === "not_found");
+      const attempts = [
+        () => store.begin(theirs, "c1", request()),
+        () => store.finish(theirs, "c1", "t1", result()),
+        () => store.end(theirs, "c1", ending, "en"),
+        () => store.saveReport(theirs, "c1", summary("x")),
+        () => store.setLead(theirs, "c1", "l"),
+      ];
+      // One by one: a rejection that nobody waits for yet ends the process.
+      for (const attempt of attempts) {
+        await assert.rejects(attempt, (error) => error instanceof AppError && error.code === "not_found");
       }
       const other = await store.open(theirs, started());
       assert.notEqual(other, null);

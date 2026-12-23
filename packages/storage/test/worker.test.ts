@@ -327,7 +327,8 @@ describe("a worker that is slow", () => {
     let reason: unknown;
     worker.on("answer", async (_job, signal) => {
       await t.storage.forTenant(tenantId, (store) => store.privacy.eraseCustomer("whatsapp", "u1"));
-      await new Promise((resolve) => signal.addEventListener("abort", resolve));
+      // It can be noticed before the answer of the deletion arrives.
+      if (!signal.aborted) await new Promise((resolve) => signal.addEventListener("abort", resolve));
       reason = signal.reason;
       signal.throwIfAborted();
     });
