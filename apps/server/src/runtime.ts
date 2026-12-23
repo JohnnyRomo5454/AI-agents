@@ -1,0 +1,87 @@
+import { AppError, type Channel, type ChannelName, type Clock, type Conversation, type Guards, type TenantId } from "@ai-agents/contracts";
+import type { AgentEngine, ToolRegistry } from "@ai-agents/agent-engine";
+import { TelegramChannel, WebChannel, WhatsAppChannel } from "@ai-agents/channels";
+import type { Alerts, IdGenerator, Logger } from "@ai-agents/core";
+import type { ChannelConnection, PostgresStorage, ServerStore } from "@ai-agents/storage";
+import { decryptSecrets, type TokenSource } from "./secrets.ts";
+import type { Settings } from "./settings.ts";
+
+/** Everything the server and the worker share. They keep nothing else in memory, so there can be many of them. */
+export interface Runtime {
+  storage: PostgresStorage;
+  engine: AgentEngine;
+  /** The same registry of the engine: what a tool does decides whether an answer can still be started again. */
+  tools: ToolRegistry;
+  guards: Guards;
+  clock: Clock;
+  ids: IdGenerator;
+  token: TokenSource;
+  logger: Logger;
+  alerts: Alerts;
+  settings: Settings;
+  /** Signs the visitor tokens and encrypts the keys of the channels. */
+  serverSecret: string;
+  /** How the providers are called. The tests and demos put fake ones here. */
+  fetch: { whatsapp?: typeof fetch; telegram?: typeof fetch };
+  /** How Telegram waits between messages. */
+  wait?: (ms: number) => Promise<void>;
+}
+
+export function connectionChannel(runtime: Runtime, connection: ChannelConnection): WhatsAppChannel | TelegramChannel {
+  const secrets = decryptSecrets(connection.secrets, runtime.serverSecret);
+  const { clock, fetch: fake, wait } = runtime;
+  if (connection.channel === "whatsapp") {
+    return new WhatsAppChannel({
+      appSecret: secrets.appSecret ?? "",
+      verifyToken: secrets.verifyToken ?? "",
+      accessToken: secrets.accessToken ?? "",
+      phoneNumberId: connection.config.phoneNumberId ?? "",
+      clock,
+      ...(connection.config.apiVersion === undefined ? {} : { apiVersion: connection.config.apiVersion }),
+      ...(fake.whatsapp === undefined ? {} : { fetch: fake.whatsapp }),
+    });
+  }
+  return new TelegramChannel({
+    botToken: secrets.botToken ?? "",
+    secretToken: secrets.secretToken ?? "",
+    clock,
+    ...(fake.telegram === undefined ? {} : { fetch: fake.telegram }),
+    ...(wait === undefined ? {} : { wait }),
+  });
+}
+
+/** The channel that a conversation is answered through. What the web sends becomes a live event. */
+export async function channelOf(runtime: Runtime, server: ServerStore, conversation: Conversation): Promise<Channel> {
+  if (conversation.channel === "web") {
+    return new WebChannel({
+      secret: runtime.serverSecret,
+      clock: runtime.clock,
+      publish: ({ tenantId, idempotencyKey }) => publishToWeb(runtime, tenantId, conversation.id, idempotencyKey),
+    });
+  }
+  const connectionId = await server.routes.get(conversation.id);
+  const connection = connectionId === null ? null : await server.connections.get(connectionId);
+  if (connection === null) throw new AppError("not_found", `The conversation has no ${conversation.channel} connection to answer by`);
+  return connectionChannel(runtime, connection);
+}
+
+/** The key of a delivery is `send:<message>:<part>`: the event carries the whole message, so one is enough. */
+async function publishToWeb(runtime: Runtime, tenantId: TenantId, conversationId: string, idempotencyKey: string): Promise<void> {
+  const messageId = idempotencyKey.split(":")[1] ?? "";
+  await runtime.storage.forServer(tenantId, async (_, server) => {
+    await server.inbox.lock(conversationId);
+    const message = await server.inbox.message(messageId);
+    if (message === null) return;
+    const [first] = await server.deliveries.of(conversationId, messageId);
+    if (message.runId !== undefined) await server.events.removeLive(conversationId, message.runId);
+    const { id, author, text, citations, createdAt, runId } = message;
+    await server.events.add(
+      conversationId,
+      "message",
+      { id, author, text, citations, createdAt, options: first?.options ?? [], ...(runId === undefined ? {} : { runId }) },
+      { key: `message:${id}` },
+    );
+  });
+}
+
+export const channelName = (channel: ChannelName): string => ({ web: "Web", whatsapp: "WhatsApp", telegram: "Telegram", voice: "Phone", email: "Email" })[channel];

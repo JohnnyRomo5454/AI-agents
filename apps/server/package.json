@@ -1,0 +1,29 @@
+{
+  "name": "@ai-agents/server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The HTTP server and the job worker: widget, webhooks, human attention and limits.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "dev": "node src/main.ts",
+    "demo": "node demo/channels.ts",
+    "demo:channels": "node demo/channels.ts"
+  },
+  "dependencies": {
+    "@ai-agents/agent-engine": "*",
+    "@ai-agents/channels": "*",
+    "@ai-agents/contracts": "*",
+    "@ai-agents/core": "*",
+    "@ai-agents/guards": "*",
+    "@ai-agents/knowledge": "*",
+    "@ai-agents/models": "*",
+    "@ai-agents/storage": "*",
+    "@hono/node-server": "^2.1.13",
+    "hono": "^4.13.28",
+    "zod": "^4.6.7"
+  }
+}

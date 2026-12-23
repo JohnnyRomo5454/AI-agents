@@ -1,0 +1,76 @@
+import { AppError } from "@ai-agents/contracts";
+import { toAppError } from "@ai-agents/core";
+import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import type { Runtime } from "../runtime.ts";
+import { Routes, STATUS, type AppEnv } from "./routes.ts";
+import { teamRoutes } from "./team.ts";
+import { webhookRoutes } from "./webhooks.ts";
+import { widgetRoutes } from "./widget.ts";
+
+const MAX_BODY = 64 * 1024;
+/** A provider can put many messages in one delivery. */
+const MAX_WEBHOOK_BODY = 512 * 1024;
+
+/** What a visitor reads when something fails: never the technical reason. */
+const PUBLIC_MESSAGES: Partial<Record<string, string>> = {
+  unauthorized: "Your session is not valid. Reload the page.",
+  forbidden: "This is not allowed from here.",
+  rate_limited: "Too many messages. Wait a minute and try again.",
+  invalid_input: "The message could not be read.",
+};
+
+export interface AppOptions {
+  version?: string;
+  /** Ends the open streams when the server stops. */
+  closing?: AbortSignal;
+}
+
+export function createApp(runtime: Runtime, { version = "1", closing = new AbortController().signal }: AppOptions = {}): Hono<AppEnv> {
+  const app = new Hono<AppEnv>();
+  const tooLarge = (maxSize: number) =>
+    bodyLimit({ maxSize, onError: (context) => context.json({ error: { code: "invalid_input", message: "The request is too large" } }, 413) });
+
+  app.use("*", async (context, next) => {
+    await next();
+    context.header("x-content-type-options", "nosniff");
+    context.header("cache-control", "no-store");
+  });
+  app.use("/v1/webhooks/*", tooLarge(MAX_WEBHOOK_BODY));
+  app.use("/v1/widget/*", tooLarge(MAX_BODY));
+  app.use("/v1/panel/*", tooLarge(MAX_BODY));
+  app.use("/v1/conversations/*", tooLarge(MAX_BODY));
+
+  // The browser asks before sending. Who may really do what is checked in each request.
+  app.options("/v1/widget/*", (context) => {
+    context.header("access-control-allow-origin", context.req.header("origin") ?? "");
+    context.header("access-control-allow-methods", "GET, POST");
+    context.header("access-control-allow-headers", "authorization, content-type, last-event-id");
+    context.header("access-control-max-age", "600");
+    context.header("vary", "origin");
+    return context.body(null, 204);
+  });
+
+  const routes = new Routes(app);
+  routes.add({ method: "get", path: "/health", summary: "The process is alive", door: "public" }, async () => ({ ok: true }));
+  routes.add({ method: "get", path: "/ready", summary: "It can work: the database answers and is up to date", door: "public" }, async (context) => {
+    const ready = await runtime.storage.isReady().catch(() => false);
+    return context.json({ ready }, ready ? 200 : 503);
+  });
+  widgetRoutes(routes, runtime, closing);
+  webhookRoutes(routes, runtime);
+  teamRoutes(routes, runtime);
+  routes.add({ method: "get", path: "/v1/openapi.json", summary: "This description", door: "public" }, async () => routes.openApi(version));
+
+  app.notFound((context) => context.json({ error: { code: "not_found", message: "There is nothing here" } }, 404));
+  app.onError((cause, context) => {
+    const error = cause instanceof AppError ? cause : toAppError(cause);
+    const status = STATUS[error.code];
+    if (status >= 500) runtime.logger.error("Request failed", { path: context.req.routePath, error });
+    const isPublic = context.req.path.startsWith("/v1/widget/") || context.req.path.startsWith("/v1/webhooks/");
+    const message = isPublic || status >= 500 ? (PUBLIC_MESSAGES[error.code] ?? "Something went wrong. Try again later.") : error.message;
+    if (status === 429) context.header("retry-after", "60");
+    return context.json({ error: { code: error.code, message } }, status);
+  });
+  return app;
+}
