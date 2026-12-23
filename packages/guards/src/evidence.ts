@@ -155,7 +155,11 @@ class Reader {
   }
 
   #addFragment(number: number, text: string, { title, where }: Record<string, unknown>): void {
-    if (givesOrders(text)) return;
+    if (givesOrders(text)) {
+      // It stays without a text, so citing it is a mistake: its quote alone can look innocent.
+      this.fragments.set(number, { text: "", statements: [] });
+      return;
+    }
     const around = wordsOf(fold([title, where].filter((part) => typeof part === "string").join(" ")));
     this.fragments.set(number, { text, statements: statementsIn(text, around) });
     this.addText(text, false, around);
@@ -175,7 +179,7 @@ export function readEvidence({ blueprint, results, sources, customerMessages, no
   for (const { ok, content } of results) if (ok) reader.addResult(content);
   // A tool can give a source without its whole text.
   for (const { number, quote, title } of sources) {
-    if (reader.fragments.has(number) || givesOrders(quote)) continue;
+    if (reader.fragments.has(number)) continue;
     reader.fragments.set(number, { text: quote, statements: statementsIn(quote, wordsOf(fold(title))) });
     reader.addText(quote, false);
   }

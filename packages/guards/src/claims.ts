@@ -53,7 +53,6 @@ const partsOf = (folded: string): string[] => folded.split(/[.;:!?,]+(?=\s|$)|(?
 
 export function claimProblem(passage: string, evidence: Evidence, done: readonly string[]): AnswerProblem | undefined {
   const folded = fold(passage);
-  if (folded.endsWith("?")) return undefined;
   const reallyDone = fold(done.join("\n").replaceAll("_", " "));
   const about = subjectsIn(folded);
 

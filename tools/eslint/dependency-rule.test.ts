@@ -89,6 +89,12 @@ describe("the lint of this repository", () => {
     expect(await lint("packages/core/src/index.ts", code)).toContain("repo/dependency-rule");
   }, 30_000);
 
+  it("only a script outside of the packages can import by a name that it finds", async () => {
+    const code = "const name = process.argv[2] ?? \"\";\nexport const found = (await import(name)) as unknown;\n";
+    expect(await lint("scripts/evals.ts", code)).toEqual([]);
+    expect(await lint("packages/evals/src/index.ts", code)).toContain("repo/dependency-rule");
+  }, 30_000);
+
   it("fails when an internal file is imported, and accepts the public entry", async () => {
     const file = "packages/models/src/index.ts";
     expect(await lint(file, 'export * from "../../core/src/index.ts";\n')).toEqual(["repo/dependency-rule"]);

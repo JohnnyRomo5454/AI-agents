@@ -77,10 +77,10 @@ describe("an answer goes out sentence by sentence", () => {
   });
 
   it("what was done is told even when the model could not say it well", async () => {
-    const { engine, input } = start([{ calls: [call("book_visit", { time: "15:00" })] }, { text: "BAD" }, { text: "BAD" }]);
+    const { engine, input } = start([{ calls: [call("book_visit", { time: "15:00" })] }, { text: "Great. BAD" }, { text: "BAD" }]);
     const first = await play(engine.run(input("Book it")));
     const second = await play(engine.run(input("yes", { runId: "run_2", history: first.messages })));
-    expect(second.result.text).toMatch(/^This is done: Book 15:00 for Laura\. I don't have that confirmed/);
+    expect(second.result.text).toMatch(/^Great\.\n\nThis is done: Book 15:00 for Laura\. I don't have that confirmed/);
   });
 
   it("the correction also counts for the limits", async () => {

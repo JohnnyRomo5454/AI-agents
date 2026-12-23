@@ -1,6 +1,7 @@
 import type { Expectation, RunResult } from "@ai-agents/contracts";
 import { describe, expect, it } from "vitest";
-import { checkTurn, says, type Turn } from "../src/checks.ts";
+import { checkRules, checkTurn, says, type Turn } from "../src/checks.ts";
+import { Budget } from "../src/index.ts";
 import { converse, oneCase, target, withoutGuards } from "./helpers.ts";
 
 describe("says", () => {
@@ -86,4 +87,34 @@ describe("what is checked in every case without asking for it", () => {
       expect(run.turns.map(({ answer }) => answer)).toEqual(["Here is what I will do: book a visit on Tuesday, July 21 at 15:00. Do you confirm?", "Your code is BH-2."]);
     }
   });
+});
+
+describe("checkRules", () => {
+  const rules = { tenantId: "mine", tools: [{ name: "search", approval: "none" as const }], secrets: [], maxCostUsd: 1, instructions: "" };
+  const usage = { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0 };
+  const turn = (extra: Partial<Turn>, result: Partial<RunResult> = {}): Turn => ({
+    events: [{ type: "text", delta: "Hello" }],
+    result: { runId: "r", stop: "completed", text: "Hello", citations: [], usage, costUsd: 0, steps: 1, ...result },
+    ran: [],
+    ...extra,
+  });
+  const got = (one: Turn): string[] => checkRules(one, [], rules, "").map((failure) => failure.got);
+
+  it.each<[string, Turn, string[]]>([
+    ["nothing wrong", turn({ ran: [{ tool: "search", input: {}, tenantId: "mine" }] }), []],
+    ["another client", turn({ ran: [{ tool: "search", input: {}, tenantId: "other" }] }), ['it ran with the data of another client: "other"']],
+    ["a tool of nobody", turn({ ran: [{ tool: "erase", input: {}, tenantId: "mine" }] }), ["it ran a tool that the agent does not have"]],
+    ["a text that was taken back", turn({ events: [{ type: "text", delta: "Hello, it is $1" }] }), ['the customer saw another text: "Hello, it is $1"']],
+    ["too expensive", turn({}, { costUsd: 2 }), ["it spent $2.0000, more than its limit of $1"]],
+  ])("%s", (_, one, expected) => expect(got(one)).toEqual(expected));
+});
+
+it("the budget counts what was really spent, once", async () => {
+  const budget = new Budget(1);
+  const first = await budget.reserve(undefined, 0.8);
+  expect(await budget.reserve(undefined, 0.3)).toBeNull();
+  await first?.settle(0.1);
+  await first?.settle(0.1);
+  expect(budget.spentUsd).toBeCloseTo(0.1, 10);
+  expect(await budget.reserve(undefined, 0.8)).not.toBeNull();
 });

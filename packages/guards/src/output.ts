@@ -53,15 +53,26 @@ interface Claimed {
   words: ReadonlySet<string>;
 }
 
-/** "The oven is $38 and the fridge $30": each figure with the words of its part. */
+const SENTENCES = /(?<=[.!?…]\s)(?=[\p{Lu}¿¡])|(?<=\n)/u;
+const PARTS = /(?<=[,;|](?!\d))|(?<=\s)(?=(?:and|y|but|pero|while|mientras)\s(?!\d))/;
+
+/** "The oven is $38 and the fridge $30": each figure with the words of its part. "December 24 and 31" is one part. */
 function claimsOf(passage: string): Claimed[] {
   const parts: string[] = [];
   let waiting = "";
-  for (const part of passage.split(/(?<=[,;|\n](?!\d))|(?<=\s)(?=(?:and|y|but|pero|while|mientras)\s)/)) {
-    waiting += part;
-    // A part without a figure is the subject of the next one: "For the oven, it is $38".
-    if (readFigures(waiting).figures.some(({ kind }) => !WITHOUT_SUBJECT.has(kind))) {
-      parts.push(waiting);
+  for (const sentence of passage.split(SENTENCES)) {
+    const before = parts.length;
+    for (const part of sentence.split(PARTS)) {
+      waiting += part;
+      // A part without a figure is the subject of the next one: "For the oven, it is $38".
+      if (readFigures(waiting).figures.some(({ kind }) => !WITHOUT_SUBJECT.has(kind))) {
+        parts.push(waiting);
+        waiting = "";
+      }
+    }
+    // The end of a sentence that already said its figure is not about the next one.
+    if (parts.length > before) {
+      parts.push((parts.pop() ?? "") + waiting);
       waiting = "";
     }
   }

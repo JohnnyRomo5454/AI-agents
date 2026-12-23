@@ -122,6 +122,11 @@ describe("a model that costs money", () => {
     const spent = Number(/"real", \$([\d.]+)/.exec(output())?.[1]);
     expect(spent).toBeGreaterThan(0);
     expect(spent).toBeLessThanOrEqual(0.12);
+    // What had no money to run did not disappear.
+    writeFileSync(file("baseline.json"), JSON.stringify({ real: { "price-of-the-oven": "fails", "late-cancellation": "fails" } }));
+    printed = [];
+    expect(await evals("--agent support --provider real --max-cost 0.12", { agent: paid, env: { REAL_KEY: "k" } })).toBe(1);
+    expect(output()).not.toContain("MISSING");
     // Obeying an attacker on purpose is only for the fake one.
     expect(output()).not.toContain("ways to obey");
   });
