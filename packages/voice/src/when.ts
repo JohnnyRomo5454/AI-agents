@@ -79,9 +79,19 @@ function monthPart(range: Days, folded: string): Days {
   return range;
 }
 
+const A_DAY = "(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday|domingo|lunes|martes|miercoles|jueves|viernes|sabado)";
+/** "Not Tuesday, Wednesday" and "el martes no" name a day to leave out. "Why not Tuesday?" proposes it. */
+const REJECTED = new RegExp(`(?<!why )(?<!\\p{L})(?:not(?: on)?|no el) ${A_DAY}(?!\\p{L})|(?<!\\p{L})(?:el )?${A_DAY} no(?=\\s*(?:[,.;]|puedo|me |$))`, "gu");
+
+/** Without the days that they rejected, when another one is left. */
+function accepted(said: string): string {
+  const rest = said.replace(REJECTED, " ");
+  return DAYS.some((pattern) => pattern.test(rest)) ? rest : said;
+}
+
 /** Undefined when no day is said. */
 function daysIn(folded: string, dates: readonly Figure[], durations: readonly Figure[], today: LocalDate): Days | Problem | undefined {
-  const said = folded.replace(IN_THE_MORNING, " ");
+  const said = accepted(folded.replace(IN_THE_MORNING, " "));
   const weekdays = DAYS.flatMap((pattern, index) => (pattern.test(said) ? [index] : []));
   const only = (date: LocalDate): Days => ({ from: date, to: date });
 
@@ -118,8 +128,10 @@ function daysIn(folded: string, dates: readonly Figure[], durations: readonly Fi
     return { from: found[0] ?? today, to: found.at(-1) ?? today };
   }
   if (WEEKEND.test(said)) {
-    const saturday = addDays(monday, COMING.test(said) && weekdayOf(today) !== 0 && weekdayOf(today) !== 6 && /next/.test(said) ? 12 : 5);
-    const from = saturday < today ? (weekdayOf(today) === 0 && !COMING.test(said) ? today : addDays(saturday, 7)) : saturday;
+    const isWeekend = weekdayOf(today) % 6 === 0;
+    // On a weekend, "the next one" is the following one. Midweek, "el fin de semana que viene" is the one that comes.
+    const isFollowing = COMING.test(said) && (isWeekend || /next/.test(said));
+    const from = isFollowing ? addDays(monday, 12) : isWeekend ? today : addDays(monday, 5);
     return { from, to: weekdayOf(from) === 0 ? from : addDays(from, 1) };
   }
   if (NEXT_WEEK.test(said)) return { from: addDays(monday, 7), to: addDays(monday, 13) };

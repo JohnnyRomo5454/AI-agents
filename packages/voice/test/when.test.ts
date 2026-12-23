@@ -116,3 +116,23 @@ describe("the hour", () => {
     ["the 23rd", ""],
   ])("%s", (text, expected) => expect(timesOf(text)).toBe(expected));
 });
+
+describe("said on a weekend", () => {
+  it.each([
+    ["next weekend", "2026-07-18", "2026-07-25..2026-07-26"],
+    ["el próximo fin de semana", "2026-07-18", "2026-07-25..2026-07-26"],
+    ["next weekend", "2026-07-19", "2026-07-25..2026-07-26"],
+    ["this weekend", "2026-07-18", "2026-07-18..2026-07-19"],
+  ])("%o on %s", (text, today, expected) => expect(daysOf(text, today)).toBe(expected));
+});
+
+describe("a day that is rejected", () => {
+  it.each([
+    ["not Tuesday, Wednesday", "2026-07-22"],
+    ["el martes no, el miércoles", "2026-07-22"],
+    ["no el martes, el jueves", "2026-07-23"],
+    // Nothing else was said: it is what they are talking about.
+    ["why not Tuesday?", "2026-07-21"],
+    ["Tuesday or Wednesday", "2026-07-21..2026-07-22"],
+  ])("%o", (text, expected) => expect(daysOf(text)).toBe(expected));
+});

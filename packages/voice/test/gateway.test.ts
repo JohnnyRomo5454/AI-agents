@@ -234,6 +234,21 @@ describe("a person", () => {
   });
 });
 
+describe("events out of order", () => {
+  it("tells the CRM who called when the start of the call arrives after its end", async () => {
+    const world = createWorld();
+    const call = phone(world);
+    await call.end(["agent: Hi", "caller: I want a cleaning"]);
+    expect(world.crm.leads.size).toBe(0);
+
+    await call.start();
+    await call.start();
+
+    expect([...world.crm.leads.values()].map(({ phone: number }) => number)).toEqual(["+15125550177"]);
+    expect(world.crm.notes.size).toBe(1);
+  });
+});
+
 describe("limits", () => {
   it("stops a model that does not stop", async () => {
     const world = createWorld({ deps: { options: { maxRequests: 3 } } });

@@ -111,7 +111,9 @@ export class VoiceGateway {
     const { tenantId, store } = this.#deps;
     if (event.type === "tool_requested") return this.#answer(event);
     if (event.type === "call_started") {
-      await this.#open(event.callId, event.from, event.to, event.at);
+      const call = await this.#open(event.callId, event.from, event.to, event.at);
+      // It arrived after the end: what was written down did not know the number that called.
+      if (call.ended !== undefined) await this.#inLine(event.callId, () => this.#writeDown(event.callId));
       return undefined;
     }
     const { type: _, callId, ...ending } = event;
