@@ -197,6 +197,13 @@ describe("the panel", () => {
     expect(await code(staff.get("/v1/panel/me"))).toEqual([401, "unauthorized"]);
   });
 
+  it("does not log in with what a form of another site can send", async () => {
+    const world = await createWorld();
+    const form = world.request("/v1/panel/login", { method: "POST", headers: { "content-type": "text/plain" }, body: JSON.stringify(world.demo.owner) });
+
+    expect(await code(form)).toEqual([400, "invalid_input"]);
+  });
+
   it("refuses to write without the token against forged requests", async () => {
     const world = await createWorld();
     const staff = await world.staff();

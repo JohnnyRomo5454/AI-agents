@@ -21,6 +21,8 @@ export function teamRoutes(routes: Routes, runtime: Runtime): void {
   const nobody = hashPassword(token());
 
   routes.add({ method: "post", path: "/v1/panel/login", summary: "Starts a session of the panel", door: "public", body: loginBody }, async (context, { body }) => {
+    // A form of another site cannot send this type, so it cannot log a browser into somebody else's account.
+    if (context.req.header("content-type")?.startsWith("application/json") !== true) throw new AppError("invalid_input", "Send the body as application/json");
     await limitAddress(runtime, context, "login", settings.limits.loginsPerMinute);
     const tenantId = body.business as TenantId;
     await limit(runtime, tenantId, `login:${body.email.toLowerCase()}`, settings.limits.loginsPerMinute);

@@ -12,7 +12,7 @@ Three AI agents on one engine, designed to answer from the documents of a busine
 | **Phone receptionist** | Answers calls, books appointments and takes messages | 🔜 |
 | **Document reader** | Turns invoices and forms into checked data, and asks a person when in doubt | 🔜 |
 
-🚧 **In construction.** Today you can run the base that the agents will stand on: the engine that runs every agent, the search that answers from the documents of a business, the checks of everything that an agent says, 32 attacks that it must stop, the database that keeps each client apart, a mock model, and the automatic checks that keep them in order.
+🚧 **In construction.** Today you can run the base that the agents will stand on: the engine that runs every agent, the search that answers from the documents of a business, the checks of everything that an agent says, 32 attacks that it must stop, the database that keeps each client apart, a mock model, and the server that receives messages by web, WhatsApp and Telegram and hands the conversation to a person. There is no screen yet: you talk to it with `curl`.
 
 ## Try it (no accounts, no keys)
 
@@ -24,6 +24,26 @@ cd AI-agents
 npm ci
 npm run demo
 ```
+
+## Talk to an agent
+
+```bash
+npm run dev      # server and worker on http://localhost:3000, with an invented cleaning company
+```
+
+In another terminal:
+
+```bash
+TOKEN=$(curl -s http://localhost:3000/v1/widget/session -H 'origin: http://localhost:3000' \
+  -d '{"key":"wk.YnJpZ2h0LWhvbWU.demo"}' | node -pe 'JSON.parse(require("fs").readFileSync(0)).token')
+
+curl -s http://localhost:3000/v1/widget/messages -H "authorization: Bearer $TOKEN" \
+  -d '{"id":"m1","text":"How much is the oven cleaning?"}'
+
+curl -N http://localhost:3000/v1/widget/events -H "authorization: Bearer $TOKEN"   # the answer arrives here
+```
+
+`npm run demo:channels` shows one person writing by the website, by a fake WhatsApp and by a fake Telegram, a booking confirmed with a button, and a person of the team taking over.
 
 An invented cleaning company attends its customers in English and Spanish. One asks for free times, books a visit, changes the time instead of confirming, confirms, and asks for a person. You see each event: the tools, the approval, the cost and the handoff. Everything is saved in a Postgres that runs inside Node, with nothing to install. Run only that part with `npm run demo:engine`.
 
@@ -42,6 +62,7 @@ The mock model follows rules. It proves that the code around it works, not how w
 - **Sources cannot be invented.** The model cites by number, and the code turns it into the document, the page and the exact words, or removes it when no search gave it. Without a good enough result, the agent is told to say that it does not know. [How it works](docs/knowledge.md), with [tests](packages/knowledge/test/agent.test.ts).
 - **What it says is checked before anybody reads it.** A price must come from a document or a tool, and belong to what is being said. If not, the customer gets an honest "I don't have that confirmed". [What is checked, and what is not](docs/security.md), with [tests](packages/guards/test/output.test.ts).
 - **It is tested with a model that falls.** Convincing the model is not enough to get a refund, the data of another client or an invented discount. [The attacks](docs/security.md#how-it-is-proved), with [their tests](packages/evals/test/attacks.test.ts).
+- **A message can arrive five times, and it is answered once.** A send that fails is tried again without paying the model again, and when a person takes a conversation the agent stops, also in the middle of an answer. [How it works](docs/channels.md), with [tests](apps/server/test/flow.test.ts).
 - **Each client sees only its own data.** The database itself enforces it, and [a test](packages/storage/test/isolation.test.ts) tries to cross the line through every method. [How it works](docs/data-model.md#how-each-client-is-isolated).
 - **An agent is configuration.** A new client is a row, and a new provider is one adapter that passes the [contract tests](packages/models/src/testing/model-contract.ts).
 - **Layers that cannot get tangled.** `contracts ← core ← packages ← agents ← apps`, and [the linter fails](tools/eslint/dependency-rule.ts) when an import breaks the order.
@@ -51,6 +72,7 @@ The mock model follows rules. It proves that the code around it works, not how w
 | [Architecture](docs/architecture.md) | The pieces, the life of a message, and what happens when it grows |
 | [Decisions](docs/decisions/README.md) | Why it is built this way, and what each choice costs |
 | [Agent engine](docs/agent-engine.md) | The loop, the approvals, the limits, and how to create a tool |
+| [Channels and the server](docs/channels.md) | The life of a message, human attention, how to connect WhatsApp and Telegram, and how to add a channel |
 | [Knowledge](docs/knowledge.md) | How documents are read and searched, how to add a format, and how to adjust it for a client |
 | [Data model](docs/data-model.md) | The tables, how clients are kept apart, the job queue, and how data is deleted |
 | [Models](packages/models/README.md) | The mock model, its limits, and how to add a provider |

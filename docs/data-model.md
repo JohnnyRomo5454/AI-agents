@@ -39,6 +39,16 @@ erDiagram
 
 `documents` are the files that a customer sends, such as an invoice. `knowledge_documents` are the ones of the business, that agents answer with: [Knowledge](knowledge.md). An agent can only use collections that have some document.
 
+The server adds its own, all with `tenant_id` and the same isolation:
+
+| Table | What it keeps |
+|---|---|
+| `deliveries` | Each piece of an answer on its way out, and whether it left |
+| `conversation_events` | What the website shows live, so that who reconnects gets what was missed |
+| `widget_keys`, `channel_connections` | Which agent answers each widget, number or bot. The keys of the providers are encrypted |
+| `panel_users`, `panel_sessions`, `api_keys` | Who may come in. Passwords, sessions and keys are saved as hashes |
+| `rate_counters` | How many requests of a hashed key in each minute |
+
 `messages` has what a person reads in the inbox. `history` has the same talk as the model reads it, with the tool calls and their results.
 
 ## How each client is isolated

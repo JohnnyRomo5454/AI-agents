@@ -67,13 +67,13 @@ Two packages of the same level talk only through a contract. The linter enforces
 
 1. The channel verifies the signature over the raw bytes and parses the message.
 2. In one transaction: the message is saved (a repeated delivery is ignored) and a job is queued with the conversation as `concurrencyKey`. The server answers 200 at once.
-3. The worker takes the job. If a person is attending the conversation, it stops here.
+3. The worker takes the job, with all the messages that arrived together. If a person is attending the conversation, it stops here.
 4. The engine loads the blueprint version of the conversation and its recent messages, and runs the loop inside its limits.
 5. Tools with approval stop the run. The exact input is stored, and that same input runs once it is approved.
 6. The output guards check each sentence before anybody reads it: its citations, its figures, and nothing internal. What fails gets one chance to be corrected, and then a safe answer.
-7. The answer is saved and sent with an idempotency key. Cost and trace are recorded.
+7. The answer is saved, and another job sends it with an idempotency key. Cost and trace are recorded.
 
-The web channel follows the same steps, but the client also receives the events live.
+The web channel follows the same steps, but the client also receives the events live. What happens when something arrives in the middle, or a send fails: [Channels](channels.md).
 
 ## Scaling
 

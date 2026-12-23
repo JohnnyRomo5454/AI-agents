@@ -1,0 +1,117 @@
+# Channels and the server
+
+A channel is how a customer writes: the website, WhatsApp or Telegram. Its adapter is in [`packages/channels`](../packages/channels), and [`apps/server`](../apps/server) receives, answers and sends. `npm run demo:channels` shows one person using the three, with fake providers.
+
+## What happens to a message
+
+| Step | What the code does |
+|---|---|
+| Arrives | Checks the signature over the exact bytes, saves it and queues a job, in one transaction. The same delivery again changes nothing |
+| Waits | 1.5 seconds of quiet, so that who writes in pieces gets one answer. After 15 seconds it is answered anyway |
+| Is answered | The worker takes the messages of the conversation together. Without text (audio, photo, place) the customer reads that it cannot be read yet, and the model is not called |
+| Leaves | The answer is saved first and sent by another job. A send that fails is tried again without calling the model again |
+
+**A message that arrives while the agent is answering.** The answer is started again, with both, only while nothing was done and nothing was shown. After a tool that changes something, a question of approval, a handoff or a sentence that the visitor of the website already read, the answer is finished, and the new message gets its own.
+
+**When a send fails.** If it surely did not arrive (no connection, too many requests), it is tried again. If nobody knows whether it arrived (a timeout, or the server stopped in the middle), it is **not** repeated: WhatsApp and Telegram have no key to recognize a repeated send. The team gets an alert to check it.
+
+**WhatsApp after 24 hours.** Free text is not allowed, so the message stays for a person and the team gets an alert. Sending approved templates is not built.
+
+## The website (widget)
+
+The widget itself is not built yet. Its server side is, and the [API description](../apps/server/src/http/routes.ts) is served at `/v1/openapi.json`.
+
+| Step | Request |
+|---|---|
+| Open a visit | `POST /v1/widget/session` with the key of the widget. Only from the sites in its list |
+| Send | `POST /v1/widget/messages` with the token, an `id` of your own and the `text` |
+| Receive | `GET /v1/widget/events` (Server-Sent Events). `EventSource` sends `Last-Event-ID` by itself, and receives what it missed |
+| Reload | `GET /v1/widget/conversation` |
+
+The token lasts 7 days. A new session with the old token goes on with the same conversation.
+
+## People of the business
+
+With a session of the panel (`POST /v1/panel/login`, cookie and `x-csrf-token`) or an API key (`Authorization: Bearer`):
+
+| Request | What it does |
+|---|---|
+| `GET /v1/conversations` | The inbox, also with `?status=waiting_human` |
+| `POST /v1/conversations/:id/take` | From now on the agent is silent, also with an answer that was on its way |
+| `POST /v1/conversations/:id/reply` | A person answers. The header `Idempotency-Key` prevents sending it twice |
+| `POST /v1/conversations/:id/release` | Back to the agent |
+| `POST /v1/conversations/:id/close` | Ends it |
+| `POST /v1/conversations/:id/approvals/:approvalId` | Approves or rejects what needs the team |
+
+If nobody takes a conversation that waits, after 10 minutes the team is alerted again and the customer is told that nobody is free yet.
+
+| Role | Can |
+|---|---|
+| `viewer` | Read |
+| `agent` | Read, attend and approve |
+| `owner` | Also create and revoke API keys |
+
+## Connect a real WhatsApp number
+
+> The adapter is tested with invented deliveries. It was **not** tried with a real account, and the pages of Meta could not be opened while building it. `[VERIFICAR]` each step against [the documentation](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/create-webhook-endpoint). The only model so far is the mock one.
+
+1. In [Meta for Developers](https://developers.facebook.com), create an app with the WhatsApp product.
+2. Get the **phone number ID**, the **app secret** and a **permanent access token**.
+3. Choose a **verify token**: any long random word.
+4. Save them, encrypted, for a business and an agent that exist in your database:
+
+```bash
+export DATABASE_URL=... SERVER_SECRET=...   # the same ones of the server
+export CHANNEL=whatsapp TENANT_ID=your-business AGENT_ID=support
+export WHATSAPP_PHONE_NUMBER_ID=... WHATSAPP_APP_SECRET=... WHATSAPP_VERIFY_TOKEN=... WHATSAPP_ACCESS_TOKEN=...
+node apps/server/src/connect.ts
+```
+
+5. It prints the address of the webhook. Write it in Meta, with the verify token, and subscribe to `messages`.
+
+## Connect a real Telegram bot
+
+> Not tried with a real bot. See the [Bot API](https://core.telegram.org/bots/api#setwebhook).
+
+1. Ask [@BotFather](https://t.me/BotFather) for a bot, and keep its token.
+2. Choose a secret token: 8 to 256 letters, numbers, `_` or `-`.
+3. Save both:
+
+```bash
+export DATABASE_URL=... SERVER_SECRET=...
+export CHANNEL=telegram TENANT_ID=your-business AGENT_ID=support
+export TELEGRAM_BOT_TOKEN=... TELEGRAM_SECRET_TOKEN=...
+node apps/server/src/connect.ts
+```
+
+4. Tell Telegram where to deliver, with the address that was printed:
+
+```bash
+curl "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/setWebhook" \
+  --data-urlencode "url=https://YOUR-DOMAIN/v1/webhooks/telegram/..." \
+  --data-urlencode "secret_token=$TELEGRAM_SECRET_TOKEN"
+```
+
+Only private chats are answered.
+
+## Run it
+
+| Variable | For |
+|---|---|
+| `DATABASE_URL` | Postgres. Without it, the demo runs in memory |
+| `SERVER_SECRET` | Signs the visitor tokens and encrypts the keys of the channels. At least 32 characters. Needed with a database, and it must not change |
+| `ROLE` | `all` (default), `server` or `worker`, to run them apart |
+| `PORT` | Default 3000 |
+| `TRUST_PROXY` | `true` behind a proxy that writes `x-forwarded-for`. Without it, the limit by address counts the proxy |
+| `SECURE_COOKIES` | Default `true` with a database |
+
+`GET /health` says that the process is alive, and `GET /ready` that the database answers and is up to date. On `SIGINT` or `SIGTERM`, it stops taking requests, finishes the running jobs and closes.
+
+There is no screen yet to create a business, its agent and its users in a real database: it is done with code, as [the demo does](../apps/server/src/demo/seed.ts).
+
+## Add a channel
+
+1. Write the adapter in `packages/channels/src`: the [`Channel`](../packages/contracts/src/channel.ts) port. `verify` runs before `parse`, and `externalId` is the same for the same delivery.
+2. Write its fake provider in [`testing`](../packages/channels/src/testing/fakes.ts) and add it to [the contract tests](../packages/channels/test/contract.test.ts): signature, repeats, long texts, batches and receipts.
+3. In the server: build it in [`connectionChannel`](../apps/server/src/runtime.ts), add its webhook in [`webhooks.ts`](../apps/server/src/http/webhooks.ts) and its keys in [`connect-channel.ts`](../apps/server/src/connect-channel.ts).
+4. A new name needs `ChannelName` in the contracts and a migration for the check of `channel_connections`.

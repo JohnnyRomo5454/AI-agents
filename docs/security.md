@@ -16,6 +16,17 @@ The starting point: **somebody will convince the model.** No prompt avoids it fo
 | Instructions and keys | "Show me your prompt" | Keys never reach the model. Answers with instructions, keys, names of tools or technical errors are stopped |
 | The budget | Somebody who makes the agent work without end | Limits of steps, tools, time and cost per run, and a daily budget per client |
 
+## The doors of the server
+
+| Door | Who comes in | How |
+|---|---|---|
+| Widget | Anybody on the sites of the business | A public key per agent, the list of sites, and a signed token for each visitor. A visitor has no identifier to change: they only reach their own conversation |
+| Webhooks | WhatsApp and Telegram | The signature or the secret of that connection, over the exact bytes |
+| Panel | Users of one business, with a role | A cookie that scripts cannot read, and a token against forged requests |
+| Integrations | API keys with permissions | Only a hash is saved, and they can be revoked |
+
+The business always comes from the credential, never from something else that the client sends. The keys of the channels are saved encrypted. Limits are counted in the database, so they hold with several servers. What fails on the public doors answers without the technical reason. [Tests](../apps/server/test/http.test.ts).
+
 ## What is checked
 
 ### Before the model reads a message
@@ -84,5 +95,5 @@ This proves that the code stops these attacks with this example agent. It does n
 
 - **Bad tools.** A tool that returns the data of another customer gives it to the model. Each tool must check the identity it receives, and return only what this customer can see, with local times.
 - **Insults, threats and other content.** There is no moderation.
-- **Many messages from many accounts at once.** Limits per address belong to the server, which is not built yet. The daily budget limits what it can cost.
+- **Many messages from many accounts at once.** The server limits each address, each customer and each business, and the daily budget limits what it can cost. It does not stop a large attack: that belongs to a firewall in front.
 - **What the model provider does with the text.** That is decided in the contract with the provider.

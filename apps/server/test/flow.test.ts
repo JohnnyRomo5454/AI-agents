@@ -47,6 +47,22 @@ describe("the same thing arrives several times", () => {
     expect(world.whatsapp.sent).toHaveLength(1);
   });
 
+  it("opens one conversation for several first messages that arrive at once", async () => {
+    const world = await createWorld();
+    const { whatsapp } = await world.providers();
+    const at = world.clock.now();
+
+    const answers = await Promise.all(
+      Array.from({ length: 6 }, (_, n) => whatsapp(world.whatsapp.webhook([{ id: `wamid.${n}`, from: PHONE, at, text: OVEN }]))),
+    );
+    await world.run();
+
+    expect(answers.map(({ status }) => status)).toEqual([200, 200, 200, 200, 200, 200]);
+    const [conversation, ...others] = await world.conversations();
+    expect(others).toEqual([]);
+    expect((await world.messagesOf(conversation?.id ?? "")).filter(({ author }) => author === "customer")).toHaveLength(6);
+  });
+
   it("answers once a widget that sends the same message 5 times", async () => {
     const world = await createWorld();
     const visitor = await world.visitor();
