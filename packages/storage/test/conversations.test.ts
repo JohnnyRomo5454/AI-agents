@@ -218,7 +218,7 @@ describe("messages", () => {
   it("accept what Postgres cannot store, and everything else comes back as it was", async () => {
     const tenantId = await t.newTenant();
     const { id } = await talkTo(t.storage, tenantId);
-    const citations = [{ documentId: "d", title: "Pri\0ces", locator: "p. 1", quote: "\ud83d" }];
+    const citations = [{ number: 1, documentId: "d", title: "Pri\0ces", locator: "p. 1", quote: "\ud83d" }];
     const input = { conversationId: id, author: "agent" as const, text: "a\0b \ud83d ñ 👍 ' \" \\ $1", citations, runId: "run_1" };
     const { message } = await t.storage.forTenant(tenantId, (store) => store.messages.add(input));
     expect(message).toMatchObject({ text: "ab \ufffd ñ 👍 ' \" \\ $1", runId: "run_1", citations: [{ title: "Prices", quote: "\ufffd" }] });

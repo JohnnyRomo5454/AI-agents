@@ -4,7 +4,6 @@ import {
   type ActionOutcome,
   type ActionRecord,
   type AgentEvent,
-  type Citation,
   type ConversationRef,
   type ErrorCode,
   type HandoffReason,
@@ -19,9 +18,10 @@ import {
 } from "@ai-agents/contracts";
 import { abortError, detectLanguage, sleep, toAppError, withTimeout, type Logger } from "@ai-agents/core";
 import { z } from "zod";
+import { CitationBook } from "./citations.ts";
 import { append, fitHistory, repairHistory, textOf } from "./context.ts";
 import { asksForPerson, readReply, sensitiveTopic } from "./customer-words.ts";
-import { readSearch, unansweredInARow } from "./knowledge-signal.ts";
+import { unansweredInARow } from "./knowledge-signal.ts";
 import { REQUEST_HUMAN, type RegisteredTool } from "./registry.ts";
 import { Spending } from "./spending.ts";
 import { buildSystemPrompt } from "./system-prompt.ts";
@@ -150,7 +150,7 @@ export class Run implements AgentRun {
   readonly #badCalls = new Map<string, number>();
   /** Two mistakes in the same step are one: the model has not read the first error yet. */
   readonly #badThisStep = new Set<string>();
-  readonly #citations = new Map<string, Citation>();
+  #citations = new CitationBook([]);
   #toolCalls = 0;
   #steps = 0;
   #text = "";
@@ -223,6 +223,7 @@ export class Run implements AgentRun {
     this.#earlier = records.filter((record) => record.runId !== runId);
     const { messages, unfinished } = repairHistory(history);
     this.#history = messages;
+    this.#citations = new CitationBook(messages);
 
     const opened = yield* this.#open(unfinished);
     if (opened !== undefined) return opened;
@@ -298,6 +299,12 @@ export class Run implements AgentRun {
       append(this.messages, { role: "assistant", text, toolCalls: [] });
     }
 
+    const { rejected } = this.#citations;
+    if (rejected.length > 0) {
+      this.#logger.warn("The model cited sources that do not exist: they were removed", { numbers: rejected });
+      this.#record({ kind: "guard", name: "unknown_citation", ok: false, detail: { numbers: rejected } });
+    }
+
     await this.#tracer.flush();
     yield {
       type: "finished",
@@ -305,7 +312,7 @@ export class Run implements AgentRun {
         runId,
         stop,
         text: this.#text,
-        citations: [...this.#citations.values()],
+        citations: this.#citations.cited,
         usage: { ...(this.#spending?.usage ?? { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0 }) },
         costUsd: this.#spending?.costUsd ?? 0,
         steps: this.#steps,
@@ -519,19 +526,27 @@ export class Run implements AgentRun {
 
       const startedAt = clock.now();
       let text = "";
+      /** What the model wrote, also what the customer does not see. It is all paid. */
+      let written = "";
+      const reader = this.#citations.reader();
+      const show = function* (this: Run, delta: string): Generator<AgentEvent, void, undefined> {
+        if (delta === "") return;
+        const isFirst = text === "";
+        text += delta;
+        yield* this.#say(delta, isFirst);
+      }.bind(this);
       const calls: ToolCall[] = [];
       let cost: number | undefined;
       try {
         for await (const event of model.stream({ ...request, maxOutputTokens: quote.maxOutputTokens }, this.#signal)) {
           if (event.type === "text") {
-            if (event.delta === "") continue;
-            const isFirst = text === "";
-            text += event.delta;
-            yield* this.#say(event.delta, isFirst);
+            written += event.delta;
+            yield* show(reader.push(event.delta));
           } else if (event.type === "tool_call") {
             calls.push(withSafeName(event.call));
           } else {
             cost = spending.charge(event.usage, event.model);
+            yield* show(reader.end());
             this.#record({
               kind: "model",
               name: event.model,
@@ -550,8 +565,8 @@ export class Run implements AgentRun {
         throw new AppError("unavailable", "The model stopped before finishing its answer");
       } catch (cause) {
         const error = toAppError(cause);
-        const saidSomething = text !== "" || calls.length > 0;
-        cost ??= saidSomething || this.#signal.aborted ? spending.chargeEstimate(quote.inputTokens, text + JSON.stringify(calls)) : 0;
+        const saidSomething = written !== "" || calls.length > 0;
+        cost ??= saidSomething || this.#signal.aborted ? spending.chargeEstimate(quote.inputTokens, written + JSON.stringify(calls)) : 0;
         this.#record({ kind: "model", name: model.name, ok: false, startedAt, costUsd: cost, detail: { error: error.code, attempt } });
         if (this.#signal.aborted) throw abortError(this.#signal);
         if (saidSomething) append(this.messages, { role: "assistant", text, toolCalls: [] });
@@ -560,7 +575,7 @@ export class Run implements AgentRun {
         this.#logger.warn("The model failed: trying again", { error, attempt });
       } finally {
         // Without a cost here, the reader left in the middle of the answer.
-        await this.#settle(reservation, cost ?? spending.chargeEstimate(quote.inputTokens, text));
+        await this.#settle(reservation, cost ?? spending.chargeEstimate(quote.inputTokens, written));
       }
       await sleep((options.retryDelayMs ?? 500) * attempt, this.#signal);
     }
@@ -788,12 +803,19 @@ export class Run implements AgentRun {
     let outcome: ActionOutcome;
     try {
       const output = await withTimeout(
-        (signal) => tool.run(input, { tenantId, conversationId, runId, idempotencyKey: key, clock, signal }),
+        (signal) =>
+          tool.run(input, {
+            tenantId,
+            conversationId,
+            runId,
+            idempotencyKey: key,
+            clock,
+            signal,
+            customerMessages: [...this.#history, ...this.messages].filter(({ role }) => role === "user").map(textOf),
+            cite: this.#citations.cite,
+          }),
         { ms: tool.timeoutMs ?? DEFAULT_TOOL_TIMEOUT_MS, signal: this.#signal, what: `The tool ${tool.name}` },
       );
-      for (const citation of readSearch(output)?.citations ?? []) {
-        this.#citations.set(JSON.stringify([citation.documentId, citation.locator, citation.quote]), citation);
-      }
       outcome = { ok: true, content: writeResult(output, options?.maxResultChars ?? 8000) };
     } catch (cause) {
       const error = toAppError(cause);

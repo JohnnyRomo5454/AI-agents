@@ -203,7 +203,7 @@ describe("cancellation", () => {
     const { result } = await play(engine.run(input("Hi", { signal: controller.signal })), (event) => {
       if (event.type === "text") controller.abort();
     });
-    expect(result).toMatchObject({ stop: "cancelled", text: "Let " });
+    expect(result).toMatchObject({ stop: "cancelled", text: "Let" });
   });
 
   it("stops during a tool, tells the tool, and leaves a complete history", async () => {

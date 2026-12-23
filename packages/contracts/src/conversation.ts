@@ -1,4 +1,4 @@
-import type { Citation, HandoffReason, PendingApproval } from "./agent.ts";
+import type { HandoffReason, NumberedCitation, PendingApproval } from "./agent.ts";
 import type { Language, Timestamp } from "./common.ts";
 
 export type ChannelName = "web" | "whatsapp" | "telegram" | "voice" | "email";
@@ -39,7 +39,7 @@ export interface Message {
   /** `staff` is a person from the business. */
   author: "customer" | "agent" | "staff" | "system";
   text: string;
-  citations: Citation[];
+  citations: NumberedCitation[];
   /** Id given by the channel. Unique per tenant and channel: the same delivery twice is one message. */
   externalId?: string;
   runId?: string;

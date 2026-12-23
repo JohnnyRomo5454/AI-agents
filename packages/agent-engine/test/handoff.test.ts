@@ -70,12 +70,11 @@ describe("passing to a person", () => {
     const talk = setup([{ text: "You are welcome." }]);
     expect((await play(talk.engine.run(talk.input("Thanks anyway", { history: twice })))).result.stop).toBe("completed");
 
-    const citation = { documentId: "d", title: "Prices", locator: "p. 1", quote: "$120" };
     const found = setup([search, { text: "It costs $120." }], {
-      tools: { search_docs: { run: async () => ({ answerable: true, hits: [{ chunk: {}, citation, score: 1 }] }) } },
+      tools: { search_docs: { run: async () => ({ answerable: true, hits: [{ number: 1, text: "$120" }] }) } },
     });
     const { result } = await play(found.engine.run(found.input("Price?", { history: unanswered })));
-    expect(result).toMatchObject({ stop: "completed", citations: [citation] });
+    expect(result).toMatchObject({ stop: "completed" });
   });
 });
 

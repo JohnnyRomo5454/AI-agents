@@ -26,6 +26,13 @@ export interface ToolContext {
   idempotencyKey: string;
   clock: Clock;
   signal: AbortSignal;
+  /** What the customer has written in this conversation, oldest first. The last one is what they want now. */
+  customerMessages: readonly string[];
+  /**
+   * Registers a source and returns its number, for the result that the model reads as `"number":3`.
+   * The model cites it as [3]. A number that no tool of this run gave is removed from the answer.
+   */
+  cite: (citation: Citation) => number;
 }
 
 export interface Tool<Input = unknown, Output = unknown> {
@@ -108,7 +115,13 @@ export interface Citation {
   title: string;
   /** Page, heading or row, so a person can find it. */
   locator: string;
+  /** Exact words of the document. */
   quote: string;
+}
+
+/** The source behind a [3] in the text of an answer. */
+export interface NumberedCitation extends Citation {
+  number: number;
 }
 
 /** Everything a channel, the panel or a test can observe from a run. */
@@ -127,7 +140,8 @@ export interface RunResult {
   stop: StopReason;
   /** Final text, already checked by the output guards. */
   text: string;
-  citations: Citation[];
+  /** The ones that `text` cites, and only those. */
+  citations: NumberedCitation[];
   usage: TokenUsage;
   costUsd: number;
   steps: number;
