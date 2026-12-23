@@ -22,6 +22,7 @@
     "@ai-agents/knowledge": "*",
     "@ai-agents/models": "*",
     "@ai-agents/storage": "*",
+    "@ai-agents/support": "*",
     "@hono/node-server": "^2.1.13",
     "hono": "^4.13.28",
     "zod": "^4.6.7"

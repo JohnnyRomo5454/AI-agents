@@ -1,4 +1,5 @@
 /** Read once, when a program starts. */
+import { fileURLToPath } from "node:url";
 import { AppError } from "@ai-agents/contracts";
 import { loadConfig, logConfigSchema } from "@ai-agents/core";
 import { z } from "zod";
@@ -13,6 +14,8 @@ export const configSchema = logConfigSchema.extend({
   SERVER_SECRET: z.string().min(32).optional(),
   TRUST_PROXY: flag.default(false),
   SECURE_COOKIES: flag.optional(),
+  /** Where `npm run build:widget` leaves it. */
+  WIDGET_FILE: z.string().default(fileURLToPath(new URL("../../widget/dist/widget.js", import.meta.url))),
 });
 
 export type Config = z.output<typeof configSchema>;

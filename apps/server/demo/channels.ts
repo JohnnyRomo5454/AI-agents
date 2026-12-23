@@ -3,7 +3,8 @@ import { FakeTelegram, FakeWhatsApp } from "@ai-agents/channels/testing";
 import { Alerts, createLogger, ManualClock, MockAlertChannel, sequentialIds } from "@ai-agents/core";
 import { MockEmbeddings } from "@ai-agents/models";
 import { migrate, openPglite } from "@ai-agents/storage";
-import { assemble, connectChannel, createApp, demoModel, demoPrices, demoTools, demoTunings, seedDemo, type Booking } from "../src/index.ts";
+import { assemble, connectChannel, createApp, seedDemo } from "../src/index.ts";
+import { exampleBusiness, type Booking } from "./example.ts";
 
 const SITE = "https://bright-home.test";
 const PHONE = "15125550142";
@@ -15,18 +16,19 @@ const whatsapp = new FakeWhatsApp();
 const telegram = new FakeTelegram();
 const alerts = new MockAlertChannel();
 const booked: Booking[] = [];
+const business = exampleBusiness(booked);
 let tokens = 0;
 
 const db = await openPglite();
 await migrate(db);
 const assembly = assemble({
   db,
-  model: demoModel(),
+  model: business.model(),
   expectedModel: "mock-1",
-  prices: demoPrices,
+  prices: business.prices,
   embeddings: new MockEmbeddings(),
-  tunings: demoTunings,
-  tools: demoTools(booked),
+  tunings: business.tunings,
+  tools: business.tools,
   clock,
   ids: sequentialIds(),
   logger: createLogger({ level: "error", sink: () => undefined }),
@@ -38,11 +40,11 @@ const assembly = assemble({
 });
 const worker = assembly.createWorker();
 const app = createApp(assembly.runtime);
-const { widgetKey, owner } = await seedDemo(assembly, worker, [SITE]);
+const { widgetKey, owner } = await seedDemo(assembly, worker, [SITE], business);
 
-const business = { tenantId: owner.business, agentId: "support" };
-const number = await connectChannel(assembly.runtime, { channel: "whatsapp", ...business, phoneNumberId: whatsapp.phoneNumberId, appSecret: whatsapp.appSecret, verifyToken: whatsapp.verifyToken, accessToken: whatsapp.accessToken });
-const bot = await connectChannel(assembly.runtime, { channel: "telegram", ...business, botToken: telegram.botToken, secretToken: telegram.secretToken });
+const place = { tenantId: owner.business, agentId: "support" };
+const number = await connectChannel(assembly.runtime, { channel: "whatsapp", ...place, phoneNumberId: whatsapp.phoneNumberId, appSecret: whatsapp.appSecret, verifyToken: whatsapp.verifyToken, accessToken: whatsapp.accessToken });
+const bot = await connectChannel(assembly.runtime, { channel: "telegram", ...place, botToken: telegram.botToken, secretToken: telegram.secretToken });
 
 const post = (path: string, body: unknown, headers: Record<string, string> = {}) => app.request(path, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
 const fromProvider = (path: string, request: { headers: Record<string, string | undefined>; body: Uint8Array }) =>

@@ -1,6 +1,8 @@
 /** Cases that queue 06 had not tried. */
-import { AppError } from "@ai-agents/contracts";
+import { AppError, type TenantId } from "@ai-agents/contracts";
 import { describe, expect, it } from "vitest";
+import { exampleBusiness } from "../demo/example.ts";
+import { seedDemo } from "../src/index.ts";
 import { createWorld, SITE } from "./world.ts";
 
 const last = <T>(items: readonly T[]): T | undefined => items.at(-1);
@@ -171,8 +173,7 @@ describe("another tenant", () => {
   it("counts its own limits: a flood in one business does not stop the other", async () => {
     const world = await createWorld({ limits: { ipPerMinute: 1000, visitorPerMinute: 1000, tenantPerMinute: 3, loginsPerMinute: 10 } });
     const visitor = await world.visitor();
-    const { seedDemo } = await import("../src/index.ts");
-    const other = await seedDemo(world.assembly, world.worker, [SITE], { tenantId: "north-dental" as never, name: "North Dental" });
+    const other = await seedDemo(world.assembly, world.worker, [SITE], exampleBusiness([], { tenantId: "north-dental" as TenantId, name: "North Dental" }));
     const neighbour = await world.visitor(other);
     const flood = [];
     for (let index = 0; index < 5; index++) flood.push((await visitor.say(`m${index}`, "Hi")).status);

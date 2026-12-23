@@ -10,15 +10,12 @@ import {
   assemble,
   connectChannel,
   createApp,
-  demoModel,
-  demoPrices,
-  demoTools,
-  demoTunings,
   seedDemo,
-  type Booking,
   type Demo,
+  type DemoBusiness,
   type Settings,
 } from "../src/index.ts";
+import { exampleBusiness, type Booking } from "../demo/example.ts";
 
 // Each test opens its own database and applies every migration: more than the usual 5 seconds on a slow machine.
 vi.setConfig({ testTimeout: 30_000 });
@@ -30,7 +27,12 @@ export const SITE = "https://bright-home.test";
 export class HookedModel implements ModelProvider {
   readonly name = "mock";
   requests: ModelRequest[] = [];
-  inner: ModelProvider = demoModel();
+  inner: ModelProvider;
+
+  constructor(inner: ModelProvider) {
+    this.inner = inner;
+  }
+
   /** Runs before each answer. */
   before: ((request: ModelRequest) => Promise<void>) | undefined;
   /** Runs after each piece of an answer. */
@@ -55,7 +57,7 @@ export interface Visitor {
   conversation: () => Promise<{ status: string | null; messages: { id: string; author: string; text: string }[] }>;
 }
 
-export async function createWorld(settings: Partial<Settings> = {}) {
+export async function createWorld(settings: Partial<Settings> = {}, business?: DemoBusiness) {
   const lines: string[] = [];
   const logger = createLogger({ level: "debug", sink: (line) => lines.push(line) });
   const database = await openTestDatabase(process.env.DATABASE_URL, logger);
@@ -63,18 +65,19 @@ export async function createWorld(settings: Partial<Settings> = {}) {
   const alerts = new MockAlertChannel();
   const whatsapp = new FakeWhatsApp();
   const telegram = new FakeTelegram();
-  const model = new HookedModel();
   const booked: Booking[] = [];
+  const pack = business ?? exampleBusiness(booked);
+  const model = new HookedModel(pack.model());
   let tokens = 0;
 
   const assembly = assemble({
     db: database.db,
     model,
     expectedModel: "mock-1",
-    prices: demoPrices,
+    prices: pack.prices,
     embeddings: new MockEmbeddings(),
-    tunings: demoTunings,
-    tools: demoTools(booked),
+    tunings: pack.tunings,
+    tools: pack.tools,
     clock,
     ids: sequentialIds(),
     logger,
@@ -89,12 +92,12 @@ export async function createWorld(settings: Partial<Settings> = {}) {
   const { runtime } = assembly;
   const worker = assembly.createWorker({ random: () => 1 });
   const closing = new AbortController();
-  const app = createApp(runtime, { closing: closing.signal });
+  const app = createApp(runtime, { closing: closing.signal, widget: "console.log('widget')" });
   onTestFinished(async () => {
     closing.abort();
     await database.close();
   });
-  const demo = await seedDemo(assembly, worker, [SITE]);
+  const demo = await seedDemo(assembly, worker, [SITE], pack);
   // A test sends requests from inside a job, and a real request never carries the tenant of whoever caused it.
   const request = AsyncResource.bind(async (path: string, init?: RequestInit) => app.request(path, init));
 
@@ -152,7 +155,7 @@ export async function createWorld(settings: Partial<Settings> = {}) {
   const conversations = () => runtime.storage.forTenant(tenantId, async (store) => (await store.conversations.list({}, {})).items);
   const messagesOf = (conversationId: string) => runtime.storage.forServer(tenantId, (_, server) => server.inbox.messages(conversationId, 100));
 
-  return { app, request, runtime, assembly, worker, clock, alerts, whatsapp, telegram, model, booked, demo, tenantId, lines, run, visitor, staff, providers, conversations, messagesOf, json };
+  return { db: database.db, app, request, runtime, assembly, worker, clock, alerts, whatsapp, telegram, model, booked, demo, tenantId, lines, run, visitor, staff, providers, conversations, messagesOf, json };
 }
 
 export type World = Awaited<ReturnType<typeof createWorld>>;

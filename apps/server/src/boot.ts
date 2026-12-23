@@ -4,7 +4,7 @@ import { MockEmbeddings } from "@ai-agents/models";
 import { migrate, openPglite, openPostgres, type Database } from "@ai-agents/storage";
 import type { Config } from "./config.ts";
 import { assemble, type Assembly } from "./create.ts";
-import { demoModel, demoPrices, demoTools, demoTunings } from "./demo/business.ts";
+import type { DemoBusiness } from "./demo/seed.ts";
 import { randomToken } from "./secrets.ts";
 
 /** Until there is a panel to read them in, alerts go to the log. */
@@ -19,7 +19,7 @@ export interface Booted {
   logger: Logger;
 }
 
-export async function boot(config: Config): Promise<Booted> {
+export async function boot(config: Config, business: DemoBusiness): Promise<Booted> {
   const logger = createLogger({ level: config.LOG_LEVEL, secrets: [config.SERVER_SECRET ?? "", config.DATABASE_URL ?? ""].filter((one) => one !== "") });
   const db = config.DATABASE_URL === undefined ? await openPglite() : await openPostgres({ url: config.DATABASE_URL, logger });
   const applied = await migrate(db);
@@ -28,12 +28,12 @@ export async function boot(config: Config): Promise<Booted> {
   // Only the mock model exists so far. A real one is added here, with its prices.
   const assembly = assemble({
     db,
-    model: demoModel(),
+    model: business.model(),
     expectedModel: "mock-1",
-    prices: demoPrices,
+    prices: business.prices,
     embeddings: new MockEmbeddings(),
-    tunings: demoTunings,
-    tools: demoTools(),
+    tunings: business.tunings,
+    tools: business.tools,
     clock: systemClock,
     ids: randomIds,
     logger,

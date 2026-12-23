@@ -3,6 +3,7 @@ import type { TenantId } from "@ai-agents/contracts";
 import { MockModel } from "@ai-agents/models";
 import { describe, expect, it } from "vitest";
 import { connectChannel, seedDemo } from "../src/index.ts";
+import { exampleBusiness } from "../demo/example.ts";
 import { hashPassword } from "../src/secrets.ts";
 import { createWorld, SITE, type World } from "./world.ts";
 
@@ -93,7 +94,7 @@ describe("live events of the web", () => {
 describe("who can see what", () => {
   it("keeps a visitor of one business away from another", async () => {
     const world = await createWorld();
-    const other = await seedDemo(world.assembly, world.worker, [SITE], OTHER);
+    const other = await seedDemo(world.assembly, world.worker, [SITE], exampleBusiness([], OTHER));
     const here = await world.visitor();
     const there = await world.visitor(other);
     await here.say("m1", OVEN);
@@ -109,7 +110,7 @@ describe("who can see what", () => {
 
   it("keeps the panel and the keys of one business away from the conversations of another", async () => {
     const world = await createWorld();
-    const other = await seedDemo(world.assembly, world.worker, [SITE], OTHER);
+    const other = await seedDemo(world.assembly, world.worker, [SITE], exampleBusiness([], OTHER));
     const visitor = await world.visitor();
     await visitor.say("m1", OVEN);
     await world.run();

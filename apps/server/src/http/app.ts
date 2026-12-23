@@ -7,6 +7,7 @@ import { Routes, STATUS, type AppEnv } from "./routes.ts";
 import { teamRoutes } from "./team.ts";
 import { webhookRoutes } from "./webhooks.ts";
 import { widgetRoutes } from "./widget.ts";
+import { serveWidget } from "./widget-file.ts";
 
 const MAX_BODY = 64 * 1024;
 /** A provider can put many messages in one delivery. */
@@ -24,9 +25,11 @@ export interface AppOptions {
   version?: string;
   /** Ends the open streams when the server stops. */
   closing?: AbortSignal;
+  /** The built widget, to give it at /widget.js. */
+  widget?: string;
 }
 
-export function createApp(runtime: Runtime, { version = "1", closing = new AbortController().signal }: AppOptions = {}): Hono<AppEnv> {
+export function createApp(runtime: Runtime, { version = "1", closing = new AbortController().signal, widget }: AppOptions = {}): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
   const tooLarge = (maxSize: number) =>
     bodyLimit({ maxSize, onError: (context) => context.json({ error: { code: "invalid_input", message: "The request is too large" } }, 413) });
@@ -34,7 +37,7 @@ export function createApp(runtime: Runtime, { version = "1", closing = new Abort
   app.use("*", async (context, next) => {
     await next();
     context.header("x-content-type-options", "nosniff");
-    context.header("cache-control", "no-store");
+    if (!context.res.headers.has("cache-control")) context.header("cache-control", "no-store");
   });
   // A browser hides an answer without this header, and the widget must tell "your session ended" from "there is no
   // server". It gives nothing away: there are no cookies here, and what a site can do is checked in each request.
@@ -66,6 +69,7 @@ export function createApp(runtime: Runtime, { version = "1", closing = new Abort
     const ready = await runtime.storage.isReady().catch(() => false);
     return context.json({ ready }, ready ? 200 : 503);
   });
+  if (widget !== undefined) serveWidget(app, widget);
   widgetRoutes(routes, runtime, closing);
   webhookRoutes(routes, runtime);
   teamRoutes(routes, runtime);

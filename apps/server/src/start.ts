@@ -3,6 +3,7 @@ import { serve, type ServerType } from "@hono/node-server";
 import type { PostgresJobWorker } from "@ai-agents/storage";
 import { boot } from "./boot.ts";
 import type { Config } from "./config.ts";
+import { brightHome } from "./demo/bright-home.ts";
 import { seedDemo, type Demo } from "./demo/seed.ts";
 import { createApp } from "./http/app.ts";
 
@@ -24,8 +25,15 @@ async function close(server: ServerType): Promise<void> {
   clearTimeout(late);
 }
 
-export async function start(config: Config): Promise<Running> {
-  const { db, assembly, logger } = await boot(config);
+export interface StartOptions {
+  /** Sites, besides the server, where the widget of the demo can be used. */
+  origins?: readonly string[];
+  /** The built widget. */
+  widget?: string;
+}
+
+export async function start(config: Config, { origins = [], widget }: StartOptions = {}): Promise<Running> {
+  const { db, assembly, logger } = await boot(config, brightHome);
   const closing = new AbortController();
   let worker: PostgresJobWorker | undefined;
   let server: ServerType | undefined;
@@ -34,14 +42,14 @@ export async function start(config: Config): Promise<Running> {
 
   if (config.ROLE !== "server") worker = assembly.createWorker();
   if (config.ROLE !== "worker") {
-    const app = createApp(assembly.runtime, { closing: closing.signal });
+    const app = createApp(assembly.runtime, { closing: closing.signal, ...(widget === undefined ? {} : { widget }) });
     const port = await new Promise<number>((resolve, reject) => {
       server = serve({ fetch: app.fetch, port: config.PORT }, (info) => resolve(info.port));
       server.once("error", reject);
     });
     url = `http://localhost:${port}`;
   }
-  if (config.DATABASE_URL === undefined && worker !== undefined && url !== undefined) demo = await seedDemo(assembly, worker, [url]);
+  if (config.DATABASE_URL === undefined && worker !== undefined && url !== undefined) demo = await seedDemo(assembly, worker, [url, ...origins], brightHome);
   worker?.start();
 
   let stopped: Promise<void> | undefined;

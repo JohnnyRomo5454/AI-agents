@@ -1,10 +1,11 @@
-/** Bright Home, an invented cleaning company: its agent, its documents and its tools. The model is the mock one. */
+/** A small agent that books visits, to try the server with few documents and with actions that need a yes. */
 import type { AgentBlueprint, TenantId, Tool } from "@ai-agents/contracts";
 import { defineTool } from "@ai-agents/agent-engine";
 import { fold } from "@ai-agents/core";
 import type { Tunings } from "@ai-agents/knowledge";
 import { MockModel, type MockRules, type RuleContext } from "@ai-agents/models";
 import { z } from "zod";
+import type { DemoBusiness } from "../src/index.ts";
 
 export const DEMO_TENANT = "bright-home" as TenantId;
 
@@ -128,3 +129,15 @@ export const demoPrices = { "mock-1": { input: 3, cachedInput: 0.3, output: 15 }
 
 /** For the mock embeddings, which compare groups of letters and not meanings. */
 export const demoTunings: Tunings = { "mock-ngrams-256": { unrelated: 0.05, related: 0.4, vectorWeight: 0.4, threshold: 0.4 } };
+
+/** Another tenant with the same content proves that neither sees the other. */
+export const exampleBusiness = (booked: Booking[] = [], { tenantId, name }: Pick<DemoBusiness, "tenantId" | "name"> = { tenantId: DEMO_TENANT, name: "Bright Home" }): DemoBusiness => ({
+  tenantId,
+  name,
+  blueprint: demoBlueprint,
+  documents: () => demoDocuments.map(({ title, text }) => ({ collection: "public", title, type: "markdown", content: new TextEncoder().encode(text) })),
+  tools: () => demoTools(booked),
+  model: demoModel,
+  prices: demoPrices,
+  tunings: demoTunings,
+});
