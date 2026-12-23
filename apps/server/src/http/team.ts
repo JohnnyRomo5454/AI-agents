@@ -8,9 +8,11 @@ import { checkPassword, hashPassword, sha256, withTenant } from "../secrets.ts";
 import { apiKeyFor, authorize, SESSION_COOKIE } from "./auth.ts";
 import { limit, limitAddress } from "./limits.ts";
 import type { AppContext, Routes } from "./routes.ts";
+import * as answers from "./schemas.ts";
 
 const loginBody = z.object({ business: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/), email: z.string().max(200), password: z.string().min(1).max(200) });
 const listQuery = z.object({ status: z.enum(["ai", "waiting_human", "human", "closed"]).optional(), cursor: z.string().max(500).optional(), limit: z.coerce.number().int().min(1).max(200).optional() });
+const takeBody = z.object({ force: z.boolean().optional() });
 const replyBody = z.object({ text: z.string().trim().min(1).max(4000) });
 const decisionBody = z.object({ approved: z.boolean() });
 const keyBody = z.object({ name: z.string().trim().min(1).max(100), scopes: z.array(z.enum(["read", "write", "approve"])).min(1) });
@@ -51,10 +53,25 @@ export function teamRoutes(routes: Routes, runtime: Runtime): void {
     deleteCookie(context, SESSION_COOKIE, { path: "/" });
   });
 
-  routes.add({ method: "get", path: "/v1/panel/me", summary: "Who is logged in", door: "staff" }, async (context) => {
+  routes.add({ method: "get", path: "/v1/panel/me", summary: "Who is logged in", door: "staff", answer: answers.me }, async (context) => {
     const { tenantId, actor, role, csrfToken, permissions } = await authorize(runtime, context, "read");
-    return { business: tenantId, actor, role: role ?? null, csrfToken: csrfToken ?? null, permissions: [...permissions] };
+    const business = await storage.getTenant(tenantId);
+    const user = (await storage.forServer(tenantId, (_, server) => server.users.list())).find(({ id }) => actor === `user:${id}`);
+    return {
+      business: tenantId,
+      businessName: business?.name ?? tenantId,
+      actor,
+      name: user?.name ?? "",
+      email: user?.email ?? "",
+      role: role ?? null,
+      csrfToken: csrfToken ?? null,
+      permissions: [...permissions],
+    };
   });
+
+  routes.add({ method: "get", path: "/v1/panel/demo", summary: "The test accounts of a demo. Empty anywhere else", door: "public", answer: answers.demoAccounts }, async () => ({
+    accounts: [...runtime.demoAccounts],
+  }));
 
   routes.add({ method: "get", path: "/v1/conversations", summary: "Conversations, latest first", door: "staff", query: listQuery }, async (context, { query }) => {
     const { tenantId } = await authorize(runtime, context, "read");
@@ -80,24 +97,30 @@ export function teamRoutes(routes: Routes, runtime: Runtime): void {
     });
   });
 
-  const action = (name: string, summary: string, run: typeof takeOver) =>
+  routes.add({ method: "post", path: "/v1/conversations/:id/take", summary: "A person takes the conversation", door: "staff", body: takeBody }, async (context, { body, param }) => {
+    const { tenantId, actor } = await authorize(runtime, context, "write");
+    const conversation = await takeOver(runtime, tenantId, param("id"), actor, body.force ?? false);
+    runtime.logger.info("A person takes the conversation", { tenantId, conversationId: conversation.id, actor });
+    return { conversation };
+  });
+
+  const action = (name: string, summary: string, run: typeof giveBack) =>
     routes.add({ method: "post", path: `/v1/conversations/:id/${name}`, summary, door: "staff" }, async (context, { param }) => {
       const { tenantId, actor } = await authorize(runtime, context, "write");
       const conversation = await run(runtime, tenantId, param("id"));
       runtime.logger.info(summary, { tenantId, conversationId: conversation.id, actor });
       return { conversation };
     });
-  action("take", "A person takes the conversation", takeOver);
   action("release", "The conversation goes back to the agent", giveBack);
   action("close", "The conversation is closed", closeConversation);
 
   routes.add(
     { method: "post", path: "/v1/conversations/:id/reply", summary: "A person answers. Needs the header Idempotency-Key", door: "staff", body: replyBody, status: 202 },
     async (context: AppContext, { body, param }) => {
-      const { tenantId } = await authorize(runtime, context, "write");
+      const { tenantId, actor } = await authorize(runtime, context, "write");
       const key = context.req.header("idempotency-key") ?? "";
       if (!/^[\w.:-]{1,100}$/.test(key)) throw new AppError("invalid_input", "Send an Idempotency-Key header: it is what prevents sending a reply twice");
-      return replyAsStaff(runtime, tenantId, param("id"), body.text, key);
+      return replyAsStaff(runtime, tenantId, param("id"), body.text, key, actor);
     },
   );
 

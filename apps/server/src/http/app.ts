@@ -5,7 +5,11 @@ import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
 import type { Runtime } from "../runtime.ts";
 import { authorize } from "./auth.ts";
+import { agentRoutes } from "./agents.ts";
 import { documentRoutes } from "./documents.ts";
+import { servePanel } from "./panel-files.ts";
+import { panelRoutes } from "./panel.ts";
+import { settingsRoutes } from "./settings.ts";
 import { Routes, STATUS, type AppEnv } from "./routes.ts";
 import { teamRoutes } from "./team.ts";
 import { webhookRoutes } from "./webhooks.ts";
@@ -32,9 +36,13 @@ export interface AppOptions {
   closing?: AbortSignal;
   /** The built widget, to give it at /widget.js. */
   widget?: string;
+  /** For the tests: every answer must be what its route says. */
+  checkAnswers?: boolean;
+  /** The built panel, by path inside it, to give it at /panel/. */
+  panel?: ReadonlyMap<string, Uint8Array>;
 }
 
-export function createApp(runtime: Runtime, { version = "1", closing = new AbortController().signal, widget }: AppOptions = {}): Hono<AppEnv> {
+export function createApp(runtime: Runtime, { version = "1", closing = new AbortController().signal, widget, checkAnswers, panel }: AppOptions = {}): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
   const tooLarge = (maxSize: number) =>
     bodyLimit({ maxSize, onError: (context) => context.json({ error: { code: "invalid_input", message: "The request is too large" } }, 413) });
@@ -55,7 +63,17 @@ export function createApp(runtime: Runtime, { version = "1", closing = new Abort
   });
   app.use("/v1/webhooks/*", tooLarge(MAX_WEBHOOK_BODY));
   app.use("/v1/widget/*", tooLarge(MAX_BODY));
-  app.use("/v1/panel/*", tooLarge(MAX_BODY));
+  // Before reading a file of the knowledge, who sends it.
+  const small = tooLarge(MAX_BODY);
+  const big = tooLarge(MAX_UPLOAD_BODY);
+  app.use(
+    "/v1/panel/*",
+    createMiddleware<AppEnv>(async (context, next) => {
+      if (context.req.path !== "/v1/panel/knowledge" || context.req.method !== "POST") return small(context, next);
+      await authorize(runtime, context, "admin");
+      return big(context, next);
+    }),
+  );
   app.use("/v1/conversations/*", tooLarge(MAX_BODY));
   const { documents } = runtime;
   if (documents !== undefined) {
@@ -80,7 +98,7 @@ export function createApp(runtime: Runtime, { version = "1", closing = new Abort
     return context.body(null, 204);
   });
 
-  const routes = new Routes(app);
+  const routes = new Routes(app, checkAnswers);
   routes.add({ method: "get", path: "/health", summary: "The process is alive", door: "public" }, async () => ({ ok: true }));
   routes.add({ method: "get", path: "/ready", summary: "It can work: the database answers and is up to date", door: "public" }, async (context) => {
     const ready = await runtime.storage.isReady().catch(() => false);
@@ -90,6 +108,10 @@ export function createApp(runtime: Runtime, { version = "1", closing = new Abort
   widgetRoutes(routes, runtime, closing);
   webhookRoutes(routes, runtime);
   teamRoutes(routes, runtime);
+  panelRoutes(routes, runtime);
+  agentRoutes(routes, runtime);
+  settingsRoutes(routes, runtime);
+  if (panel !== undefined) servePanel(app, panel);
   if (documents !== undefined) documentRoutes(routes, runtime, documents);
   routes.add({ method: "get", path: "/v1/openapi.json", summary: "This description", door: "public" }, async () => routes.openApi(version));
 

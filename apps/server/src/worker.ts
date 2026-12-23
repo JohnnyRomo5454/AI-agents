@@ -1,6 +1,7 @@
 import { AppError, type Job } from "@ai-agents/contracts";
 import { isPermanent, PostgresJobWorker } from "@ai-agents/storage";
 import { answerConversation, DECIDE, decideApproval } from "./flow/answer.ts";
+import { BUDGET_ALERT, sendBudgetAlert } from "./flow/budget.ts";
 import { SEND, sendMessage } from "./flow/outbound.ts";
 import { ANSWER } from "./flow/receive.ts";
 import { callPerson, REMIND, remindHandoff } from "./flow/team.ts";
@@ -26,5 +27,6 @@ export function createWorker(runtime: Runtime, options: { pollMs?: number; retry
   worker.on(DECIDE, (job, signal) => decideApproval(runtime, job, signal));
   worker.on(SEND, (job) => sendMessage(runtime, job));
   worker.on(REMIND, (job) => remindHandoff(runtime, job));
+  worker.on(BUDGET_ALERT, (job) => sendBudgetAlert(runtime, job));
   return worker;
 }

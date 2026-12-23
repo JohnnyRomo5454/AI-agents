@@ -1,6 +1,7 @@
 /** Human attention: handing off, taking over, answering, giving back, closing and approving. */
 import { AppError, type Conversation, type HandoffReason, type Job, type TenantId, type TenantStore } from "@ai-agents/contracts";
 import type { ServerStore } from "@ai-agents/storage";
+import { nameOfActor, namesOf } from "../http/names.ts";
 import type { Runtime } from "../runtime.ts";
 import { STILL_WAITING } from "../texts.ts";
 import { DECIDE, noteUnanswered } from "./answer.ts";
@@ -66,13 +67,32 @@ async function locked(server: ServerStore, conversationId: string): Promise<Conv
   return conversation;
 }
 
-/** From now on the agent is silent, also with an answer that was on its way. */
-export function takeOver(runtime: Runtime, tenantId: TenantId, conversationId: string): Promise<Conversation> {
+/** Refuses when another person attends it: two people never answer the same customer without knowing. */
+async function notSomebodyElses(server: ServerStore, conversationId: string, actor: string): Promise<void> {
+  const holder = await server.panel.takenBy(conversationId);
+  if (holder === null || holder === actor) return;
+  throw new AppError("conflict", `${nameOfActor(await namesOf(server), holder)} is attending this conversation`);
+}
+
+/**
+ * From now on the agent is silent, also with an answer that was on its way. `force` takes it from another person,
+ * who is told so the next time they write.
+ */
+export function takeOver(runtime: Runtime, tenantId: TenantId, conversationId: string, actor: string, force = false): Promise<Conversation> {
   return runtime.storage.forServer(tenantId, async (store, server) => {
     const conversation = await locked(server, conversationId);
-    if (conversation.status === "human") throw new AppError("conflict", "Somebody already attends this conversation");
     if (conversation.status === "closed") throw new AppError("conflict", "The conversation is closed");
+    if (conversation.status === "human") {
+      if (!force) {
+        await notSomebodyElses(server, conversationId, actor);
+        throw new AppError("conflict", "Somebody already attends this conversation");
+      }
+      await server.panel.setTakenBy(conversationId, actor);
+      await changed(server, conversation);
+      return conversation;
+    }
     const taken = await store.conversations.changeStatus(conversationId, conversation.status, "human");
+    await server.panel.setTakenBy(conversationId, actor);
     // From now on a "yes" answers the person, not what the agent had asked.
     if (conversation.pendingApproval?.by === "customer") await store.conversations.setApproval(conversationId, null);
     await server.deliveries.cancelOfAgent(conversationId);
@@ -83,10 +103,11 @@ export function takeOver(runtime: Runtime, tenantId: TenantId, conversationId: s
 }
 
 /** `key` identifies this reply: sending the request again sends it once. */
-export function replyAsStaff(runtime: Runtime, tenantId: TenantId, conversationId: string, text: string, key: string): Promise<{ messageId: string }> {
+export function replyAsStaff(runtime: Runtime, tenantId: TenantId, conversationId: string, text: string, key: string, actor: string): Promise<{ messageId: string }> {
   return runtime.storage.forServer(tenantId, async (store, server) => {
     const conversation = await locked(server, conversationId);
     if (conversation.status !== "human") throw new AppError("conflict", "Take the conversation before answering it");
+    await notSomebodyElses(server, conversationId, actor);
     const { id, created } = await queueMessage(runtime, store, server, conversation, { author: "staff", text, externalId: `staff:${conversationId}:${key}` });
     // The agent reads it later as part of the conversation.
     if (created) await store.history.append(conversationId, id, [{ role: "assistant", text: `(Written by a person of the team) ${text}`, toolCalls: [] }]);
@@ -104,6 +125,7 @@ export function giveBack(runtime: Runtime, tenantId: TenantId, conversationId: s
     await noteUnanswered(store, server, conversationId);
     const back = await store.conversations.changeStatus(conversationId, conversation.status, "ai");
     await server.inbox.setHandoffAt(conversationId, null);
+    await server.panel.setTakenBy(conversationId, null);
     await changed(server, back);
     return back;
   });
@@ -114,6 +136,7 @@ export function closeConversation(runtime: Runtime, tenantId: TenantId, conversa
     const conversation = await locked(server, conversationId);
     if (conversation.status === "closed") return conversation;
     const closed = await store.conversations.changeStatus(conversationId, conversation.status, "closed");
+    await server.panel.setTakenBy(conversationId, null);
     await changed(server, closed);
     return closed;
   });

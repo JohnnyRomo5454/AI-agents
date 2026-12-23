@@ -1,11 +1,21 @@
-import { AppError, type Channel, type ChannelName, type Clock, type Conversation, type Guards, type TenantId } from "@ai-agents/contracts";
+import { AppError, type AgentBlueprint, type Channel, type ChannelName, type Clock, type Conversation, type Guards, type TenantId, type Tool } from "@ai-agents/contracts";
 import type { AgentEngine, ToolRegistry } from "@ai-agents/agent-engine";
 import type { DocumentProcess, DocumentReview } from "@ai-agents/documents";
 import { TelegramChannel, WebChannel, WhatsAppChannel } from "@ai-agents/channels";
+import type { Knowledge } from "@ai-agents/knowledge";
+import type { Evaluated } from "./evaluations.ts";
 import type { Alerts, IdGenerator, Logger } from "@ai-agents/core";
 import type { ChannelConnection, PostgresStorage, ServerStore, StoredMessage } from "@ai-agents/storage";
 import { decryptSecrets, type TokenSource } from "./secrets.ts";
 import type { Settings } from "./settings.ts";
+
+export interface DemoAccount {
+  business: string;
+  businessName: string;
+  email: string;
+  password: string;
+  role: "owner" | "agent" | "viewer";
+}
 
 export interface Documents {
   reader: DocumentProcess;
@@ -18,6 +28,15 @@ export interface Runtime {
   engine: AgentEngine;
   /** Undefined when this server does not read documents. */
   documents?: Documents;
+  knowledge: Knowledge;
+  /** Every tool that an assistant of this server can have. */
+  toolList: readonly Tool[];
+  /** An engine that remembers nothing, to try a draft with these tools. */
+  draftEngine: (tools: readonly Tool[]) => AgentEngine;
+  /** Undefined for an assistant without test cases. */
+  evaluations?: (tenantId: TenantId, agentId: string) => ((blueprint: AgentBlueprint) => Promise<Evaluated>) | undefined;
+  /** Accounts that the login screen offers. Empty unless this server only holds invented data. */
+  demoAccounts: DemoAccount[];
   /** The same registry of the engine: what a tool does decides whether an answer can still be started again. */
   tools: ToolRegistry;
   guards: Guards;

@@ -1,11 +1,14 @@
 /** Puts the pieces together. The server, the demos and the tests all start from here. */
 import type { Clock, DocumentSink, EmbeddingProvider, ModelProvider, TenantId, Tool } from "@ai-agents/contracts";
-import { AgentEngine, ToolRegistry, type EngineOptions } from "@ai-agents/agent-engine";
+import { AgentEngine, MemoryApprovals, MemoryLedger, ToolRegistry, type EngineOptions } from "@ai-agents/agent-engine";
 import { createGuards } from "@ai-agents/guards";
+import { simulated } from "./http/agents.ts";
 import { DocumentProcess, DocumentReview, type DocumentPolicy, type DocumentType } from "@ai-agents/documents";
-import { createSearchTool, Knowledge, type Tunings } from "@ai-agents/knowledge";
+import { createSearchTool, Knowledge, topicOf, type Tunings } from "@ai-agents/knowledge";
 import type { Alerts, IdGenerator, Logger, ModelPrices } from "@ai-agents/core";
 import { PostgresJobWorker, PostgresStorage, type Database } from "@ai-agents/storage";
+import { evaluate, type Suite } from "./evaluations.ts";
+import { noteSpending } from "./flow/budget.ts";
 import type { Runtime } from "./runtime.ts";
 import { randomToken, sha256, type TokenSource } from "./secrets.ts";
 import { DEFAULT_SETTINGS, type Settings } from "./settings.ts";
@@ -49,6 +52,8 @@ export interface RuntimeParts {
   fetch?: Runtime["fetch"];
   wait?: Runtime["wait"];
   engineOptions?: EngineOptions;
+  /** The test cases of an assistant, to check a draft before publishing it. */
+  evaluations?: (tenantId: TenantId, agentId: string) => (() => Promise<Suite>) | undefined;
 }
 
 export interface Assembly {
@@ -72,7 +77,24 @@ export function assemble(parts: RuntimeParts): Assembly {
   const names = ["search_knowledge", ...own.map(({ name }) => name)];
   const storage = new PostgresStorage({ db, clock, ids, logger, catalog: { tools: names } });
   const knowledge = new Knowledge({ storage, embeddings: [embeddings], tunings, prices, reserveBudget: storage.reserveBudget, clock, logger });
-  const tools = new ToolRegistry([createSearchTool(knowledge), ...own]);
+  const search = createSearchTool(knowledge);
+  /** What nobody could answer is written down, for the team to add the answer. */
+  const noting: typeof search = {
+    ...search,
+    run: async (input, context) => {
+      const output = await search.run(input, context);
+      if (!output.answerable) {
+        const { tenantId, conversationId, runId } = context;
+        await storage
+          .forServer(tenantId, (_, server) => server.panel.noteUnanswered({ conversationId, question: input.question, topic: topicOf(input.question) }))
+          // It is a note for later: the customer gets their answer without it.
+          .catch((error: unknown) => logger.warn("A question without an answer was not written down", { tenantId, conversationId, runId, error }));
+      }
+      return output;
+    },
+  };
+  const toolList: readonly Tool[] = [noting, ...own];
+  const tools = new ToolRegistry(toolList);
   const guards = createGuards();
   const engine = new AgentEngine({
     model,
@@ -98,7 +120,10 @@ export function assemble(parts: RuntimeParts): Assembly {
       prices,
       expectedModel,
       reserveBudget: storage.reserveBudgetUpTo(settings?.documentsBudgetShare ?? DEFAULT_SETTINGS.documentsBudgetShare),
-      addCost: (tenantId, entry) => storage.forTenant(tenantId, (store) => store.costs.add(entry)),
+      addCost: async (tenantId, entry) => {
+        await storage.forTenant(tenantId, (store) => store.costs.add(entry));
+        await noteSpending(runtime, tenantId);
+      },
       policy,
       sinks,
       signalsIn: (text) => guards.signalsIn(text),
@@ -107,8 +132,34 @@ export function assemble(parts: RuntimeParts): Assembly {
     });
     documents = { reader, review: new DocumentReview(reader) };
   }
+  /** An assistant that is being tried: its documents, and nothing that is kept or done. */
+  const draftEngine = (draftTools: readonly Tool[]): AgentEngine =>
+    new AgentEngine({
+      model,
+      // Without writing down what it could not answer: nobody asked it.
+      tools: new ToolRegistry(draftTools.map((tool) => (tool.name === search.name ? search : tool))),
+      guards,
+      prices,
+      expectedModel,
+      clock,
+      logger,
+      approvals: new MemoryApprovals(),
+      ledger: new MemoryLedger(),
+      reserveBudget: storage.reserveBudget,
+      trace: { record: async () => undefined },
+      ...(parts.engineOptions === undefined ? {} : { options: parts.engineOptions }),
+    });
   const runtime: Runtime = {
     ...(documents === undefined ? {} : { documents }),
+    knowledge,
+    toolList,
+    draftEngine,
+    demoAccounts: [],
+    evaluations: (tenantId, agentId) => {
+      const suite = parts.evaluations?.(tenantId, agentId);
+      if (suite === undefined) return undefined;
+      return async (blueprint) => evaluate(await suite(), blueprint, toolList.filter(({ name }) => name !== search.name).map(simulated), clock);
+    },
     storage,
     engine,
     tools,

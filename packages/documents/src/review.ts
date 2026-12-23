@@ -73,10 +73,12 @@ export class DocumentReview {
   }
 
   /** The rules, the order that it names and the duplicates are looked at again with what the person wrote. */
-  async correct(tenantId: TenantId, documentId: string, corrections: readonly Correction[], by: string): Promise<ProcessedDocument> {
+  async correct(tenantId: TenantId, documentId: string, corrections: readonly Correction[], by: string, revision?: number): Promise<ProcessedDocument> {
     const { deps } = this.#process;
     const { record, work } = await this.#load(tenantId, documentId);
     const { document } = record;
+    // With the revision that the person saw, what two people write never gets mixed without them knowing.
+    if (revision !== undefined && document.revision !== revision) throw new AppError("conflict", CHANGED);
     if (!WAITING.includes(document.status)) throw new AppError("conflict", "Only a document that waits for a person can be corrected");
     const definition = this.#definition(document);
     const policy = deps.policy(tenantId);

@@ -41,3 +41,15 @@ export function askedWords(question: string): string[] {
   const text = fold(question).replace(CODE, (whole, letters: string, joint: string, digits: string) => (joint.trim() === "" && joint !== "" ? whole : `${letters}${digits}`));
   return [...new Set(wordsIn(text).filter((word) => !EMPTY.has(word) && (word.length > 1 || /\d/.test(word))))];
 }
+
+/** Two questions with the same topic ask about the same: the words that matter, in any order and number. */
+export function topicOf(question: string): string {
+  // "swimming" and "swim", "gutters" and "gutter". Rough on purpose: it only groups, nobody reads it.
+  const stem = (word: string): string =>
+    word
+      .replace(/(?<=\p{L}{3})ing$/u, "")
+      .replace(/(?<=\p{L}{3})(?<!s)s$/u, "")
+      .replace(/(?<=\p{L}{2})([bdgmnprt])\1$/u, "$1");
+  const words = [...new Set(askedWords(question).map(stem))].sort();
+  return words.length === 0 ? fold(question).trim().slice(0, 200) : words.join(" ").slice(0, 200);
+}

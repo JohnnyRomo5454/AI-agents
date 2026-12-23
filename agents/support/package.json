@@ -8,7 +8,8 @@
   "exports": {
     ".": "./index.ts",
     "./bright-home": "./bright-home/index.ts",
-    "./testing": "./evals/bright-home.ts"
+    "./testing": "./evals/bright-home.ts",
+    "./suite": "./evals/suite.ts"
   },
   "scripts": {
     "demo": "node demo.ts"
@@ -17,13 +18,11 @@
     "@ai-agents/agent-engine": "*",
     "@ai-agents/contracts": "*",
     "@ai-agents/core": "*",
-    "@ai-agents/knowledge": "*",
-    "@ai-agents/models": "*",
-    "zod": "^4.6.7"
-  },
-  "devDependencies": {
     "@ai-agents/evals": "*",
     "@ai-agents/guards": "*",
-    "@ai-agents/storage": "*"
+    "@ai-agents/knowledge": "*",
+    "@ai-agents/models": "*",
+    "@ai-agents/storage": "*",
+    "zod": "^4.6.7"
   }
 }

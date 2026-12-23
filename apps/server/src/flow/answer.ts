@@ -22,6 +22,7 @@ import { abortError } from "@ai-agents/core";
 import type { ServerStore, StoredMessage } from "@ai-agents/storage";
 import type { Runtime } from "../runtime.ts";
 import { attachmentNote, cannotRead, YES_NO } from "../texts.ts";
+import { noteSpending } from "./budget.ts";
 import { queueMessage, tellTeam } from "./outbound.ts";
 import { ANSWER, ANSWER_ATTEMPTS } from "./receive.ts";
 import { startHandoff } from "./team.ts";
@@ -246,6 +247,7 @@ async function save(runtime: Runtime, turn: Turn, seen: Seen, result: RunResult,
     return true;
   });
 
+  if (result.costUsd > 0) await noteSpending(runtime, tenantId);
   if (handedOff && seen.handoff !== undefined) await tellTeam(runtime, tenantId, conversationId, "A conversation needs a person", seen.handoff.summary);
   if (seen.approval?.by === "staff") await tellTeam(runtime, tenantId, conversationId, "Something waits for your approval", seen.approval.description);
 }

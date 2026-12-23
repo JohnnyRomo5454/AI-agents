@@ -21,6 +21,8 @@ export interface RouteDef<Body, Query> {
   door: Door;
   body?: z.ZodType<Body>;
   query?: z.ZodType<Query>;
+  /** What it answers. It is described in the API, and the panel takes its types from there. */
+  answer?: z.ZodType;
   status?: 200 | 201 | 202 | 204;
 }
 
@@ -56,8 +58,12 @@ export class Routes {
   readonly #app: Hono<AppEnv>;
   readonly #documented: RouteDef<unknown, unknown>[] = [];
 
-  constructor(app: Hono<AppEnv>) {
+  readonly #checkAnswers: boolean;
+
+  /** `checkAnswers`: every answer must be what its route says. For the tests: an extra field can be a leak. */
+  constructor(app: Hono<AppEnv>, checkAnswers = false) {
     this.#app = app;
+    this.#checkAnswers = checkAnswers;
   }
 
   add<Body = undefined, Query = undefined>(route: RouteDef<Body, Query>, handler: Handler<Body, Query>): void {
@@ -73,13 +79,17 @@ export class Routes {
       const result = await handler(context, input);
       if (result instanceof Response) return result;
       const status = route.status ?? 200;
+      if (this.#checkAnswers && route.answer !== undefined) {
+        const checked = route.answer.safeParse(JSON.parse(JSON.stringify(result)));
+        if (!checked.success) throw new AppError("internal", `${route.path} does not answer what it says. ${problems(checked.error)}`);
+      }
       return status === 204 || result === undefined ? context.body(null, 204) : context.json(result, status);
     });
   }
 
   openApi(version: string): object {
     const paths: Record<string, Record<string, object>> = {};
-    for (const { method, path, summary, door, body, query, status = 200 } of this.#documented) {
+    for (const { method, path, summary, door, body, query, answer, status = 200 } of this.#documented) {
       const written = path.replace(/:(\w+)/g, "{$1}");
       const parameters = [
         ...[...path.matchAll(/:(\w+)/g)].map(([, name]) => ({ name, in: "path", required: true, schema: { type: "string" } })),
@@ -90,7 +100,10 @@ export class Routes {
         ...(parameters.length === 0 ? {} : { parameters }),
         ...(body === undefined ? {} : { requestBody: { required: true, content: { "application/json": { schema: toSchema(body) } } } }),
         security: SECURITY[door],
-        responses: { [status]: { description: "OK" }, default: { description: "Error", content: { "application/json": { schema: ERROR_SCHEMA } } } },
+        responses: {
+          [status]: { description: "OK", ...(answer === undefined ? {} : { content: { "application/json": { schema: toAnswer(answer) } } }) },
+          default: { description: "Error", content: { "application/json": { schema: ERROR_SCHEMA } } },
+        },
       };
     }
     return {
@@ -109,6 +122,7 @@ export class Routes {
 }
 
 const toSchema = (schema: z.ZodType) => z.toJSONSchema(schema, { io: "input", unrepresentable: "any" });
+const toAnswer = (schema: z.ZodType) => z.toJSONSchema(schema, { io: "output", unrepresentable: "any" });
 const propertiesOf = (schema: z.ZodType): Record<string, unknown> => toSchema(schema).properties ?? {};
 
 const SECURITY: Record<Door, object[]> = { public: [], provider: [], visitor: [{ visitor: [] }], staff: [{ session: [] }, { apiKey: [] }] };

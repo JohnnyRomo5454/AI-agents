@@ -79,6 +79,7 @@ export async function createWorld(settings: Partial<Settings> = {}, business?: D
     tunings: pack.tunings,
     tools: pack.tools,
     ...(pack.reader === undefined ? {} : { documents: pack.reader() }),
+    ...(pack.evaluations === undefined ? {} : { evaluations: pack.evaluations }),
     clock,
     ids: sequentialIds(),
     logger,
@@ -93,7 +94,7 @@ export async function createWorld(settings: Partial<Settings> = {}, business?: D
   const { runtime } = assembly;
   const worker = assembly.createWorker({ random: () => 1 });
   const closing = new AbortController();
-  const app = createApp(runtime, { closing: closing.signal, widget: "console.log('widget')" });
+  const app = createApp(runtime, { closing: closing.signal, widget: "console.log('widget')", checkAnswers: true });
   onTestFinished(async () => {
     closing.abort();
     await database.close();

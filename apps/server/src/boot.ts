@@ -35,6 +35,7 @@ export async function boot(config: Config, business: DemoBusiness): Promise<Boot
     tunings: business.tunings,
     tools: business.tools,
     ...(business.reader === undefined ? {} : { documents: business.reader() }),
+    ...(business.evaluations === undefined ? {} : { evaluations: business.evaluations }),
     clock: systemClock,
     ids: randomIds,
     logger,
