@@ -69,13 +69,19 @@ export interface ModelProvider {
   stream(request: ModelRequest, signal: AbortSignal): AsyncIterable<ModelEvent>;
 }
 
+export interface EmbeddingResult {
+  /** Same order as the input. */
+  vectors: number[][];
+  /** What the provider charges for. */
+  inputTokens: number;
+}
+
 export interface EmbeddingProvider {
   readonly name: string;
   /** Saved next to every vector. Vectors from different models are never compared. */
   readonly model: string;
   readonly dimensions: number;
-  /** Same order as the input. */
-  embed(texts: readonly string[], purpose: "document" | "query"): Promise<number[][]>;
+  embed(texts: readonly string[], purpose: "document" | "query"): Promise<EmbeddingResult>;
 }
 
 /** USD per million tokens. Lives in configuration, never in code. */

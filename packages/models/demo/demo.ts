@@ -90,7 +90,9 @@ logger.child("webhook", { tenantId: "bright-home", conversationId: "conv_1", run
 
 print("\n4. Similar texts, similar vectors (mock: it compares writing, not meaning)\n");
 const compared = ["How much is a cleaning?", "Precio de la limpieza", "Parking permits"];
-const [question = [], ...others] = await new MockEmbeddings().embed(compared, "document");
+const {
+  vectors: [question = [], ...others],
+} = await new MockEmbeddings().embed(compared, "document");
 others.forEach((vector, index) => {
   print(`  ${cosineSimilarity(question, vector).toFixed(2)}  "${compared[0]}" / "${compared[index + 1]}"`);
 });

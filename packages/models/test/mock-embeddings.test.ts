@@ -3,14 +3,16 @@ import { MockEmbeddings } from "../src/index.ts";
 import { cosineSimilarity } from "../src/testing/index.ts";
 
 async function similarity(a: string, b: string, embeddings = new MockEmbeddings()): Promise<number> {
-  const [first = [], second = []] = await embeddings.embed([a, b], "document");
+  const {
+    vectors: [first = [], second = []],
+  } = await embeddings.embed([a, b], "document");
   return cosineSimilarity(first, second);
 }
 
 describe("MockEmbeddings", () => {
   it("is deterministic, and the same for a document and a question", async () => {
-    const [document] = await new MockEmbeddings().embed(["Refund policy"], "document");
-    const [query] = await new MockEmbeddings().embed(["Refund policy"], "query");
+    const document = await new MockEmbeddings().embed(["Refund policy"], "document");
+    const query = await new MockEmbeddings().embed(["Refund policy"], "query");
     expect(query).toEqual(document);
   });
 
@@ -36,7 +38,9 @@ describe("MockEmbeddings", () => {
   });
 
   it("gives a usable vector to a text without words, and rejects impossible sizes", async () => {
-    const [vector = []] = await new MockEmbeddings().embed(["???"], "query");
+    const {
+      vectors: [vector = []],
+    } = await new MockEmbeddings().embed(["???"], "query");
     expect(Math.hypot(...vector)).toBeCloseTo(1, 10);
     expect(() => new MockEmbeddings({ dimensions: 1.5 })).toThrow("dimensions");
     expect(new MockEmbeddings({ dimensions: 64 }).model).not.toBe(new MockEmbeddings().model);

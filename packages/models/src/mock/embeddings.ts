@@ -1,4 +1,4 @@
-import { AppError, type EmbeddingProvider } from "@ai-agents/contracts";
+import { AppError, type EmbeddingProvider, type EmbeddingResult } from "@ai-agents/contracts";
 import { fold } from "@ai-agents/core";
 
 /** Words that count as the same one. The first of each group represents the rest. */
@@ -60,8 +60,9 @@ export class MockEmbeddings implements EmbeddingProvider {
     );
   }
 
-  async embed(texts: readonly string[], _purpose: "document" | "query"): Promise<number[][]> {
-    return texts.map((text) => this.#vector(text));
+  async embed(texts: readonly string[], _purpose: "document" | "query"): Promise<EmbeddingResult> {
+    // The usual rough estimate: four characters per token.
+    return { vectors: texts.map((text) => this.#vector(text)), inputTokens: texts.reduce((total, text) => total + Math.ceil(text.length / 4), 0) };
   }
 
   #vector(text: string): number[] {

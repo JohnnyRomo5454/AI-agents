@@ -18,7 +18,7 @@ export function cosineSimilarity(a: readonly number[], b: readonly number[]): nu
 }
 
 async function embed(provider: EmbeddingProvider, texts: readonly string[]): Promise<number[][]> {
-  const vectors = await provider.embed(texts, "document");
+  const { vectors } = await provider.embed(texts, "document");
   assert.equal(vectors.length, texts.length, "One vector per text");
   return vectors;
 }
@@ -62,8 +62,18 @@ export const embeddingProviderContract: readonly ContractCase<CreateEmbeddings>[
     },
   },
   {
+    name: "says how many tokens it charges for",
+    check: async (create) => {
+      const provider = await create();
+      const one = await provider.embed(contractTexts.slice(0, 1), "document");
+      const all = await provider.embed(contractTexts, "document");
+      assert.ok(Number.isInteger(one.inputTokens) && one.inputTokens > 0, "A whole number above 0");
+      assert.ok(all.inputTokens > one.inputTokens, "More texts, more tokens");
+    },
+  },
+  {
     name: "accepts an empty list",
-    check: async (create) => assert.deepEqual(await (await create()).embed([], "query"), []),
+    check: async (create) => assert.deepEqual(await (await create()).embed([], "query"), { vectors: [], inputTokens: 0 }),
   },
   {
     name: "rejects an empty text instead of inventing a vector",

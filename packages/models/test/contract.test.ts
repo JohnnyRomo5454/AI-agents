@@ -108,7 +108,10 @@ describe("the contract catches", () => {
       name: "bad",
       model: "bad",
       dimensions: good.dimensions,
-      embed: async (texts, purpose) => (await good.embed(texts, purpose)).reverse(),
+      embed: async (texts, purpose) => {
+        const { vectors, inputTokens } = await good.embed(texts, purpose);
+        return { vectors: vectors.reverse(), inputTokens };
+      },
     };
     const order = embeddingProviderContract.find(({ name }) => name.includes("order"));
     await expect(order?.check(() => bad)).rejects.toThrow("another text");
