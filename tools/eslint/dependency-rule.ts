@@ -124,11 +124,20 @@ export const dependencyRule: Rule.RuleModule = {
       const problem = importProblem(context.filename, node.value, workspaces);
       if (problem !== undefined) context.report({ node: node as Rule.Node, messageId: "forbidden", data: { problem } });
     };
+    /** `import(name)` could load anything, and nobody would notice. */
+    const checkDynamic = (source: { type: string; expressions?: unknown[]; quasis?: { value: { cooked?: string | null } }[] }): void => {
+      if (source.type === "Literal") return check(source);
+      const [text] = source.quasis ?? [];
+      const fixed = source.expressions?.length === 0 ? text?.value.cooked : undefined;
+      const problem =
+        typeof fixed === "string" ? importProblem(context.filename, fixed, workspaces) : "The name of a dynamic import must be a fixed text.";
+      if (problem !== undefined) context.report({ node: source, messageId: "forbidden", data: { problem } });
+    };
     return {
       ImportDeclaration: (node) => check(node.source),
       ExportNamedDeclaration: (node) => check(node.source),
       ExportAllDeclaration: (node) => check(node.source),
-      ImportExpression: (node) => check(node.source),
+      ImportExpression: (node) => checkDynamic(node.source as Parameters<typeof checkDynamic>[0]),
       TSImportType: (node: { source?: unknown; argument?: unknown }) => check(node.source ?? node.argument),
     };
   },

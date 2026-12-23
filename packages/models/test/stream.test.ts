@@ -63,6 +63,18 @@ describe("guardStream", () => {
     expect(signals.map(({ aborted }) => aborted)).toEqual([true, true, true]);
   });
 
+  it("keeps a good answer when the provider fails to close", async () => {
+    const source = (): AsyncIterable<ModelEvent> => ({
+      [Symbol.asyncIterator]: () => ({
+        next: async () => ({ done: false, value: done }),
+        return: () => {
+          throw new Error("already closed");
+        },
+      }),
+    });
+    expect(await collect(guardStream(source, { signal: never }))).toEqual([done]);
+  });
+
   it("gives nothing more once it is cancelled, even if events are ready", async () => {
     const controller = new AbortController();
     const received: ModelEvent[] = [];

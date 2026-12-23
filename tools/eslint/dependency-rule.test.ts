@@ -82,6 +82,8 @@ describe("the lint of this repository", () => {
     'export { MockModel } from "@ai-agents/models";\n',
     'import { MockModel } from "@ai-agents/models";\nexport const model = MockModel;\n',
     'export const models = await import("@ai-agents/models");\n',
+    "export const models = await import(`@ai-agents/models`);\n",
+    'const name = "@ai-agents/models";\nexport const models = (await import(name)) as unknown;\n',
     'export type Model = import("@ai-agents/models").MockModel;\n',
   ])("fails when core imports a higher package: %s", async (code) => {
     expect(await lint("packages/core/src/index.ts", code)).toContain("repo/dependency-rule");

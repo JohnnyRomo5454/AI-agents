@@ -12,7 +12,7 @@ Small utilities are copied, not imported, so each repository can be cloned and s
 | `time.ts` | `utils/timeout.ts` | `withTimeout` cancels the work through a signal, instead of only leaving it behind |
 | `alerts.ts` | `utils/alerts.ts` | Takes a `Clock` and carries the `tenantId`. Failures are `AppError` |
 | `text.ts` | `ai/text.ts`, `messaging/guard.ts` | `fold` and `phrasePattern` as they were. `detectLanguage` knows more words: "Buenos días" was read as English and "Call me tomorrow" as Spanish. `safeName` alone, without the rules about promises |
-| `opt-out.ts` | `messaging/guard.ts` | `newText` and `isOptOut`, same rules |
+| `opt-out.ts` | `messaging/guard.ts` | `newText` and `isOptOut`. "Dar de baja mi cita" cancels a visit and is no longer an opt-out |
 | `contacts.ts` | `messaging/guard.ts` | Grew from `withoutContactData`: also masks, knows local phones, and skips UUIDs and dates |
 
 Their tests came along, adapted to the new behavior.

@@ -44,8 +44,16 @@ export async function* guardStream(
   } finally {
     signal.removeEventListener("abort", onAbort);
     connection.abort();
-    // Not awaited: a provider that is stuck would hold us here.
-    events?.return?.().catch(() => undefined);
+    // Not awaited: a provider that is stuck would hold us here. Closing badly does not spoil a good answer.
+    void close(events);
+  }
+}
+
+async function close(events: AsyncIterator<ModelEvent> | undefined): Promise<void> {
+  try {
+    await events?.return?.();
+  } catch {
+    // The answer, or the error that ended it, has already been given.
   }
 }
 

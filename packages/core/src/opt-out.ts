@@ -14,10 +14,10 @@ const OPT_OUT_PHRASES = [
   "no me escribas",
   "no me contacten",
   "no me contactes",
-  "dar de baja",
-  "darme de baja",
   "dejen de escribir",
 ].map(phrasePattern);
+/** "Dar de baja mi cita" cancels a visit, and the person still wants to hear from the business. */
+const UNSUBSCRIBE_ES = /(?<!\p{L})dar(?:me)? de baja(?!\p{L})(?! (?:mi|la|una|esta) (?:cita|reserva|reservacion|visita)(?!\p{L}))/u;
 
 /** Where an email program starts copying the earlier messages, or the signature. */
 const HISTORY = [
@@ -48,5 +48,5 @@ export function isOptOut(text: string): boolean {
   // The first line alone counts too: phones add "Sent from my iPhone" under a bare "STOP".
   const [first = ""] = typed.split("\n");
   if (OPT_OUT_WORDS.has(letters(clean)) || OPT_OUT_WORDS.has(letters(fold(first)))) return true;
-  return OPT_OUT_PHRASES.some((phrase) => clean.search(phrase) >= 0);
+  return UNSUBSCRIBE_ES.test(clean) || OPT_OUT_PHRASES.some((phrase) => clean.search(phrase) >= 0);
 }

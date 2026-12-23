@@ -64,9 +64,14 @@ function secretsFromEnv(env: NodeJS.ProcessEnv): string[] {
   return Object.entries(env).flatMap(([key, value]) => (value && isSensitive(key, value) ? [value] : []));
 }
 
+/** The same secret looks different inside a URL and inside JSON text. */
+const writtenForms = (secret: string): string[] => [secret, encodeURIComponent(secret), JSON.stringify(secret).slice(1, -1)];
+
 /** Longest first: when one secret starts with another, replacing the short one would leave the rest visible. */
-const usableSecrets = (secrets: readonly string[]): string[] =>
-  secrets.filter((secret) => secret.length >= MIN_SECRET_LENGTH).sort((a, b) => b.length - a.length);
+const usableSecrets = (secrets: readonly string[]): string[] => {
+  const long = secrets.filter((secret) => secret.length >= MIN_SECRET_LENGTH && secret.isWellFormed());
+  return [...new Set(long.flatMap(writtenForms))].sort((a, b) => b.length - a.length);
+};
 
 function redactText(text: string, secrets: readonly string[]): string {
   let out = text;
@@ -104,7 +109,7 @@ function redactWith(value: unknown, secrets: readonly string[]): unknown {
     ancestors.add(current);
     try {
       if (Array.isArray(current)) return current.map(visit);
-      if (current instanceof Map) return visit(Object.fromEntries(current));
+      if (current instanceof Map || current instanceof Headers) return visit(Object.fromEntries(current));
       if (current instanceof Set) return [...current].map(visit);
 
       const entries = Object.entries(current);

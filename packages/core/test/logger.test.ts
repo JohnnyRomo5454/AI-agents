@@ -68,6 +68,13 @@ describe("createLogger", () => {
     expect(lines[0]).not.toContain("second-part");
   });
 
+  it("hides a known secret inside a URL and inside JSON text, where it is written in another way", () => {
+    const secret = 'pa ss/w"ord+1234';
+    const { logger, lines } = setup({ secrets: [secret] });
+    logger.info("a", { url: `https://x.test/${encodeURIComponent(secret)}`, body: JSON.stringify({ x: secret }) });
+    expect(lines[0]).not.toMatch(/ord(\+|%2B)1234/);
+  });
+
   it("still writes the line when the data cannot be read", () => {
     const { logger, last } = setup();
     const broken = {
@@ -162,6 +169,11 @@ describe("redact: shapes", () => {
     const loop: Record<string, unknown> = { first: shared, second: shared };
     loop.self = loop;
     expect(redact(loop)).toEqual({ first: { a: 1 }, second: { a: 1 }, self: "[Circular]" });
+  });
+
+  it("shows headers, without their secrets", () => {
+    const headers = new Headers({ authorization: "abc", "content-type": "text/plain" });
+    expect(redact({ headers })).toEqual({ headers: { authorization: "[REDACTED]", "content-type": "text/plain" } });
   });
 
   it("handles dates, bigint, maps, sets, URLs and bytes", () => {

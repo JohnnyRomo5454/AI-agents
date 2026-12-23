@@ -31,10 +31,10 @@ describe("text", () => {
 
 describe("opt-out", () => {
   it("recognizes opt-outs, and does not confuse them with normal sentences", () => {
-    for (const text of ["STOP", "Unsubscribe please", "Por favor no me escriban más", "baja", "Please stop."]) {
+    for (const text of ["STOP", "Unsubscribe please", "Por favor no me escriban más", "baja", "Please stop.", "Quiero darme de baja", "dar de baja mi correo"]) {
       expect(isOptOut(text), text).toBe(true);
     }
-    for (const text of ["Can you stop by tomorrow?", "Cancelar", "Sí, me interesa", "The roof will not stop leaking", ""]) {
+    for (const text of ["Quiero dar de baja mi cita del martes", "Can you stop by tomorrow?", "Cancelar", "Sí, me interesa", "The roof will not stop leaking", ""]) {
       expect(isOptOut(text), text).toBe(false);
     }
   });
