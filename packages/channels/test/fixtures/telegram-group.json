@@ -1,0 +1,18 @@
+{
+  "update_id": 1005,
+  "message": {
+    "message_id": 9,
+    "from": {
+      "id": 5550142,
+      "is_bot": false,
+      "first_name": "Laura",
+      "last_name": "Ficticia"
+    },
+    "chat": {
+      "id": -100,
+      "type": "group"
+    },
+    "date": 1767607200,
+    "text": "Hi all"
+  }
+}

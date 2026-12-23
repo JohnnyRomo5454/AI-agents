@@ -1,0 +1,17 @@
+{
+  "name": "@ai-agents/channels",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Where messages come in and go out: web, WhatsApp and Telegram, with a fake version of each one.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/index.ts"
+  },
+  "dependencies": {
+    "@ai-agents/contracts": "*",
+    "@ai-agents/core": "*",
+    "zod": "^4.6.7"
+  }
+}

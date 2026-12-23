@@ -1,0 +1,27 @@
+{
+  "update_id": 1003,
+  "message": {
+    "message_id": 1003,
+    "from": {
+      "id": 5550142,
+      "is_bot": false,
+      "first_name": "Laura",
+      "last_name": "Ficticia"
+    },
+    "chat": {
+      "id": 5550142,
+      "first_name": "Laura",
+      "last_name": "Ficticia",
+      "type": "private"
+    },
+    "date": 1767607200,
+    "photo": [
+      {
+        "file_id": "x",
+        "width": 10,
+        "height": 10
+      }
+    ],
+    "caption": "Look at this"
+  }
+}

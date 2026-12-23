@@ -1,0 +1,79 @@
+{
+  "object": "whatsapp_business_account",
+  "entry": [
+    {
+      "id": "200000000000002",
+      "changes": [
+        {
+          "field": "messages",
+          "value": {
+            "messaging_product": "whatsapp",
+            "metadata": {
+              "display_phone_number": "15125550100",
+              "phone_number_id": "100000000000001"
+            },
+            "contacts": [
+              {
+                "profile": {
+                  "name": "Laura Ficticia"
+                },
+                "wa_id": "15125550142"
+              }
+            ],
+            "messages": [
+              {
+                "from": "15125550142",
+                "id": "wamid.FIXTURE_3",
+                "timestamp": "1767607200",
+                "type": "audio",
+                "audio": {
+                  "id": "1",
+                  "mime_type": "audio/ogg"
+                }
+              },
+              {
+                "from": "15125550142",
+                "id": "wamid.FIXTURE_4",
+                "timestamp": "1767607200",
+                "type": "image",
+                "image": {
+                  "id": "2",
+                  "caption": "Look at this"
+                }
+              },
+              {
+                "from": "15125550142",
+                "id": "wamid.FIXTURE_5",
+                "timestamp": "1767607200",
+                "type": "location",
+                "location": {
+                  "latitude": 30.27,
+                  "longitude": -97.74
+                }
+              },
+              {
+                "from": "15125550142",
+                "id": "wamid.FIXTURE_6",
+                "timestamp": "1767607200",
+                "type": "reaction",
+                "reaction": {
+                  "message_id": "wamid.x",
+                  "emoji": "👍"
+                }
+              },
+              {
+                "id": "broken"
+              },
+              {
+                "from": "15125550142",
+                "id": "wamid.FIXTURE_7",
+                "timestamp": "1767607200",
+                "type": "a_new_kind"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

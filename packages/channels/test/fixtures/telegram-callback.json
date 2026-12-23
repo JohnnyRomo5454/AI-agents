@@ -1,0 +1,23 @@
+{
+  "update_id": 1004,
+  "callback_query": {
+    "id": "900",
+    "from": {
+      "id": 5550142,
+      "is_bot": false,
+      "first_name": "Laura",
+      "last_name": "Ficticia"
+    },
+    "data": "Yes",
+    "message": {
+      "message_id": 5,
+      "chat": {
+        "id": 5550142,
+        "first_name": "Laura",
+        "last_name": "Ficticia",
+        "type": "private"
+      },
+      "date": 1767607200
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "update_id": 1001,
+  "message": {
+    "message_id": 1001,
+    "from": {
+      "id": 5550142,
+      "is_bot": false,
+      "first_name": "Laura",
+      "last_name": "Ficticia"
+    },
+    "chat": {
+      "id": 5550142,
+      "first_name": "Laura",
+      "last_name": "Ficticia",
+      "type": "private"
+    },
+    "date": 1767607200,
+    "text": "How much is the oven cleaning?"
+  }
+}
