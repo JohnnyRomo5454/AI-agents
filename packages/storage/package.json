@@ -1,0 +1,25 @@
+{
+  "name": "@ai-agents/storage",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Postgres for many clients: isolated data, a job queue that survives crashes, traces and budgets.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "demo": "node demo/demo.ts"
+  },
+  "dependencies": {
+    "@ai-agents/contracts": "*",
+    "@ai-agents/core": "*",
+    "@electric-sql/pglite": "^0.6.4",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@ai-agents/agent-engine": "*",
+    "@types/pg": "^8.23.1"
+  }
+}

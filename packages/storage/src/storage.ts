@@ -1,0 +1,169 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+import {
+  AppError,
+  type ActionLedger,
+  type ApprovalStore,
+  type Clock,
+  type ReserveBudget,
+  type Storage,
+  type TenantId,
+  type TenantStore,
+  type TraceSink,
+} from "@ai-agents/contracts";
+import { toAppError, type IdGenerator, type Logger } from "@ai-agents/core";
+import { z } from "zod";
+import { agentsOf, type BlueprintCatalog } from "./agents.ts";
+import { conversationsOf, historyOf, messagesOf } from "./conversations.ts";
+import type { Database, Sql } from "./database.ts";
+import { documentsOf } from "./documents.ts";
+import { jobsOf } from "./jobs.ts";
+import { cleanTenant, privacyOf, type Cleaned } from "./privacy.ts";
+import { actionsOf, approvalsIn, budgetIn, costsOf, ledgerIn, traceIn } from "./run-memory.ts";
+import { nowOf, tenantOf, type Tenant } from "./tenant.ts";
+
+export interface StorageOptions {
+  db: Database;
+  clock: Clock;
+  ids: IdGenerator;
+  logger: Logger;
+  catalog: BlueprintCatalog;
+}
+
+const tenantIdSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/);
+
+const settingsSchema = z.object({
+  name: z.string().trim().min(1).max(200),
+  /** What its agents can spend per UTC day. */
+  dailyBudgetUsd: z.number().min(0).max(100_000),
+  /** Older conversations and documents are deleted. null keeps everything. */
+  retentionDays: z.int().min(1).max(3650).nullable(),
+});
+
+export type TenantSettings = z.infer<typeof settingsSchema>;
+
+interface Scope {
+  tenantId: TenantId;
+  /** Its transaction is still open. */
+  isOpen: boolean;
+}
+
+/** The tenant that the current code works for. It follows the calls, also through `await`. */
+const scope = new AsyncLocalStorage<Scope>();
+
+export class PostgresStorage implements Storage {
+  /** What the agent engine needs somebody to remember. Each call is its own transaction. */
+  readonly approvals: ApprovalStore;
+  readonly ledger: ActionLedger;
+  readonly reserveBudget: ReserveBudget;
+  readonly trace: TraceSink;
+  readonly #options: StorageOptions;
+
+  constructor(options: StorageOptions) {
+    this.#options = options;
+    const run = <T>(tenantId: TenantId, work: (tenant: Tenant) => Promise<T>): Promise<T> => this.#run(tenantId, work);
+    this.approvals = approvalsIn(run);
+    this.ledger = ledgerIn(run);
+    this.reserveBudget = budgetIn(run);
+    this.trace = traceIn(run);
+  }
+
+  forTenant<T>(tenantId: TenantId, work: (store: TenantStore) => Promise<T>): Promise<T> {
+    return this.#run(tenantId, (tenant) =>
+      work({
+        agents: agentsOf(tenant, this.#options.catalog),
+        conversations: conversationsOf(tenant),
+        messages: messagesOf(tenant),
+        history: historyOf(tenant),
+        actions: actionsOf(tenant),
+        documents: documentsOf(tenant),
+        jobs: jobsOf(tenant),
+        costs: costsOf(tenant),
+        privacy: privacyOf(tenant),
+      }),
+    );
+  }
+
+  /** Creates the tenant, or changes its settings. */
+  async saveTenant(tenantId: TenantId, settings: TenantSettings): Promise<void> {
+    const parsed = settingsSchema.safeParse(settings);
+    if (!parsed.success) throw new AppError("invalid_input", `The tenant is not valid. ${z.prettifyError(parsed.error)}`);
+    const { name, dailyBudgetUsd, retentionDays } = parsed.data;
+    await this.#run(tenantId, (tenant) =>
+      tenant.query(
+        `insert into tenants (tenant_id, name, daily_budget_usd, retention_days, created_at)
+         values ($1, $2, $3::numeric, $4::int, $5::timestamptz)
+         on conflict (tenant_id) do update set
+           name = excluded.name, daily_budget_usd = excluded.daily_budget_usd, retention_days = excluded.retention_days`,
+        name,
+        String(dailyBudgetUsd),
+        retentionDays,
+        nowOf(tenant),
+      ),
+    );
+  }
+
+  getTenant(tenantId: TenantId): Promise<TenantSettings | null> {
+    return this.#run(tenantId, async (tenant) => {
+      const { rows } = await tenant.query<TenantSettings>(
+        `select name, daily_budget_usd::float8 as "dailyBudgetUsd", retention_days as "retentionDays" from tenants where tenant_id = $1`,
+      );
+      return rows[0] ?? null;
+    });
+  }
+
+  /** Deletes what is too old, tenant by tenant. For a daily task: running it twice does no harm. */
+  async cleanUp(): Promise<Cleaned> {
+    const total: Cleaned = { conversations: 0, documents: 0, jobs: 0 };
+    const tenants = await this.forWorker((sql) => sql.query<{ tenant_id: string }>("select tenant_id from tenants order by tenant_id"));
+    for (const { tenant_id } of tenants.rows) {
+      const tenantId = tenant_id as TenantId;
+      try {
+        const cleaned = await cleanTenant((work) => this.#run(tenantId, work));
+        total.conversations += cleaned.conversations;
+        total.documents += cleaned.documents;
+        total.jobs += cleaned.jobs;
+      } catch (error) {
+        // One tenant never stops the others.
+        this.#options.logger.error("Old data could not be deleted", { tenantId, error: toAppError(error) });
+      }
+    }
+    return total;
+  }
+
+  /** Code called from `work` can only open transactions of this tenant. The worker runs every job inside it. */
+  insideTenant<T>(tenantId: TenantId, work: () => Promise<T>): Promise<T> {
+    return scope.run({ tenantId, isOpen: false }, work);
+  }
+
+  /** Only for the job worker: a role that sees the jobs of every tenant and nothing else. */
+  forWorker<T>(work: (sql: Sql) => Promise<T>): Promise<T> {
+    return this.#options.db.transaction(async (sql) => {
+      await sql.query("select set_config('role', 'ai_agents_worker', true)");
+      return work(sql);
+    });
+  }
+
+  async #run<T>(tenantId: TenantId, work: (tenant: Tenant) => Promise<T>): Promise<T> {
+    if (!tenantIdSchema.safeParse(tenantId).success) throw new AppError("invalid_input", "The tenant id is not valid");
+    const outer = scope.getStore();
+    if (outer !== undefined && outer.tenantId !== tenantId) {
+      throw new AppError("forbidden", "This code works for another tenant");
+    }
+    // It would wait for a second connection while holding the first one, and with one connection, forever.
+    if (outer?.isOpen) throw new AppError("internal", "A transaction is already open here: use its store instead of opening another");
+
+    const { db, clock, ids } = this.#options;
+    const inner: Scope = { tenantId, isOpen: true };
+    return scope.run(inner, async () => {
+      try {
+        return await db.transaction(async (sql) => {
+          // Both last until the end of the transaction, so nothing stays in a connection that others will use.
+          await sql.query("select set_config('role', 'ai_agents_app', true), set_config('app.tenant_id', $1, true)", [tenantId]);
+          return work(tenantOf({ id: tenantId, sql, clock, newId: ids }));
+        });
+      } finally {
+        inner.isOpen = false;
+      }
+    });
+  }
+}
