@@ -2,6 +2,7 @@ export * from "./common.ts";
 export * from "./model.ts";
 export * from "./agent.ts";
 export * from "./run-memory.ts";
+export * from "./guard.ts";
 export * from "./conversation.ts";
 export * from "./channel.ts";
 export * from "./knowledge.ts";
