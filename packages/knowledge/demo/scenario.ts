@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { env } from "node:process";
 import type { EmbeddingProvider, TenantId } from "@ai-agents/contracts";
 import { Alerts, createLogger, ManualClock, sequentialIds, type ModelPrices } from "@ai-agents/core";
 import { MockEmbeddings } from "@ai-agents/models";
@@ -6,9 +7,11 @@ import { migrate, openPglite, PostgresJobWorker, PostgresStorage } from "@ai-age
 import { z } from "zod";
 import { Knowledge, type Tunings } from "../src/index.ts";
 
-/** Bright Home, with its documents loaded in a database in memory. For the demo, the score and the tests. */
+/** A business with its documents loaded in a database in memory. For the demo, the score and the tests. */
 
-const HOME = new URL("../../../scenarios/bright-home/", import.meta.url);
+/** Another folder of `scenarios` with the same files: the documents and the questions of a client. */
+export const SCENARIO = env.SCENARIO ?? "bright-home";
+export const HOME = new URL(`${SCENARIO}/`, new URL("../../../scenarios/", import.meta.url));
 const readJson = (name: string): unknown => JSON.parse(readFileSync(new URL(name, HOME), "utf8"));
 
 const documentSchema = z.strictObject({
@@ -38,19 +41,21 @@ export const documents = z.array(documentSchema).parse(readJson("documents.json"
 export const questions = z.array(questionSchema).parse(readJson("questions.json"));
 export const contentOf = (file: string): Uint8Array => new Uint8Array(readFileSync(new URL(`documents/${file}`, HOME)));
 
-/** Invented, as the model is. */
-const mock = new MockEmbeddings();
-export const prices: ModelPrices = { [mock.model]: { input: 0.02, cachedInput: 0.02, output: 0 } };
+/** To measure a real model, change it here, with its price. This one is a mock, and its price is invented. */
+export const embeddings: EmbeddingProvider = new MockEmbeddings();
+const prices: ModelPrices = { [embeddings.model]: { input: 0.02, cachedInput: 0.02, output: 0 } };
 export const tunings = readJson("search-tuning.json") as Tunings;
 
-/** When the questions are asked: after the old price list expired. */
-export const TODAY = "2026-03-02T15:00:00Z";
+const DAY = 24 * 60 * 60_000;
+/** The questions are asked the day after the last document arrived. */
+const lastUpload = Math.max(...documents.map(({ uploadedAt }) => Date.parse(uploadedAt)));
+const TODAY = new Date(lastUpload + DAY).toISOString();
 export const COLLECTIONS = ["public"];
 
-export async function openBrightHome(options: { embeddings?: EmbeddingProvider; prices?: ModelPrices; tunings?: Tunings; log?: (line: string) => void } = {}) {
+export async function openBrightHome(options: { tunings?: Tunings } = {}) {
   const clock = new ManualClock("2024-01-01T00:00:00Z");
   const goTo = (time: string): void => clock.advance(new Date(time).getTime() - clock.now().getTime());
-  const logger = createLogger({ level: "warn", sink: options.log ?? (() => undefined) });
+  const logger = createLogger({ level: "warn", sink: () => undefined });
   const db = await openPglite();
   await migrate(db);
   const storage = new PostgresStorage({ db, clock, ids: sequentialIds(), logger, catalog: { tools: ["search_knowledge"] } });
@@ -59,9 +64,9 @@ export async function openBrightHome(options: { embeddings?: EmbeddingProvider; 
 
   const knowledge = new Knowledge({
     storage,
-    embeddings: [options.embeddings ?? mock],
+    embeddings: [embeddings],
     tunings: options.tunings ?? tunings,
-    prices: options.prices ?? prices,
+    prices,
     reserveBudget: storage.reserveBudget,
     clock,
     logger,

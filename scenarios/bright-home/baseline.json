@@ -1,5 +1,5 @@
 {
-  "about": "Written by `npm run knowledge:score -- --save`. Of a fake vector model: it says nothing about a real one.",
+  "about": "Written by \"npm run knowledge:score -- --save\". Of a fake vector model: it says nothing about a real one",
   "model": "mock-ngrams-256",
   "passed": {
     "first": 36,

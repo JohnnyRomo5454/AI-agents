@@ -17,6 +17,10 @@ erDiagram
   conversations |o--o{ documents : "arrived in"
   tenants ||--o{ jobs : has
   tenants ||--o{ documents : has
+  tenants ||--o{ knowledge_documents : "what agents know"
+  knowledge_documents ||--|{ knowledge_versions : "the one that answers, and the next"
+  knowledge_versions ||--o{ knowledge_chunks : "cut in"
+  knowledge_chunks ||--o{ knowledge_vectors : "one per model"
   tenants ||--o{ costs : "what was spent"
   tenants ||--o{ daily_spending : "what is left today"
 
@@ -26,10 +30,14 @@ erDiagram
   messages { text external_id "unique per tenant and channel" }
   history { text key "one entry per run" }
   actions { text key "idempotency key" jsonb outcome "empty: in doubt" }
+  knowledge_documents { int live_version "changes in one step" }
+  knowledge_versions { text status "queued, processing, ready, failed" timestamptz valid_until "then it stops answering" }
   jobs { text concurrency_key "one at a time" text dedupe_key "same key, same job" int claim "who can close it" }
 ```
 
 `tenant_id` is in every table, in every foreign key and first in every index. The diagram leaves it out.
+
+`documents` are the files that a customer sends, such as an invoice. `knowledge_documents` are the ones of the business, that agents answer with: [Knowledge](knowledge.md). An agent can only use collections that have some document.
 
 `messages` has what a person reads in the inbox. `history` has the same talk as the model reads it, with the tool calls and their results.
 
@@ -87,13 +95,14 @@ Leases compare the clocks of the servers: they must be synchronized, as any serv
 - `privacy.eraseCustomer` deletes the conversations of a person in a channel, and everything that belongs to them. What arrives later for those conversations finds nothing to attach to, and fails.
 - `cleanUp`, for a daily task, deletes the conversations and documents older than the days of each tenant, and the jobs that ended more than 30 days ago. After that, the `dedupeKey` of a deleted job can be used again.
 - A job or a document without `conversationId` cannot be linked to a person. Whoever creates it must fill it in when there is one.
+- The documents of the business are not of any person: they stay until `knowledge.remove`, which deletes them with their fragments and vectors. Do not upload there data of customers.
 - Copies of the database keep what was deleted until they expire.
 
 ## Migrations
 
 Numbered SQL files, applied in order and in one transaction: if one fails, nothing changes. Several processes can start at once. There is no way back: a mistake is corrected with a new file, and a file that was already applied cannot change.
 
-They need a user who owns the database and can create roles. Nothing else needs an administrator. Use Postgres 16 or newer: before it, that user would also see the jobs of every tenant when it connects by hand, because older versions cannot separate being a member of a role from having its permissions.
+They need a user who owns the database and can create roles. The extension [pgvector](https://github.com/pgvector/pgvector) must be installed in the server, and only an administrator can activate it: if that user is not one, run `create extension vector` as the administrator before the migrations. Nothing else needs an administrator. Use Postgres 16 or newer: before it, that user would also see the jobs of every tenant when it connects by hand, because older versions cannot separate being a member of a role from having its permissions.
 
 ## Running it
 

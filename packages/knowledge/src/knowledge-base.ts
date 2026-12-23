@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import {
   AppError,
   type Chunk,
-  type ChunkMatch,
   type Clock,
   type EmbeddingProvider,
   type Job,
@@ -21,8 +20,8 @@ import {
 import { abortError, cleanText, costUsd, priceOf, toAppError, type Logger, type ModelPrices } from "@ai-agents/core";
 import { z } from "zod";
 import { toPieces } from "./chunk.ts";
-import { completeQuestion, type CompleteQuestion } from "./follow-up.ts";
-import { toResult } from "./rank.ts";
+import { completeQuestion } from "./follow-up.ts";
+import { toCandidates, toResult, type Candidate } from "./rank.ts";
 import { DEFAULT_LIMITS, type ReadLimits } from "./read/blocks.ts";
 import { readInThread } from "./read/in-thread.ts";
 import { tuningSchema, type SearchTuning, type Tunings } from "./tuning.ts";
@@ -55,11 +54,14 @@ const CHARS_PER_TOKEN = 3;
 const DEFAULT_ATTEMPTS = 5;
 const TRY_AGAIN = "It could not be processed. Upload it again, and if it goes on, ask for help";
 
+/** All of them, or it does not compile. */
+const TYPES = { pdf: "pdf", docx: "docx", markdown: "markdown", html: "html", text: "text", csv: "csv", faq: "faq" } as const satisfies { [T in SourceType]: T };
+
 const filled = (max: number) => z.string().transform(cleanText).pipe(z.string().min(1).max(max));
 const inputSchema = z.object({
   collection: filled(100),
   title: filled(200),
-  type: z.enum(["pdf", "docx", "markdown", "html", "text", "csv", "faq"] satisfies SourceType[]),
+  type: z.enum(TYPES),
   content: z.instanceof(Uint8Array),
   validUntil: z.iso.datetime({ offset: true }).optional(),
 });
@@ -131,8 +133,8 @@ export class Knowledge implements KnowledgeBase {
   async search(request: SearchRequest): Promise<SearchResult> {
     const limit = request.limit ?? DEFAULT_HITS;
     if (!Number.isInteger(limit) || limit < 1 || limit > MAX_HITS) throw new AppError("invalid_input", `The limit goes from 1 to ${MAX_HITS}`);
-    const { question, tuning, matches } = await this.findMatches(request);
-    const result = toResult(matches, { words: question.words, tuning, limit });
+    const { candidates, tuning } = await this.findCandidates(request);
+    const result = toResult(candidates, { tuning, limit });
     for (const { citation, contradictedBy } of result.hits) {
       if (contradictedBy === undefined) continue;
       this.#options.logger
@@ -143,16 +145,12 @@ export class Knowledge implements KnowledgeBase {
   }
 
   /** Everything that both searches found, before deciding if it is good enough. To measure and adjust the search. */
-  async findMatches({ tenantId, query, context = [], collections }: Omit<SearchRequest, "limit">): Promise<{
-    question: CompleteQuestion;
-    tuning: SearchTuning;
-    matches: ChunkMatch[];
-  }> {
+  async findCandidates({ tenantId, query, context = [], collections }: Omit<SearchRequest, "limit">): Promise<{ candidates: Candidate[]; tuning: SearchTuning }> {
     const question = completeQuestion(cleanText(query).slice(0, MAX_QUESTION_CHARS), context.map((text) => cleanText(text).slice(0, MAX_QUESTION_CHARS)));
     if (question.text === "") throw new AppError("invalid_input", "The question is empty");
     const provider = await this.#activeProvider(tenantId);
     const tuning = this.#tuningOf(provider.model);
-    if (collections.length === 0) return { question, tuning, matches: [] };
+    if (collections.length === 0) return { candidates: [], tuning };
 
     const { vectors, costUsd: cost } = await this.#embed(tenantId, provider, [question.text], "query");
     const [vector = []] = vectors;
@@ -161,7 +159,7 @@ export class Knowledge implements KnowledgeBase {
       await costs.add(this.#costEntry(provider, cost));
       return knowledge.search({ collections, model, vector, words: question.words, limit: CANDIDATES });
     });
-    return { question, tuning, matches };
+    return { candidates: toCandidates(matches, question.words), tuning };
   }
 
   #tuningOf(model: string): SearchTuning {

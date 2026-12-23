@@ -1,7 +1,8 @@
 import type { ChunkMatch, TenantId } from "@ai-agents/contracts";
 import { beforeAll, describe, expect, it } from "vitest";
-import { rank, scoreOf, toResult, type SearchTuning } from "../src/index.ts";
-import { bestStatement, contradicts, quoteOf } from "../src/statements.ts";
+import { scoreOf, toResult, type SearchTuning } from "../src/index.ts";
+import { toCandidates } from "../src/rank.ts";
+import { bestStatement, claimOf, contradicts, quoteOf } from "../src/statements.ts";
 import { useKnowledge } from "./helpers.ts";
 
 const t = useKnowledge();
@@ -115,7 +116,7 @@ describe("two documents that say different things", () => {
     ["Day: Monday | Hours: 8:00 to 18:00", "Day: Saturday | Hours: 9:00 to 14:00", false],
     ["We open every day", "We never open", false],
   ])("%s / %s: %s", (a, b, expected) => {
-    expect([contradicts(a, b), contradicts(b, a)]).toEqual([expected, expected]);
+    expect([contradicts(claimOf(a), claimOf(b)), contradicts(claimOf(b), claimOf(a))]).toEqual([expected, expected]);
   });
 });
 
@@ -206,7 +207,7 @@ describe("pieces of a search", () => {
   });
 
   it("what both searches find goes before what only one puts first", () => {
-    const ranked = rank([match("vector", "", { vectorRank: 1 }), match("words", "", { wordRank: 1 }), match("both", "", { vectorRank: 5, wordRank: 4 })], tuning);
+    const ranked = toCandidates([match("vector", "", { vectorRank: 1 }), match("words", "", { wordRank: 1 }), match("both", "", { vectorRank: 5, wordRank: 4 })], []);
     expect(ranked.map(({ match: { title } }) => title)).toEqual(["both", "vector", "words"]);
   });
 
@@ -217,10 +218,11 @@ describe("pieces of a search", () => {
       match("newest", says(24), { vectorRank: 3, coverage: 0, similarity: 0.6, updatedAt: "2026-02-01T00:00:00.000Z" }),
       match("newer", says(18), { vectorRank: 2, updatedAt: "2026-01-01T00:00:00.000Z" }),
     ];
-    const { hits } = toResult(matches, { words: [{ word: "cancel", weight: 1 }], tuning, limit: 5 });
+    const candidates = toCandidates(matches, [{ word: "cancel", weight: 1 }]);
+    const { hits } = toResult(candidates, { tuning, limit: 5 });
     expect(hits.map(({ citation, contradictedBy }) => [citation.title, contradictedBy?.title])).toEqual([["newest", undefined], ["old", "newest"], ["newer", "newest"]]);
     // On its own, it is not good enough to answer.
-    expect(toResult(matches.slice(1, 2), { words: [], tuning, limit: 5 })).toEqual({ hits: [], answerable: false });
+    expect(toResult(toCandidates(matches.slice(1, 2), []), { tuning, limit: 5 })).toEqual({ hits: [], answerable: false });
   });
 
   it("the score has the same scale with a model whose texts all look alike", () => {

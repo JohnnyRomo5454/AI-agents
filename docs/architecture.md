@@ -49,7 +49,9 @@ agents/
   document-reader/ Agent 3: turns documents into data
 apps/
   server/  widget/  panel/
-docs/  scenarios/  trabajo/
+scenarios/
+  bright-home/   An invented business: its documents, 60 questions and their score
+docs/  trabajo/
 ```
 
 ## Dependency rule
@@ -80,7 +82,7 @@ The web channel follows the same steps, but the client also receives the events 
 | More clients | One more tenant, isolated by row-level security | No |
 | More agents | One more blueprint | No |
 | More messages | More server and worker processes: they share nothing in memory | No |
-| More documents | Vector index per embedding model; partition by tenant from about one million chunks | A migration |
+| More documents | Each search compares only the fragments of its client: about 120 ms with 10,000 of them. A client with many more needs its own vector index | A migration |
 | Another model, channel or CRM | One adapter that passes the contract tests | One folder |
 | Another document type | One `DocumentDefinition` | One file |
 

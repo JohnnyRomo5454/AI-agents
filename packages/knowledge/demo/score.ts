@@ -1,27 +1,27 @@
 /**
- * Asks the 60 questions of Bright Home and counts how many times the search is right.
+ * Asks the questions of `scenarios/bright-home` and counts how many times the search is right.
  *
  *   npm run knowledge:score                  compares with the baseline, and fails when something got worse
  *   npm run knowledge:score -- --save        writes the new baseline
  *   npm run knowledge:score -- --calibrate   measures the numbers of `search-tuning.json` for this model
+ *
+ * With SCENARIO=other-folder, it does it with the documents and the questions of `scenarios/other-folder`.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { argv, exit } from "node:process";
-import type { ChunkMatch, SearchResult } from "@ai-agents/contracts";
+import type { SearchResult } from "@ai-agents/contracts";
 import { fold } from "@ai-agents/core";
 import { z } from "zod";
-import { toResult, type SearchTuning } from "../src/index.ts";
-import { COLLECTIONS, openBrightHome, questions, tunings, type Question } from "./scenario.ts";
+import { toResult, type Candidate, type SearchTuning } from "../src/index.ts";
+import { COLLECTIONS, embeddings, HOME, openBrightHome, questions, SCENARIO, tunings, type Question } from "./scenario.ts";
 
-const FILES = new URL("../../../scenarios/bright-home/", import.meta.url);
-const BASELINE = new URL("baseline.json", FILES);
-const TUNING = new URL("search-tuning.json", FILES);
+const BASELINE = new URL("baseline.json", HOME);
+const TUNING = new URL("search-tuning.json", HOME);
 const LIMIT = 6;
 
 interface Asked {
   question: Question;
-  words: readonly { word: string; weight: number }[];
-  matches: readonly ChunkMatch[];
+  candidates: readonly Candidate[];
 }
 
 const has = (text: string, { expect = [] }: Question): boolean => expect.every((part) => fold(text).includes(fold(part)));
@@ -45,8 +45,8 @@ function check(question: Question, { hits, answerable }: SearchResult): Partial<
   return { first: right[0] ?? false, topThree: right.slice(0, 3).includes(true), quoted: (right[0] ?? false) && has(quote, question) };
 }
 
-const ask = ({ question, words, matches }: Asked, tuning: SearchTuning): Partial<Record<Check, boolean>> =>
-  check(question, toResult(matches, { words, tuning, limit: LIMIT }));
+const ask = ({ question, candidates }: Asked, tuning: SearchTuning): Partial<Record<Check, boolean>> =>
+  check(question, toResult(candidates, { tuning, limit: LIMIT }));
 
 // ---------------------------------------------------------------- calibration
 
@@ -64,7 +64,7 @@ function success(asked: readonly Asked[], tuning: SearchTuning): number {
 function calibrate(asked: readonly Asked[]): SearchTuning {
   const similarities = asked
     .filter(({ question }) => question.documents.length > 0)
-    .flatMap(({ question, matches }) => matches.map(({ title, chunk, similarity }) => ({ similarity, isRight: isRight(question, { title, text: chunk.text }) })));
+    .flatMap(({ question, candidates }) => candidates.map(({ match: { title, chunk, similarity } }) => ({ similarity, isRight: isRight(question, { title, text: chunk.text }) })));
   const of = (right: boolean): number[] => similarities.filter((one) => one.isRight === right).map(({ similarity }) => similarity);
   const scale = { unrelated: round(median(of(false))), related: round(median(of(true))) };
 
@@ -106,33 +106,34 @@ const NAMES = Object.keys(CHECKS) as Check[];
 const percent = (value: number): string => `${Math.round(value * 100)}%`;
 
 async function main(): Promise<number> {
-  const { db, knowledge, storage, tenantId } = await openBrightHome();
-  const model = await storage.forTenant(tenantId, (store) => store.knowledge.activeModel(""));
+  const { model } = embeddings;
+  const isCalibrating = argv.includes("--calibrate");
+  const tuning = tunings[model] ?? (isCalibrating ? { unrelated: 0, related: 1, vectorWeight: 0.5, threshold: 0 } : undefined);
+  if (tuning === undefined) throw new Error(`Run it first with --calibrate: there are no numbers for the model ${model}`);
+  const { db, knowledge, tenantId } = await openBrightHome({ tunings: { [model]: tuning } });
   const asked: Asked[] = [];
   for (const question of questions) {
-    const found = await knowledge.findMatches({ tenantId, query: question.question, context: question.context ?? [], collections: COLLECTIONS });
-    asked.push({ question, words: found.question.words, matches: found.matches });
+    const { candidates } = await knowledge.findCandidates({ tenantId, query: question.question, context: question.context ?? [], collections: COLLECTIONS });
+    asked.push({ question, candidates });
   }
   await db.close();
 
-  if (argv.includes("--calibrate")) {
-    const tuning = calibrate(asked);
-    writeFileSync(TUNING, `${JSON.stringify({ ...tunings, [model]: tuning }, null, 2)}\n`);
-    console.log(`Measured for ${model}: ${JSON.stringify(tuning)}`);
-    console.log(`Right with these questions: ${percent(success(asked, tuning))}. With questions it had not seen: ${percent(crossValidate(asked))}`);
+  if (isCalibrating) {
+    const measured = calibrate(asked);
+    writeFileSync(TUNING, `${JSON.stringify({ ...tunings, [model]: measured }, null, 2)}\n`);
+    console.log(`Measured for ${model}: ${JSON.stringify(measured)}`);
+    console.log(`Right with these questions: ${percent(success(asked, measured))}. With questions it had not seen: ${percent(crossValidate(asked))}`);
     console.log("Saved in search-tuning.json. Now run it with --save.");
     return 0;
   }
 
-  const tuning = tunings[model];
-  if (tuning === undefined) throw new Error(`Calibrate the search for ${model} first`);
   const results = asked.map((one) => ({ id: one.question.id, checks: ask(one, tuning) }));
   const failed = Object.fromEntries(NAMES.map((name) => [name, results.filter(({ checks }) => checks[name] === false).map(({ id }) => id)])) as Record<Check, string[]>;
   const passed = Object.fromEntries(NAMES.map((name) => [name, results.filter(({ checks }) => checks[name] === true).length])) as Record<Check, number>;
 
   const before: Baseline | undefined = existsSync(BASELINE) ? baselineSchema.parse(JSON.parse(readFileSync(BASELINE, "utf8"))) : undefined;
-  console.log(`Bright Home: ${questions.length} questions, with the vector model "${model}"`);
-  console.log("It is a fake model that compares letters. These numbers prove that the search works, not how good it is with a real one.\n");
+  console.log(`${SCENARIO}: ${questions.length} questions, with the vector model "${model}"`);
+  console.log(embeddings.name === "mock" ? "It is a fake model that compares letters. These numbers prove that the search works, not how good it is with a real one.\n" : "");
   for (const name of NAMES) {
     const total = passed[name] + failed[name].length;
     const change = before === undefined || before.passed[name] === passed[name] ? "" : `   it was ${before.passed[name]}`;
@@ -141,7 +142,7 @@ async function main(): Promise<number> {
   for (const name of NAMES) if (failed[name].length > 0) console.log(`\nFailed "${CHECKS[name]}": ${failed[name].join(", ")}`);
 
   if (argv.includes("--save")) {
-    const baseline: Baseline = { about: "Written by `npm run knowledge:score -- --save`. Of a fake vector model: it says nothing about a real one.", model, passed, failed };
+    const baseline: Baseline = { about: `Written by "npm run knowledge:score -- --save"${embeddings.name === "mock" ? ". Of a fake vector model: it says nothing about a real one" : ""}`, model, passed, failed };
     writeFileSync(BASELINE, `${JSON.stringify(baseline, null, 2)}\n`);
     console.log("\nSaved as the new baseline.");
     return 0;

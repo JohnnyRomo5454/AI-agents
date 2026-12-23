@@ -12,7 +12,7 @@ Three AI agents on one engine, designed to answer from the documents of a busine
 | **Phone receptionist** | Answers calls, books appointments and takes messages | 🔜 |
 | **Document reader** | Turns invoices and forms into checked data, and asks a person when in doubt | 🔜 |
 
-🚧 **In construction.** Today you can run the base that the agents will stand on: the engine that runs every agent, the database that keeps each client apart, the contracts, a mock model, and the automatic checks that keep them in order.
+🚧 **In construction.** Today you can run the base that the agents will stand on: the engine that runs every agent, the search that answers from the documents of a business, the database that keeps each client apart, a mock model, and the automatic checks that keep them in order.
 
 ## Try it (no accounts, no keys)
 
@@ -27,7 +27,9 @@ npm run demo
 
 An invented cleaning company attends its customers in English and Spanish. One asks for free times, books a visit, changes the time instead of confirming, confirms, and asks for a person. You see each event: the tools, the approval, the cost and the handoff. Everything is saved in a Postgres that runs inside Node, with nothing to install. Run only that part with `npm run demo:engine`.
 
-The other part, `npm run demo:storage`, puts two clients in one database, takes down a worker halfway through a job, and deletes everything about a person.
+`npm run demo:knowledge` loads 15 documents of that company in 7 formats and answers with the source of each answer. Some are traps: an old price, two policies that contradict each other, and a page with hidden instructions for the AI.
+
+`npm run demo:storage` puts two clients in one database, takes down a worker halfway through a job, and deletes everything about a person.
 
 The mock model follows rules. It proves that the code around it works, not how well a real model answers.
 
@@ -35,6 +37,7 @@ The mock model follows rules. It proves that the code around it works, not how w
 
 - **The model proposes, the code decides.** Permissions, approvals and limits live in code, never in a prompt.
 - **Nothing happens twice.** Two "yes" at once, a repeated delivery or a process that dies halfway do not book the same visit again. [How it works](docs/agent-engine.md#an-external-action-never-happens-twice), with [a test for each path](packages/agent-engine/test/approvals.test.ts).
+- **Sources cannot be invented.** The model cites by number, and the code turns it into the document, the page and the exact words, or removes it when no search gave it. Without a good enough result, the agent is told to say that it does not know. [How it works](docs/knowledge.md), with [tests](packages/knowledge/test/agent.test.ts).
 - **Each client sees only its own data.** The database itself enforces it, and [a test](packages/storage/test/isolation.test.ts) tries to cross the line through every method. [How it works](docs/data-model.md#how-each-client-is-isolated).
 - **An agent is configuration.** A new client is a row, and a new provider is one adapter that passes the [contract tests](packages/models/src/testing/model-contract.ts).
 - **Layers that cannot get tangled.** `contracts ← core ← packages ← agents ← apps`, and [the linter fails](tools/eslint/dependency-rule.ts) when an import breaks the order.
@@ -44,6 +47,7 @@ The mock model follows rules. It proves that the code around it works, not how w
 | [Architecture](docs/architecture.md) | The pieces, the life of a message, and what happens when it grows |
 | [Decisions](docs/decisions/README.md) | Why it is built this way, and what each choice costs |
 | [Agent engine](docs/agent-engine.md) | The loop, the approvals, the limits, and how to create a tool |
+| [Knowledge](docs/knowledge.md) | How documents are read and searched, how to add a format, and how to adjust it for a client |
 | [Data model](docs/data-model.md) | The tables, how clients are kept apart, the job queue, and how data is deleted |
 | [Models](packages/models/README.md) | The mock model, its limits, and how to add a provider |
 | [Security](SECURITY.md) | How to report a problem |
@@ -56,8 +60,11 @@ The mock model follows rules. It proves that the code around it works, not how w
 
 ```bash
 npm run check                 # types, lint and tests
+npm run knowledge:score       # 60 questions to the search, compared with the last result
 npm run new:package <name>    # a new package with the right structure
 ```
+
+The numbers of `knowledge:score` are of a **fake** vector model, which compares letters. They show when a change breaks the search, not how good it is with a real model.
 
 TypeScript runs directly on Node, with no build step.
 

@@ -41,6 +41,7 @@ Add it to the `ToolRegistry`, and its name to the `tools` of the blueprint. The 
 - `effect` decides how it runs. `read` tools run at the same time. `write` and `external` run one by one, in order.
 - Throw `AppError("conflict")`, `"invalid_input"`, `"not_found"` and the like only when **nothing was done**. In an `external` tool, a timeout or any other error means that nobody knows, and the conversation goes to a person.
 - Pass `idempotencyKey` to the other system.
+- `collections` and `customerMessages` say what this agent may read and what the customer wrote. They come from code, so the model cannot change them.
 
 ## Approvals
 
@@ -83,6 +84,16 @@ A person is called by code when the customer asks for one, when a sensitive topi
 
 The rules recognize common phrases in English and Spanish, not every possible one. The model covers the rest.
 
+## Citations
+
+A tool that reads documents calls `cite` with each source and gives its number to the model. The model writes `[1]`, and the engine does the rest:
+
+- The final `RunResult.citations` has only the sources that the text cites, with their number.
+- A number that no tool gave in this conversation is removed before the customer sees it, also while the text is being streamed, and it stays in the trace.
+- Each turn searches again: the numbers go on from the ones before and are never used twice.
+
+It checks that the source exists, not that the sentence says the same as the source. How the documents are searched is in [Knowledge](knowledge.md).
+
 ## Context
 
 `run.messages` is what each run adds to the history: save it with `history.append` and pass everything in the next one. The engine repairs calls without a result, keeps the latest turns whole, and replaces the older ones with a summary made by code. That summary travels as a message, never as an instruction.
@@ -95,4 +106,4 @@ Each model call, tool, approval, limit and handoff is a `TraceStep` with time, t
 
 ## What it does not do yet
 
-- It does not check the answer against its sources. That comes with `packages/guards` 🔜
+- It does not check that the answer says the same as its sources. That comes with `packages/guards` 🔜

@@ -1,5 +1,5 @@
 import type { ChunkMatch, SearchHit, SearchResult } from "@ai-agents/contracts";
-import { bestStatement, contradicts, quoteOf } from "./statements.ts";
+import { bestStatement, claimOf, contradicts, quoteOf, type Claim } from "./statements.ts";
 import { scoreOf, type SearchTuning } from "./tuning.ts";
 
 /** The usual constant of this formula: how much the first positions count above the next ones. */
@@ -9,36 +9,32 @@ const RRF = 60;
 const fused = ({ vectorRank, wordRank }: ChunkMatch): number =>
   (vectorRank === undefined ? 0 : 1 / (RRF + vectorRank)) + (wordRank === undefined ? 0 : 1 / (RRF + wordRank));
 
-interface Scored {
+/** What was found, best first, with what each one says about the question. The same for any tuning. */
+export interface Candidate {
   match: ChunkMatch;
-  score: number;
-}
-
-/** Best first. The position decides the order, and the score, whether it is good enough. */
-export function rank(matches: readonly ChunkMatch[], tuning: SearchTuning): Scored[] {
-  return matches
-    .map((match) => ({ match, score: scoreOf(match, tuning), position: fused(match) }))
-    .sort((a, b) => b.position - a.position || b.score - a.score)
-    .map(({ match, score }) => ({ match, score }));
-}
-
-interface Candidate extends Scored {
   says: string;
+  claim: Claim;
 }
 
-export function toResult(
-  matches: readonly ChunkMatch[],
-  options: { words: readonly { word: string; weight: number }[]; tuning: SearchTuning; limit: number },
-): SearchResult {
-  const { words, tuning, limit } = options;
-  const candidates = rank(matches, tuning).map((one): Candidate => ({ ...one, says: bestStatement(one.match.chunk.text, words) }));
-  const good = candidates.filter(({ score }) => score >= tuning.threshold);
+export function toCandidates(matches: readonly ChunkMatch[], words: readonly { word: string; weight: number }[]): Candidate[] {
+  return matches
+    // First in one search and second in the other is a frequent tie.
+    .toSorted((a, b) => fused(b) - fused(a) || b.similarity + b.coverage - a.similarity - a.coverage)
+    .map((match) => {
+      const says = bestStatement(match.chunk.text, words);
+      return { match, says, claim: claimOf(says) };
+    });
+}
+
+/** The position decides the order, and the score, whether it is good enough. */
+export function toResult(candidates: readonly Candidate[], { tuning, limit }: { tuning: SearchTuning; limit: number }): SearchResult {
+  const good = candidates.filter(({ match }) => scoreOf(match, tuning) >= tuning.threshold);
 
   // Compared with everything that was found: a newer document may say it with other words and get a lower score.
   const newerOf = (old: Candidate): Candidate | undefined =>
     candidates
       .filter(({ match }) => match.chunk.documentId !== old.match.chunk.documentId && match.updatedAt > old.match.updatedAt)
-      .filter(({ says }) => contradicts(old.says, says))
+      .filter(({ claim }) => contradicts(old.claim, claim))
       .toSorted((a, b) => (a.match.updatedAt < b.match.updatedAt ? 1 : -1))[0];
   const replaced = new Map(good.flatMap((one) => {
     const newer = newerOf(one);
@@ -48,7 +44,7 @@ export function toResult(
   // The newer one takes the place of the old one, and the old one goes last: the agent can explain that it changed.
   const valid = new Set(good.map((one) => latest(one, replaced)));
   const ordered = [...valid, ...replaced.keys()].slice(0, limit);
-  return { hits: ordered.map((one) => toHit(one, replaced.get(one))), answerable: ordered.length > 0 };
+  return { hits: ordered.map((one) => toHit(one, scoreOf(one.match, tuning), replaced.get(one))), answerable: ordered.length > 0 };
 }
 
 /** Each one is more recent than the one before, so it always ends. */
@@ -57,7 +53,7 @@ function latest(one: Candidate, replaced: ReadonlyMap<Candidate, Candidate>): Ca
   return newer === undefined ? one : latest(newer, replaced);
 }
 
-function toHit({ match: { chunk, title }, score, says }: Candidate, newer: Candidate | undefined): SearchHit {
+function toHit({ match: { chunk, title }, says }: Candidate, score: number, newer: Candidate | undefined): SearchHit {
   return {
     chunk,
     citation: { documentId: chunk.documentId, title, locator: chunk.locator, quote: quoteOf(says) },

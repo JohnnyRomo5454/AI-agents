@@ -68,7 +68,7 @@ const MIN_OVERLAP = 0.75;
 const UNITS = /\b(?:usd|eur|dollars?|dolares|euros?|percent|minutes?|minutos?|hours?|horas?|days?|dias?|months?|mes|meses|years?|anos?|am|pm)\b/g;
 
 /** Of what a statement speaks, without its figures and without the titles of its table, that are in every row. */
-function subjectOf(statement: string): { words: Set<string>; ids: Set<string> } {
+function subjectOf(statement: string): Omit<Claim, "figures"> {
   const values = statement.includes(" | ") ? statement.replace(/(^| \| )[^:|]+: /g, "$1") : statement;
   const text = FIGURES.reduce((rest, [, pattern]) => rest.replace(pattern, " "), fold(values)).replace(UNITS, " ");
   const all = [...stemsOf(text)];
@@ -77,24 +77,29 @@ function subjectOf(statement: string): { words: Set<string>; ids: Set<string> } 
 
 const isWithin = <T>(small: ReadonlySet<T>, big: ReadonlySet<T>): boolean => [...small].every((one) => big.has(one));
 
+/** What is compared of a statement. Prepared once, because each one is compared with many. */
+export interface Claim {
+  figures: Map<string, Set<string>>;
+  words: Set<string>;
+  ids: Set<string>;
+}
+
+export const claimOf = (statement: string): Claim => ({ figures: figuresIn(statement), ...subjectOf(statement) });
+
 /**
  * Whether two statements talk about the same thing with different figures. It compares words, so it only
  * recognizes the same language, and nothing that has no figures: "we work on Sundays" and "never on Sundays" pass.
  */
-export function contradicts(a: string, b: string): boolean {
-  const [figuresA, figuresB] = [figuresIn(a), figuresIn(b)];
-  const differs = [...figuresA].some(([kind, values]) => {
-    const others = figuresB.get(kind);
+export function contradicts(a: Claim, b: Claim): boolean {
+  const differs = [...a.figures].some(([kind, values]) => {
+    const others = b.figures.get(kind);
     return others !== undefined && ![...values].some((value) => others.has(value));
   });
-  if (!differs) return false;
-
-  const [subjectA, subjectB] = [subjectOf(a), subjectOf(b)];
   // "BH-102, 3 bedrooms" and "BH-103, 4 bedrooms" are two services, although all the other words are the same.
-  if (!isWithin(subjectA.ids, subjectB.ids) && !isWithin(subjectB.ids, subjectA.ids)) return false;
-  const smallest = Math.min(subjectA.words.size, subjectB.words.size);
-  const common = [...subjectA.words].filter((word) => subjectB.words.has(word)).length;
+  if (!differs || (!isWithin(a.ids, b.ids) && !isWithin(b.ids, a.ids))) return false;
+  const smallest = Math.min(a.words.size, b.words.size);
+  const common = [...a.words].filter((word) => b.words.has(word)).length;
   // One word in common says little, unless it is all they say.
-  const isEnough = common >= 2 || (common === 1 && subjectA.words.size === subjectB.words.size);
+  const isEnough = common >= 2 || (common === 1 && a.words.size === b.words.size);
   return isEnough && common / smallest >= MIN_OVERLAP;
 }
