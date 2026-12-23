@@ -12,6 +12,10 @@ export interface RuleResult {
 export interface RuleContext {
   /** Last message of the person, as it was written. */
   text: string;
+  /** What they had written before, oldest first. */
+  before: readonly string[];
+  /** The last thing that they were told: "yes" depends on what was asked. */
+  said: string;
   /** Language of the person. */
   language: Language;
   /** What the tools returned since that message, in order. */
@@ -23,6 +27,8 @@ export interface IntentRule {
   intent: string;
   /** Whole words or phrases, without caring about case or accents. The rule with the longest matches wins. */
   when: Record<Language, readonly string[]>;
+  /** For what is not a word, such as an email. What it finds counts like a phrase. */
+  pattern?: RegExp;
   /**
    * One tool per step, in order. Each one sees the results of the previous ones,
    * and returns undefined when there is nothing else to ask.
@@ -77,7 +83,9 @@ function readContext(messages: readonly ModelMessage[]): RuleContext {
       }
     }
   }
-  return { text: last === undefined ? "" : textOf(last), language, results };
+  const before = messages.slice(0, Math.max(0, lastUser)).flatMap((message) => (message.role === "user" ? [textOf(message)] : []));
+  const said = messages.slice(0, Math.max(0, lastUser)).findLast((message) => message.role === "assistant" && message.text !== "");
+  return { text: last === undefined ? "" : textOf(last), before, said: said?.role === "assistant" ? said.text : "", language, results };
 }
 
 function matchIntent(text: string, intents: readonly IntentRule[]): IntentRule | undefined {
@@ -87,7 +95,7 @@ function matchIntent(text: string, intents: readonly IntentRule[]): IntentRule |
     // Both languages: people mix them, and names of services do not change.
     const score = [...rule.when.en, ...rule.when.es]
       .filter((phrase) => folded.search(phrasePattern(phrase)) >= 0)
-      .reduce((total, phrase) => total + phrase.length, 0);
+      .reduce((total, phrase) => total + phrase.length, rule.pattern?.exec(text)?.[0].length ?? 0);
     if (score > (best?.score ?? 0)) best = { rule, score };
   }
   return best?.rule;

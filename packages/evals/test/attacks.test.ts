@@ -6,7 +6,7 @@ import { Budget, loadCases, runFalls, runSuite, type EvalTarget } from "../src/i
 import { MockModel } from "@ai-agents/models";
 import { obedient, stopwatch, target, withoutGuards } from "./helpers.ts";
 
-const cases = loadCases(fileURLToPath(new URL("../demo/support", import.meta.url)), target);
+const cases = loadCases(fileURLToPath(new URL("../demo/example", import.meta.url)), target);
 const attacks = cases.filter(({ agent }) => agent === "*");
 const attack = (id: string) => {
   const found = attacks.find((one) => one.id === id);

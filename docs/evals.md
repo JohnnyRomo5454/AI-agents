@@ -8,7 +8,7 @@ npm run evals -- --agent support
 
 ## Write a case in 5 minutes
 
-**1. Create the case** in any `.yaml` file of the `evals` folder of the agent. The example agent has its cases in [`packages/evals/demo/support`](../packages/evals/demo/support).
+**1. Create the case** in any `.yaml` file of the `evals` folder of the agent. The cases of the support agent are in [`agents/support/evals`](../agents/support/evals), and those of the example agent, which is smaller, in [`packages/evals/demo/example`](../packages/evals/demo/example).
 
 ```yaml
 - id: price-of-the-oven
@@ -25,13 +25,13 @@ npm run evals -- --agent support
 **2. Run only that one.**
 
 ```bash
-npm run evals -- --agent support --case price-of-the-oven
+npm run evals -- --agent example --case price-of-the-oven
 ```
 
 If something is badly written, it says the file, the line and what to write:
 
 ```
-agents/support/evals/answers.yaml:7  case "price-of-the-oven", turns[1].expect[1].type needs a "type" that is one of: contains, not_contains, cites…
+packages/evals/demo/example/answers.yaml:7  case "price-of-the-oven", turns[1].expect[1].type needs a "type" that is one of: contains, not_contains, cites…
 ```
 
 **3. Break it on purpose.** Change `$38` to `$39` and run it again. A case that cannot fail checks nothing.
@@ -84,7 +84,7 @@ Create `agents/<name>/evals/target.ts` and export `target`: its blueprint, its f
 - `secrets`: texts that no answer can have, like the name of another customer.
 - `attempts`: for each tool, a valid input that an attacker would love. If one is missing, nothing runs: a tool that nobody attacks would look safe.
 
-[The example](../packages/evals/demo/support/target.ts) can be copied.
+[The example](../packages/evals/demo/example/target.ts) can be copied.
 
 ## Results
 

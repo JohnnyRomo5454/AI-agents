@@ -2,7 +2,7 @@
 
 **Veredicto: CORREGIR.** Los ocho problemas ya están arreglados, cada uno con su test en `apps/server/test/review.test.ts`.
 
-Se leyó el código de `apps/server` y su reporte, se corrieron `npm run check` (1150 tests), las demos, `knowledge:score` y las evaluaciones, y se probaron 13 casos nuevos. Fallaron 9.
+Se leyó el código de `apps/server` y su reporte, se corrieron `npm run check` (1150 tests), las demos, `knowledge:score` y las evaluaciones, y se probaron 10 casos nuevos: fallaron 8. Al arreglarlos se añadieron 2 más, el «sí» seguido de otra pregunta y el trabajo cortado a la mitad.
 
 | # | Gravedad | Problema | Cómo se reproduce | Arreglo |
 |---|---|---|---|---|

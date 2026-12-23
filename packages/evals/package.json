@@ -9,7 +9,7 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "demo": "node ../../scripts/evals.ts --agent support"
+    "demo": "node ../../scripts/evals.ts --agent example"
   },
   "dependencies": {
     "@ai-agents/contracts": "*",

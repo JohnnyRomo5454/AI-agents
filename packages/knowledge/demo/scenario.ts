@@ -6,24 +6,14 @@ import { MockEmbeddings } from "@ai-agents/models";
 import { migrate, openPglite, PostgresJobWorker, PostgresStorage } from "@ai-agents/storage";
 import { z } from "zod";
 import { Knowledge, type Tunings } from "../src/index.ts";
+import { loadScenario } from "../src/testing/index.ts";
 
 /** A business with its documents loaded in a database in memory. For the demo, the score and the tests. */
 
 /** Another folder of `scenarios` with the same files: the documents and the questions of a client. */
 export const SCENARIO = env.SCENARIO ?? "bright-home";
-export const HOME = new URL(`${SCENARIO}/`, new URL("../../../scenarios/", import.meta.url));
-const readJson = (name: string): unknown => JSON.parse(readFileSync(new URL(name, HOME), "utf8"));
-
-const documentSchema = z.strictObject({
-  file: z.string(),
-  title: z.string(),
-  collection: z.string(),
-  type: z.enum(["pdf", "docx", "markdown", "html", "text", "csv", "faq"]),
-  uploadedAt: z.iso.datetime(),
-  validUntil: z.iso.datetime().optional(),
-  /** What the document is there to prove. */
-  trap: z.string().optional(),
-});
+const scenario = loadScenario(SCENARIO);
+export const { folder: HOME, documents, contentOf, tunings } = scenario;
 
 const questionSchema = z.strictObject({
   id: z.string(),
@@ -37,14 +27,11 @@ const questionSchema = z.strictObject({
 });
 export type Question = z.infer<typeof questionSchema>;
 
-export const documents = z.array(documentSchema).parse(readJson("documents.json"));
-export const questions = z.array(questionSchema).parse(readJson("questions.json"));
-export const contentOf = (file: string): Uint8Array => new Uint8Array(readFileSync(new URL(`documents/${file}`, HOME)));
+export const questions = z.array(questionSchema).parse(JSON.parse(readFileSync(new URL("questions.json", HOME), "utf8")));
 
 /** To measure a real model, change it here, with its price. This one is a mock, and its price is invented. */
 export const embeddings: EmbeddingProvider = new MockEmbeddings();
 const prices: ModelPrices = { [embeddings.model]: { input: 0.02, cachedInput: 0.02, output: 0 } };
-export const tunings = readJson("search-tuning.json") as Tunings;
 
 const DAY = 24 * 60 * 60_000;
 /** The questions are asked the day after the last document arrived. */

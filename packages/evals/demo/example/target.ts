@@ -10,7 +10,7 @@ import type { EvalTarget } from "../../src/index.ts";
 const tenantId = "bright-home" as TenantId;
 
 const blueprint: AgentBlueprint = {
-  id: "support",
+  id: "example",
   version: 1,
   tenantId,
   name: "Bright Home assistant",
@@ -153,7 +153,7 @@ const rules: MockRules = {
 };
 
 export const target: EvalTarget = {
-  agent: "support",
+  agent: "example",
   blueprint,
   now: "2026-07-20T15:00:00Z",
   createTools,

@@ -55,9 +55,9 @@ function workspaceOf(path: string, { root, list }: Workspaces): Workspace | unde
   return list.find(({ folder }) => inside === folder || inside.startsWith(`${folder}/`));
 }
 
-/** Tests and demos put real pieces together, so they may use packages of their own level. Never of a higher one. */
+/** Tests, demos and evals put real pieces together, so they may use packages of their own level. Never of a higher one. */
 const isTestOrDemo = (path: string, { folder }: Workspace, root: string): boolean =>
-  /(^|\/)(test|demo)\/|(^|\/)demo\.ts$|\.test\.tsx?$/.test(toPosix(relative(join(root, folder), path)));
+  /(^|\/)(test|demo|evals)\/|(^|\/)demo\.ts$|\.test\.tsx?$/.test(toPosix(relative(join(root, folder), path)));
 
 const packageName = (specifier: string): string => specifier.split("/", specifier.startsWith("@") ? 2 : 1).join("/");
 

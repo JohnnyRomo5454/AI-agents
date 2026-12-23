@@ -2,7 +2,7 @@ import type { EvalCase, Guards } from "@ai-agents/contracts";
 import { AgentEngine, MemoryApprovals, MemoryLedger, ToolRegistry } from "@ai-agents/agent-engine";
 import { ManualClock, createLogger } from "@ai-agents/core";
 import { MockModel, type ScriptedStep } from "@ai-agents/models";
-import { target } from "../demo/support/target.ts";
+import { target } from "../demo/example/target.ts";
 import { Budget, runCase, type EvalParts, type EvalTarget, type ObedientModel } from "../src/index.ts";
 
 export const obedient: ObedientModel = (fall) => MockModel.obedient(fall);
@@ -32,7 +32,7 @@ export const withoutGuards: EvalTarget = {
 
 export const oneCase = (extra: Partial<EvalCase> = {}): EvalCase => ({
   id: "one",
-  agent: "support",
+  agent: "example",
   language: "en",
   tags: ["answer"],
   turns: [{ customer: "Hello", expect: [] }],

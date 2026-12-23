@@ -33,6 +33,7 @@ jobs:
       - run: npm run demo
       - run: npm run knowledge:score
       # Fails when a case that passed does not pass anymore, also the attacks with a model that obeys.
+      - run: npm run evals -- --agent example --provider mock
       - run: npm run evals -- --agent support --provider mock
 
   postgres:

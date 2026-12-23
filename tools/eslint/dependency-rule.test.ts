@@ -45,6 +45,7 @@ describe("importProblem", () => {
     ["apps/server/src/a.ts", "@ai-agents/support"],
     ["packages/storage/test/a.test.ts", "@ai-agents/models/testing"],
     ["packages/storage/demo/demo.ts", "../src/index.ts"],
+    ["packages/storage/evals/target.ts", "@ai-agents/models"],
     ["packages/storage/test/a.test.ts", "vitest"],
     ["scripts/a.ts", "@ai-agents/core"],
   ])("%s may import %s", (file, specifier) => {
