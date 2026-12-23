@@ -1,9 +1,11 @@
 /** Steps 1 and 2 of the life of a message: once verified and parsed, it is saved and a job is queued. */
 import { AppError, type ChannelName, type InboundMessage, type TenantId, type TenantStore } from "@ai-agents/contracts";
 import type { ServerStore } from "@ai-agents/storage";
-import type { Runtime } from "../runtime.ts";
+import { toWeb, type Runtime } from "../runtime.ts";
 
 export const ANSWER = "answer";
+/** Fewer than usual: somebody is waiting, and after the last one a person is called. */
+export const ANSWER_ATTEMPTS = 3;
 
 export interface Arrival {
   tenantId: TenantId;
@@ -42,6 +44,11 @@ export async function receive(runtime: Runtime, { tenantId, agentId, channel, co
       channel,
     );
     if (!saved.created) return { conversationId: conversation.id, created: false };
+    // Another tab of the same visitor shows it too.
+    if (channel === "web") {
+      const stored = await server.inbox.message(saved.id);
+      if (stored !== null) await server.events.add(conversation.id, "message", toWeb(stored), { key: `message:${saved.id}` });
+    }
     if (connectionId !== undefined) await server.routes.set(conversation.id, connectionId);
 
     const { language } = runtime.guards.checkMessage(message.text);
@@ -53,6 +60,7 @@ export async function receive(runtime: Runtime, { tenantId, agentId, channel, co
       conversationId: conversation.id,
       concurrencyKey: conversation.id,
       dedupeKey: `answer:${saved.id}`,
+      maxAttempts: ANSWER_ATTEMPTS,
       // Who writes in pieces gets one answer.
       runAt: new Date(now.getTime() + runtime.settings.debounceMs).toISOString(),
     });

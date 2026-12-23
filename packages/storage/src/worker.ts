@@ -33,6 +33,8 @@ const IGNORED_MS = 1000;
 /** Trying again gives the same answer. */
 const PERMANENT: ReadonlySet<ErrorCode> = new Set(["invalid_input", "unauthorized", "forbidden", "not_found", "not_supported"]);
 
+export const isPermanent = (error: unknown): boolean => PERMANENT.has(toAppError(error).code);
+
 /** Why a job stopped before its end, as the reason of its signal. */
 const LOST = new AppError("conflict", "Another worker has this job now");
 const STOPPING = new AppError("unavailable", "The worker is stopping");
@@ -229,7 +231,7 @@ export class PostgresJobWorker implements JobWorker {
 
     const { clock, retryDelayMs, random } = this.#options;
     const text = describeError(error);
-    const isDead = row.attempt >= row.max_attempts || PERMANENT.has(toAppError(error).code);
+    const isDead = row.attempt >= row.max_attempts || isPermanent(error);
     if (isDead) {
       const isMine = await this.#updateMine(row, "status = 'dead', lease_until = null, finished_at = $4::timestamptz, last_error = $5", text);
       logger.error("Job failed for good", { attempt: row.attempt, error });

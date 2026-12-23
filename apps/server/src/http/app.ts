@@ -36,6 +36,15 @@ export function createApp(runtime: Runtime, { version = "1", closing = new Abort
     context.header("x-content-type-options", "nosniff");
     context.header("cache-control", "no-store");
   });
+  // A browser hides an answer without this header, and the widget must tell "your session ended" from "there is no
+  // server". It gives nothing away: there are no cookies here, and what a site can do is checked in each request.
+  app.use("/v1/widget/*", async (context, next) => {
+    await next();
+    const origin = context.req.header("origin");
+    if (context.res.status < 400 || origin === undefined) return;
+    context.header("access-control-allow-origin", origin);
+    context.header("vary", "origin");
+  });
   app.use("/v1/webhooks/*", tooLarge(MAX_WEBHOOK_BODY));
   app.use("/v1/widget/*", tooLarge(MAX_BODY));
   app.use("/v1/panel/*", tooLarge(MAX_BODY));

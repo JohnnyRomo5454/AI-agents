@@ -4,7 +4,7 @@ import { readVisitorToken, signVisitorToken, WebChannel, type VisitorClaims } fr
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import { receive } from "../flow/receive.ts";
-import type { Runtime } from "../runtime.ts";
+import { toWeb, type Runtime } from "../runtime.ts";
 import { splitTenant, withTenant } from "../secrets.ts";
 import { limit, limitAddress } from "./limits.ts";
 import type { AppContext, Routes } from "./routes.ts";
@@ -15,7 +15,7 @@ const sessionBody = z.object({ key: z.string().max(300), token: z.string().max(1
 const messageBody = z.object({
   /** Chosen by the widget: sending the same one again is the same message. */
   id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
-  text: z.string().max(16_000),
+  text: z.string().max(16_000).refine((text) => text.trim() !== "", "is empty"),
 });
 const eventsQuery = z.object({ token: z.string().max(1000).optional(), after: z.coerce.number().int().min(0).optional() });
 
@@ -87,15 +87,19 @@ export function widgetRoutes(routes: Routes, runtime: Runtime, closing: AbortSig
   );
 
   routes.add({ method: "get", path: "/v1/widget/conversation", summary: "What the visitor has said and received", door: "visitor" }, async (context) => {
-    const { tenantId, visitorId } = visitor(context);
+    const { tenantId, visitorId, agentId } = visitor(context);
     await limitAddress(runtime, context, "widget", settings.limits.ipPerMinute);
     return storage.forServer(tenantId, async (store, server) => {
+      // Read first: what happens meanwhile comes again as an event, and is not lost.
+      const cursor = await server.events.cursor(visitorId, agentId);
       const conversation = await store.conversations.findOpen("web", visitorId);
-      if (conversation === null) return { status: null, messages: [] };
+      if (conversation === null) return { status: null, cursor, messages: [] };
       const messages = await server.inbox.messages(conversation.id, 100);
+      const options = await server.deliveries.optionsOf(messages.map(({ id }) => id));
       return {
         status: conversation.status,
-        messages: messages.map(({ id, author, text, citations, createdAt }) => ({ id, author, text, citations, createdAt })),
+        cursor,
+        messages: messages.map((message) => toWeb(message, options.get(message.id))),
       };
     });
   });
@@ -109,6 +113,8 @@ export function widgetRoutes(routes: Routes, runtime: Runtime, closing: AbortSig
       const last = Number(context.req.header("last-event-id") ?? query.after ?? 0);
       let after = Number.isSafeInteger(last) && last > 0 ? last : 0;
 
+      // Some proxies keep an answer until it ends, and this one does not end.
+      context.header("x-accel-buffering", "no");
       return streamSSE(context, async (stream) => {
         let open = true;
         stream.onAbort(() => void (open = false));

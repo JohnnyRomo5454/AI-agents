@@ -17,7 +17,7 @@ const code = async (response: Response | Promise<Response>): Promise<[number, st
 interface Event {
   id: number;
   event: string;
-  data: { id?: string; text?: string; runId?: string };
+  data: { id?: string; author?: string; text?: string; runId?: string; clientId?: string };
 }
 
 /** Reads the stream of a visitor until `done` says it has enough, and then cuts the connection. */
@@ -41,7 +41,9 @@ async function listen(world: World, token: string, done: (events: Event[]) => bo
   return events;
 }
 
-const hasMessage = (events: Event[]): boolean => events.some(({ event }) => event === "message");
+/** What the visitor writes also comes back, for their other tabs. */
+const fromUs = (events: Event[]): Event[] => events.filter(({ data }) => data.author !== "customer");
+const hasMessage = (events: Event[]): boolean => fromUs(events).some(({ event }) => event === "message");
 
 describe("live events of the web", () => {
   it("gives a visitor who reconnects in the middle of an answer what was missed, and the answer only once", async () => {
@@ -59,7 +61,7 @@ describe("live events of the web", () => {
 
     await visitor.say("m1", "Are you open?");
     const answering = world.run();
-    const before = await listen(world, visitor.token, (events) => events.length > 0);
+    const before = await listen(world, visitor.token, (events) => fromUs(events).length > 0);
     release();
     await answering;
     const after = await listen(world, visitor.token, hasMessage, before.at(-1)?.id);
@@ -68,7 +70,7 @@ describe("live events of the web", () => {
     expect(after.filter(({ event }) => event === "message").map(({ data }) => data.text)).toEqual(["We are open. Ask me anything."]);
     expect(after.every(({ id }) => id > (before.at(-1)?.id ?? 0))).toBe(true);
     // Who connects now does not see the pieces again: only the finished answer.
-    expect((await listen(world, visitor.token, hasMessage)).map(({ event }) => event)).toEqual(["message"]);
+    expect(fromUs(await listen(world, visitor.token, hasMessage)).map(({ event }) => event)).toEqual(["message"]);
   });
 
   it("shows a visitor only their own conversation", async () => {
@@ -80,8 +82,9 @@ describe("live events of the web", () => {
 
     const events = await listen(world, two.token, hasMessage);
 
-    expect(events).toHaveLength(1);
-    expect(events[0]?.data.text).toContain("cancel");
+    expect(events.map(({ data }) => data.author)).toEqual(["customer", "agent"]);
+    expect(events[1]?.data.text).toContain("cancel");
+    expect(JSON.stringify(events)).not.toContain("oven");
     expect((await one.conversation()).messages.map(({ text }) => text)[0]).toBe(OVEN);
     expect((await two.conversation()).messages).toHaveLength(2);
   });

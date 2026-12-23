@@ -2,7 +2,7 @@ import { AppError, type Channel, type ChannelName, type Clock, type Conversation
 import type { AgentEngine, ToolRegistry } from "@ai-agents/agent-engine";
 import { TelegramChannel, WebChannel, WhatsAppChannel } from "@ai-agents/channels";
 import type { Alerts, IdGenerator, Logger } from "@ai-agents/core";
-import type { ChannelConnection, PostgresStorage, ServerStore } from "@ai-agents/storage";
+import type { ChannelConnection, PostgresStorage, ServerStore, StoredMessage } from "@ai-agents/storage";
 import { decryptSecrets, type TokenSource } from "./secrets.ts";
 import type { Settings } from "./settings.ts";
 
@@ -65,6 +65,21 @@ export async function channelOf(runtime: Runtime, server: ServerStore, conversat
   return connectionChannel(runtime, connection);
 }
 
+/** A message as the widget receives it, live or when the page is loaded again. */
+export function toWeb({ id, author, text, citations, createdAt, runId, externalId }: StoredMessage, options: readonly string[] = []) {
+  return {
+    id,
+    author,
+    text,
+    citations,
+    createdAt,
+    options,
+    ...(runId === undefined || author === "customer" ? {} : { runId }),
+    // The id that the widget chose: it recognizes the ones that it is still showing as "sending".
+    ...(author === "customer" && externalId !== undefined ? { clientId: externalId.slice(externalId.indexOf(":") + 1) } : {}),
+  };
+}
+
 /** The key of a delivery is `send:<message>:<part>`: the event carries the whole message, so one is enough. */
 async function publishToWeb(runtime: Runtime, tenantId: TenantId, conversationId: string, idempotencyKey: string): Promise<void> {
   const messageId = idempotencyKey.split(":")[1] ?? "";
@@ -74,13 +89,7 @@ async function publishToWeb(runtime: Runtime, tenantId: TenantId, conversationId
     if (message === null) return;
     const [first] = await server.deliveries.of(conversationId, messageId);
     if (message.runId !== undefined) await server.events.removeLive(conversationId, message.runId);
-    const { id, author, text, citations, createdAt, runId } = message;
-    await server.events.add(
-      conversationId,
-      "message",
-      { id, author, text, citations, createdAt, options: first?.options ?? [], ...(runId === undefined ? {} : { runId }) },
-      { key: `message:${id}` },
-    );
+    await server.events.add(conversationId, "message", toWeb(message, first?.options), { key: `message:${messageId}` });
   });
 }
 

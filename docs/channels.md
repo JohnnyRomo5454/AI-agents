@@ -17,6 +17,10 @@ A channel is how a customer writes: the website, WhatsApp or Telegram. Its adapt
 
 **WhatsApp after 24 hours.** Free text is not allowed, so the message stays for a person and the team gets an alert. Sending approved templates is not built.
 
+**When the answer itself fails.** If something of ours breaks, it is tried 3 times. After the last one a person is called and the customer is told, so nobody waits for an answer that will not come.
+
+**A confirmation and something else.** "Yes" followed at once by another message does what was confirmed, and the other message gets its own answer. When a person takes the conversation, what the agent was waiting to confirm is dropped: a later "yes" answers the person.
+
 ## The website (widget)
 
 The widget itself is not built yet. Its server side is, and the [API description](../apps/server/src/http/routes.ts) is served at `/v1/openapi.json`.
@@ -26,7 +30,14 @@ The widget itself is not built yet. Its server side is, and the [API description
 | Open a visit | `POST /v1/widget/session` with the key of the widget. Only from the sites in its list |
 | Send | `POST /v1/widget/messages` with the token, an `id` of your own and the `text` |
 | Receive | `GET /v1/widget/events` (Server-Sent Events). `EventSource` sends `Last-Event-ID` by itself, and receives what it missed |
-| Reload | `GET /v1/widget/conversation` |
+| Reload | `GET /v1/widget/conversation`. Its `cursor` goes as `Last-Event-ID` in the next request of events, so nothing is lost and nothing comes twice |
+
+| Event | What to do with it |
+|---|---|
+| `message` | A whole message of anybody, also what the visitor wrote in another tab, with the `clientId` that the widget gave it. It replaces the live text of its `runId`. `options` are its buttons |
+| `delta` | The next piece of the answer `runId` |
+| `restart` | Forget the live text of `runId`: it is written again from the beginning |
+| `status` | `ai`, `waiting_human`, `human` or `closed`. With a person, the live text is forgotten |
 
 The token lasts 7 days. A new session with the old token goes on with the same conversation.
 

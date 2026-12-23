@@ -26,6 +26,23 @@ export async function startHandoff(runtime: Runtime, store: TenantStore, server:
   });
 }
 
+/** The answer failed for good, and not because of the model: the customer is not left waiting for nothing. */
+export async function callPerson(runtime: Runtime, { tenantId, conversationId = "", id }: Job): Promise<void> {
+  const called = await runtime.storage.forServer(tenantId, async (store, server) => {
+    const conversation = await server.inbox.lock(conversationId);
+    if (conversation?.status !== "ai") return false;
+    const blueprint = await store.agents.get(conversation.agentId, conversation.agentVersion);
+    await noteUnanswered(store, server, conversationId);
+    const text = blueprint?.handoff.message[conversation.language] ?? STILL_WAITING[conversation.language];
+    const key = `failed:${id}`;
+    await store.history.append(conversationId, key, [{ role: "assistant", text, toolCalls: [] }]);
+    await queueMessage(runtime, store, server, conversation, { author: "agent", text, externalId: key });
+    await startHandoff(runtime, store, server, conversation, "tool_failed");
+    return true;
+  });
+  if (called) await tellTeam(runtime, tenantId, conversationId, "A conversation needs a person", "The agent could not answer because of a problem of the system");
+}
+
 /** Nobody took it: the team is told again, and the customer is told the truth. Once. */
 export async function remindHandoff(runtime: Runtime, { tenantId, conversationId = "", payload }: Job): Promise<void> {
   const { since } = payload as { since: string };
@@ -56,6 +73,8 @@ export function takeOver(runtime: Runtime, tenantId: TenantId, conversationId: s
     if (conversation.status === "human") throw new AppError("conflict", "Somebody already attends this conversation");
     if (conversation.status === "closed") throw new AppError("conflict", "The conversation is closed");
     const taken = await store.conversations.changeStatus(conversationId, conversation.status, "human");
+    // From now on a "yes" answers the person, not what the agent had asked.
+    if (conversation.pendingApproval?.by === "customer") await store.conversations.setApproval(conversationId, null);
     await server.deliveries.cancelOfAgent(conversationId);
     await server.inbox.setHandoffAt(conversationId, null);
     await changed(server, taken);

@@ -337,6 +337,15 @@ export function serverOf(tenant: Tenant) {
       );
     },
 
+    /** The buttons that went with each message, if any. */
+    async optionsOf(messageIds: readonly string[]): Promise<Map<string, string[]>> {
+      const { rows } = await tenant.query<{ message_id: string; options: string[] }>(
+        "select message_id, options from deliveries where tenant_id = $1 and message_id = any ($2::text[]) and options <> '[]'::jsonb",
+        messageIds,
+      );
+      return new Map(rows.map(({ message_id, options }) => [message_id, options]));
+    },
+
     /** The ones that did not leave, for the people of the business to see why. */
     async unsent(conversationId: string): Promise<Delivery[]> {
       const { rows } = await tenant.query<DeliveryRow>(
@@ -392,10 +401,22 @@ export function serverOf(tenant: Tenant) {
       return rows.map((row) => ({ seq: Number(row.seq), type: row.type, data: row.data }));
     },
 
+    /** Where to go on from after reading the messages: before the pieces of an answer that is still being written. */
+    async cursor(channelUserId: string, agentId: string): Promise<number> {
+      const { rows } = await tenant.query<{ cursor: string | null }>(
+        `select coalesce(min(e.seq) filter (where e.type = 'delta') - 1, max(e.seq)) as cursor from conversation_events e
+         join conversations c on c.tenant_id = e.tenant_id and c.id = e.conversation_id
+         where e.tenant_id = $1 and c.channel = 'web' and c.channel_user_id = $2 and c.agent_id = $3`,
+        channelUserId,
+        agentId,
+      );
+      return Number(rows[0]?.cursor ?? 0);
+    },
+
     /** The live pieces of a run are replaced by its final message. */
     async removeLive(conversationId: string, runId: string): Promise<void> {
       await tenant.query(
-        "delete from conversation_events where tenant_id = $1 and conversation_id = $2 and run_id = $3 and type in ('delta', 'typing')",
+        "delete from conversation_events where tenant_id = $1 and conversation_id = $2 and run_id = $3 and type = 'delta'",
         conversationId,
         runId,
       );

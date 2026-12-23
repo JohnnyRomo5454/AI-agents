@@ -23,7 +23,7 @@ import type { ServerStore, StoredMessage } from "@ai-agents/storage";
 import type { Runtime } from "../runtime.ts";
 import { attachmentNote, cannotRead, YES_NO } from "../texts.ts";
 import { queueMessage, tellTeam } from "./outbound.ts";
-import { ANSWER } from "./receive.ts";
+import { ANSWER, ANSWER_ATTEMPTS } from "./receive.ts";
 import { startHandoff } from "./team.ts";
 
 export const DECIDE = "decide";
@@ -40,6 +40,8 @@ interface Turn {
   batch: StoredMessage[];
   /** Messages that arrive now can still start it again. */
   mayRestart: boolean;
+  /** An earlier attempt was cut, maybe after showing something. */
+  isRetry: boolean;
 }
 
 const textOf = (message: StoredMessage): string =>
@@ -69,6 +71,9 @@ async function takeTurn(runtime: Runtime, tenantId: TenantId, conversationId: st
 
     let batch = await server.inbox.unfinished(conversationId);
     let runId = batch[0]?.runId;
+    // An attempt that was cut may have used a confirmation already, and only this same run knows it.
+    const isRetry = runId !== undefined;
+    let answersAlone = false;
     if (runId === undefined) {
       const pending = await server.inbox.unclaimed(conversationId);
       if (pending.length === 0) return null;
@@ -79,8 +84,8 @@ async function takeTurn(runtime: Runtime, tenantId: TenantId, conversationId: st
 
       const [first] = pending;
       // A "yes" answers the question by itself: joined to what follows, it would not be read as a yes.
-      const answersAlone = conversation.pendingApproval?.by === "customer" && first !== undefined && readReply(first.text) !== "other" && !asksForPerson(first.text);
-      batch = answersAlone ? [first] : pending;
+      answersAlone = conversation.pendingApproval?.by === "customer" && first !== undefined && readReply(first.text) !== "other" && !asksForPerson(first.text);
+      batch = answersAlone ? pending.slice(0, 1) : pending;
       runId = `run_${batch.at(-1)?.id ?? ""}`;
       await server.inbox.claim(batch.map(({ id }) => id), runId);
     }
@@ -94,7 +99,9 @@ async function takeTurn(runtime: Runtime, tenantId: TenantId, conversationId: st
       runId,
       batch,
       history: await store.history.recent(conversationId, HISTORY_ENTRIES),
-      mayRestart: clock.now().getTime() - oldest < settings.maxWaitMs,
+      isRetry,
+      // A "yes" that was accepted is used up: starting again would lose what it confirmed.
+      mayRestart: !isRetry && !answersAlone && clock.now().getTime() - oldest < settings.maxWaitMs,
     };
   });
 }
@@ -122,7 +129,7 @@ export async function answerConversation(runtime: Runtime, { tenantId, conversat
 }
 
 /** Somebody of the team approved or rejected: the engine runs exactly what was stored. */
-export async function decideApproval(runtime: Runtime, { tenantId, conversationId = "", payload }: Job, signal: AbortSignal): Promise<void> {
+export async function decideApproval(runtime: Runtime, { tenantId, conversationId = "", payload, attempt }: Job, signal: AbortSignal): Promise<void> {
   const { approvalId, approved } = payload as { approvalId: string; approved: boolean };
   const runId = `run_decide_${approvalId}`;
   const turn = await runtime.storage.forServer(tenantId, async (store, server): Promise<Turn | null> => {
@@ -131,7 +138,7 @@ export async function decideApproval(runtime: Runtime, { tenantId, conversationI
     const blueprint = await store.agents.get(conversation.agentId, conversation.agentVersion);
     if (blueprint === null) throw new AppError("not_found", "The agent of the conversation does not exist");
     const history = await store.history.recent(conversationId, HISTORY_ENTRIES);
-    return { tenantId, conversation, blueprint, runId, history, batch: [], mayRestart: false };
+    return { tenantId, conversation, blueprint, runId, history, batch: [], mayRestart: false, isRetry: attempt > 1 };
   });
   if (turn === null) return;
   const { conversation, blueprint, history } = turn;
@@ -158,11 +165,19 @@ interface Seen {
 
 /** Reads the run as it happens: what the web shows live, and whether it must stop. */
 async function follow(runtime: Runtime, turn: Turn, run: AgentRun, jobSignal: AbortSignal, interrupt: AbortController): Promise<void> {
-  const { tenantId, conversation, blueprint, runId, batch, mayRestart } = turn;
+  const { tenantId, conversation, blueprint, runId, batch, mayRestart, isRetry } = turn;
   const tools = runtime.tools.forAgent(blueprint);
   const isWeb = conversation.channel === "web";
   const seen: Seen = { committed: batch.length === 0 };
   let result: RunResult | undefined;
+  if (isWeb && isRetry) {
+    // The answer is written again from the beginning.
+    await runtime.storage.forServer(tenantId, async (_, server) => {
+      await server.inbox.lock(conversation.id);
+      await server.events.removeLive(conversation.id, runId);
+      await server.events.add(conversation.id, "restart", { runId });
+    });
+  }
 
   for await (const event of run) {
     if (event.type === "finished") result = event.result;
@@ -237,7 +252,7 @@ async function save(runtime: Runtime, turn: Turn, seen: Seen, result: RunResult,
 
 /** For messages that no queued job may be left to answer. */
 async function queueAgain(store: TenantStore, conversationId: string, key: string): Promise<void> {
-  await store.jobs.enqueue({ type: ANSWER, payload: null, conversationId, concurrencyKey: conversationId, dedupeKey: key });
+  await store.jobs.enqueue({ type: ANSWER, payload: null, conversationId, concurrencyKey: conversationId, dedupeKey: key, maxAttempts: ANSWER_ATTEMPTS });
 }
 
 /** Only audio, pictures or places: a kind answer, without the model. */

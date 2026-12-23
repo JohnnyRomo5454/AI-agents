@@ -1,14 +1,28 @@
-import { PostgresJobWorker } from "@ai-agents/storage";
+import { AppError, type Job } from "@ai-agents/contracts";
+import { isPermanent, PostgresJobWorker } from "@ai-agents/storage";
 import { answerConversation, DECIDE, decideApproval } from "./flow/answer.ts";
 import { SEND, sendMessage } from "./flow/outbound.ts";
 import { ANSWER } from "./flow/receive.ts";
-import { REMIND, remindHandoff } from "./flow/team.ts";
+import { callPerson, REMIND, remindHandoff } from "./flow/team.ts";
 import type { Runtime } from "./runtime.ts";
+
+function isLastAttempt({ attempt, maxAttempts = 1 }: Job, error: unknown, signal: AbortSignal): boolean {
+  // A worker that stops or that lost the job gives it to another one.
+  if (signal.aborted && !(signal.reason instanceof AppError && signal.reason.code === "timeout")) return false;
+  return attempt >= maxAttempts || isPermanent(error);
+}
 
 export function createWorker(runtime: Runtime, options: { pollMs?: number; retryDelayMs?: number; random?: () => number } = {}): PostgresJobWorker {
   const { storage, clock, logger, alerts } = runtime;
   const worker = new PostgresJobWorker({ storage, clock, logger, alerts, pollMs: 200, ...options });
-  worker.on(ANSWER, (job, signal) => answerConversation(runtime, job, signal));
+  worker.on(ANSWER, async (job, signal) => {
+    try {
+      await answerConversation(runtime, job, signal);
+    } catch (error) {
+      if (isLastAttempt(job, error, signal)) await callPerson(runtime, job);
+      throw error;
+    }
+  });
   worker.on(DECIDE, (job, signal) => decideApproval(runtime, job, signal));
   worker.on(SEND, (job) => sendMessage(runtime, job));
   worker.on(REMIND, (job) => remindHandoff(runtime, job));
