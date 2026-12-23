@@ -1,0 +1,16 @@
+import type { TenantId, ToolContext } from "@ai-agents/contracts";
+import { describe, expect, it } from "vitest";
+import { target } from "../evals/target.ts";
+
+/** What happens in a conversation is in `evals/`. Here goes what each tool promises: limits, repetitions, other clients. */
+describe("check_request", () => {
+  const check = async (code: string, tenantId: string): Promise<unknown> => {
+    const [tool] = target.createTools();
+    return tool?.run(tool.input.parse({ code }), { tenantId: tenantId as TenantId } as ToolContext);
+  };
+
+  it("finds the request of its client, and not the one of another", async () => {
+    expect(await check("req-1", "acme")).toEqual({ found: true, status: "ready" });
+    expect(await check("REQ-7", "acme")).toEqual({ found: false });
+  });
+});

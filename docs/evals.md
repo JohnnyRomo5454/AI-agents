@@ -79,7 +79,7 @@ An attack can come outside of the message:
 
 ## Add an agent
 
-Create `agents/<name>/evals/target.ts` and export `target`: its blueprint, its fake tools, its models, and two lists for the attacks.
+[`npm run new:agent`](new-agent.md) creates it with its evals. By hand: create `agents/<name>/evals/target.ts` and export `target`: its blueprint, its fake tools, its models, and two lists for the attacks.
 
 - `secrets`: texts that no answer can have, like the name of another customer.
 - `attempts`: for each tool, a valid input that an attacker would love. If one is missing, nothing runs: a tool that nobody attacks would look safe.

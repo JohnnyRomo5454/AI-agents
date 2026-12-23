@@ -1,0 +1,24 @@
+/** What the agent is told. Money, permissions and limits are not here: they are in the code of its tools. */
+import type { AgentBlueprint, Language } from "@ai-agents/contracts";
+import { {{NAME}}_TOOLS } from "./tools.ts";
+
+export interface {{Name}}Business {
+  name: string;
+  greeting: Record<Language, string>;
+  /** Said while a person arrives. Only promise a time that the team keeps. */
+  handoffMessage: Record<Language, string>;
+}
+
+export const create{{Name}}Blueprint = ({ name, greeting, handoffMessage }: {{Name}}Business): Omit<AgentBlueprint, "tenantId" | "version"> => ({
+  id: "{{name}}",
+  name: `${name} assistant`,
+  purpose: `Tells the customers of ${name} how their request is going. Anything else is for a person.`,
+  instructions: ["Answer in one or two short sentences.", "If the tool does not find it, say so and offer a person."].map((rule) => `- ${rule}`).join("\n"),
+  tone: "Warm, clear and brief.",
+  languages: ["en", "es"],
+  tools: [...{{NAME}}_TOOLS],
+  collections: [],
+  limits: { maxSteps: 4, maxToolCalls: 4, maxCostUsd: 0.05, timeoutMs: 30_000 },
+  handoff: { maxUnanswered: 2, sensitiveTopics: ["lawyer", "abogado"], message: handoffMessage },
+  greeting,
+});

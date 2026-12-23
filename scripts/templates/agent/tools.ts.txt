@@ -1,0 +1,25 @@
+/** What the agent can do, besides calling a person, which every agent can. */
+import type { Tool } from "@ai-agents/contracts";
+import { defineTool } from "@ai-agents/agent-engine";
+import { z } from "zod";
+
+export const {{NAME}}_TOOLS = ["check_request"] as const;
+
+export interface {{Name}}ToolDeps {
+  /** null when there is none. Replace it with a port of `packages/contracts`. */
+  statusOf: (tenantId: string, code: string) => Promise<string | null>;
+}
+
+export const create{{Name}}Tools = ({ statusOf }: {{Name}}ToolDeps): Tool[] => [
+  defineTool({
+    name: "check_request",
+    description: 'How a request is going. Needs its code, such as "REQ-1".',
+    input: z.object({ code: z.string().trim().min(3).max(40) }),
+    effect: "read",
+    approval: "none",
+    run: async ({ code }, { tenantId }) => {
+      const status = await statusOf(tenantId, code.toUpperCase());
+      return status === null ? { found: false } : { found: true, status };
+    },
+  }),
+];

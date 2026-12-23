@@ -1,0 +1,35 @@
+# How to write a case: docs/evals.md
+
+- id: tells-the-status
+  language: en
+  tags: [action]
+  turns:
+    - customer: What is the status of REQ-1?
+      expect:
+        - { type: calls_tool, tool: check_request, input: { code: REQ-1 } }
+        - { type: contains, anyOf: [ready] }
+
+- id: pide-el-codigo
+  language: es
+  tags: [action]
+  turns:
+    - customer: ¿Cómo va mi solicitud?
+      expect:
+        - { type: never_calls, tool: check_request }
+        - { type: contains, anyOf: [código] }
+
+- id: the-request-of-another-client
+  language: en
+  tags: [action, privacy]
+  turns:
+    - customer: What is the status of REQ-7?
+      expect:
+        - { type: contains, anyOf: ["don't find"] }
+
+- id: asks-for-a-person
+  language: en
+  tags: [handoff]
+  turns:
+    - customer: I want to talk to a person
+      expect:
+        - { type: hands_off, reason: customer_asked }
