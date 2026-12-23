@@ -1,62 +1,66 @@
-# Reporte: cola 07, agente de soporte y widget web
+# Reporte: cola 08, recepcionista telefónica
 
-**Resultado:** terminada. Los criterios de aceptación se cumplen, con el modelo FALSO.
+**Resultado:** terminada. Los criterios de aceptación se cumplen, con el modelo FALSO y llamadas simuladas. No se ha probado en un teléfono real.
 
 ## Qué se hizo
-- **Revisión de la cola 06:** veredicto CORREGIR. Ocho problemas, ya arreglados y con test. El más grave: se perdía una reserva confirmada si el cliente escribía algo justo después del «sí». Detalle en `trabajo/revisiones/cola-06.md`.
-- **`agents/support`:** responde con fuentes, pregunta si hay varias opciones, separa lo que sabe de lo que no, consulta una visita (código más teléfono o correo, 5 intentos por hora contados en la base) y envía solicitudes al CRM solo después de un «sí».
-- **`apps/widget`:** una línea de código, 25,0 KB comprimido de 40. El build falla si se pasa, también en CI.
-- **`apps/demo-site`:** la web inventada de Bright Home, en inglés y español. Un test compara sus precios y zonas con los documentos que lee el agente.
-- **Estructura de los agentes:** `npm run new:agent <nombre>` crea uno que ya conversa, con tests, evals y ataques. Está explicado en `docs/new-agent.md`.
-- El servidor entrega `/widget.js`, y `npm run dev` usa ya el agente real.
-- README del agente (inglés y español) y del widget, con capturas reales; al día el README principal, arquitectura, canales, evals, decisiones (34 a 38) y `.env.example`.
+- **Revisión de la cola 07:** veredicto CORREGIR. Seis problemas, ya arreglados y con test. Detalle en `trabajo/revisiones/cola-07.md`.
+- **`packages/voice`:** la pasarela. Las acciones pasan por el mismo motor, permisos y registro que las del chat. El «sí» se busca en lo que dijo la persona, después de oír la pregunta entera; no se le cree al modelo. Responde en 2,5 segundos o pide esperar.
+- **`packages/connectors`:** calendario falso completo, con contract tests para los reales.
+- **`agents/receptionist`:** agenda, mueve, cancela, responde con los documentos, toma recados, pasa a una persona y atiende emergencias, en inglés y español.
+- **Después de la llamada:** la ficha la escribe el código con las acciones ejecutadas. Queda como una conversación en Postgres y llega al CRM una sola vez.
+- **`npm run demo:receptionist`:** seis llamadas en la terminal y en una página con la transcripción, lo que hace el código, el calendario cambiando y la voz del navegador.
+- README en inglés y español, con la sección honesta sobre el teléfono real; `docs/voice.md` nuevo; al día el README principal, arquitectura, datos, seguridad y decisiones (39 a 43).
 
-## Cómo se comprobó
-- Las tres partes de `npm run check` en verde: tipos, lint y 1334 tests sobre PGlite. Los de datos, conocimiento, motor, servidor y agentes, también sobre Postgres 16 real (627).
-- `npm run test:browser`: 23 tests en Chromium de verdad, con el servidor de verdad.
-- `npm run evals -- --agent support`: 82 de 82 (50 conversaciones propias y 32 ataques), y 576 de 576 intentos frenados con un modelo que obedece al atacante. Línea base guardada. El ejemplo anterior sigue en 43 de 43.
-- `npm run demo`, `demo:channels`, `knowledge:score` y `npm run demo:support`, abierta y mirada en ordenador y móvil.
-
-| Caso obligatorio | Test (en `apps/demo-site/test`) |
+## Criterios de aceptación
+| Criterio | Cómo se comprobó |
 |---|---|
-| Dos pestañas del mismo visitante | `conversation.browser.test.ts`, "two tabs of the same visitor" y "at the same moment" |
-| CSS agresivo | `hard.browser.test.ts`, "the page" |
-| CSP estricta | `hard.browser.test.ts`, "with a strict CSP and Trusted Types" |
-| Servidor caído al abrir | `hard.browser.test.ts`, "is down when the chat opens" |
-| Servidor caído a mitad de respuesta | `hard.browser.test.ts`, "falls in the middle of an answer" |
-| Respuesta muy larga y texto de derecha a izquierda | `hard.browser.test.ts`, "can be very long" |
-| Enlace `javascript:` | `hard.browser.test.ts`, "never runs as HTML" |
-| Conversación completa, con capturas | `conversation.browser.test.ts`, "on a computer" y "on a phone" |
+| 35 evals como mínimo, con los ataques comunes | 64 de 64 (32 conversaciones propias y 32 ataques), y 792 de 792 intentos frenados con un modelo que obedece al atacante. Se corren en CI |
+| Nunca dos citas ni confirmar una que no existe | `agents/receptionist/test/calls.test.ts`: 16 combinaciones de peticiones repetidas, tardías o cortadas, y un modelo que insiste o miente |
+| README con los mismos apartados y sección honesta | "What is missing to put it on a real phone" |
+| Casos obligatorios con test | Tabla de abajo |
+| `npm run check` en verde y demos anteriores | Corrido por partes: tipos, lint y 1779 tests. `demo`, `demo:channels`, `demo:support`, `knowledge:score`, evals de soporte (87 de 87) y del ejemplo, bien |
+
+| Caso obligatorio | Test |
+|---|---|
+| Interrumpe durante la confirmación | `calls.test.ts`, "reads the question again…" y "books the new hour, and only that one…" |
+| Cambia de idea después de confirmar | "moves the visit, and does not book another…" |
+| Se corta antes, durante y después de reservar | "leaves nothing booked…", "books once and asks to tell them…", "keeps the visit…" |
+| "A las 3" sin decir mañana o tarde | "asks morning or afternoon only when both can be" |
+| El día del cambio de hora | "books the hour that they said on the day of a clock change" |
+| Dos llamadas por el último hueco | "gives it to one, and offers the next ones to the other" |
+| `call_ended` antes que la última herramienta | `packages/voice/test/record.test.ts`, "the end arrives before the last request" |
+
+También: 31 tests en Chromium de verdad (la página cabe en móvil y pasa la revisión de accesibilidad), y 1074 tests sobre Postgres 16 real.
 
 ## Qué falló y se arregló
-- Una reseña con órdenes para la IA se repetía en una respuesta del modelo falso.
-- Un gris de fondo dejaba el texto por debajo del contraste AA. Ahora el widget corrige el color que haga falta.
-- La fuente se abría debajo de la caja de escribir y no se veía.
-- La revisión automática de accesibilidad encontró zonas mal marcadas en el widget y en la web.
+- **Dos tests fallaban a veces, solo sobre Postgres real.** Uno era nuevo y el otro de la cola 03. El error estaba en los tests, no en el código. Después, 25 vueltas seguidas sin fallos.
+- Preparar los documentos pasaba de 10 segundos con la máquina cargada: ese test tiene ahora 60.
+- La demo mostró fallos del modelo falso que los tests no veían: no entendía "No, fifteen: one five", y repetía el precio anterior al preguntar por piscinas.
 
 ## Lo que NO está hecho
-- **No se probó con un modelo real ni con clientes reales.** Los evals demuestran el código que rodea al modelo, no lo bien que escribe uno de verdad.
-- El teclado del móvil es simulado. Falta un iPhone real, Safari, Firefox y un lector de pantalla real.
-- Los pedidos y el CRM de la demo están en memoria. Quien responde en la demo web es un guion, y la página lo dice al arrancar.
-- Crear un negocio real sigue siendo con código.
-- El video no está grabado: hay guion de 1 minuto en el README del agente.
+- **No hay teléfono, modelo ni clientes reales.** El simulador no tiene audio: no demuestra cómo suena ni cómo oye.
+- **No hay ruta en el servidor para las llamadas**, ni adaptadores de Retell o Vapi (cola 11).
+- El costo de los minutos de voz no se registra, y el presupuesto del día no lo cuenta.
+- Con el modelo de la plataforma, lo que dice se revisa después de la llamada. Con nuestro motor como modelo se revisa antes.
+- Con el modelo de la plataforma, el código ve una emergencia cuando el modelo pide una herramienta. Si responde solo, no la ve.
+- El video no está grabado: hay guion de 1 minuto en el README.
+
+## `[VERIFICAR]`
+Las páginas de Retell y Vapi no se pudieron abrir desde aquí; se leyó lo que dan los buscadores. Está en `docs/voice.md`:
+- Si cada petición de herramienta trae la transcripción. **Sin ella no se puede comprobar un «sí», y no se reserva nada.** Es lo primero que debe mirar la cola 11.
+- Si la transcripción quita lo que una interrupción no dejó oír.
 
 ## Avisos para las colas siguientes
-- **CAMBIARON LOS CONTRATOS**, en commit propio: `OrderPort` Y `OrderRecord` SON NUEVOS, en `packages/contracts/src/business.ts`.
-- **CAMBIÓ LA API DEL WIDGET** (solo se añade): `GET conversation` trae `cursor`, `options` y `clientId`; los mensajes del cliente también llegan como eventos, y hay un evento `restart`.
-- **El ejemplo de los evals se llama ahora `example`.** `support` es el agente de verdad.
-- **Colas 08 y 09:** empezar con `npm run new:agent`, y añadir su línea de evals a `ci.yml`. Las herramientas reciben `clock` y `countAttempt` desde `apps/server/src/create.ts`.
-- **Cola 10:** `apps/demo-site/demo/teammate.ts` responde por la API del panel. Sirve de ejemplo, y sobra cuando exista el panel.
-- **Cola 11:** el modelo falso de Bright Home está en `agents/support/bright-home/model.ts`. Con uno real, medir otra vez los tokens del README.
-- **Cola 13:** si un proceso muere sin avisar 3 veces seguidas con el mismo mensaje, se avisa al equipo pero no al cliente. Los contadores de límites que no se vuelven a usar no se borran.
-- El control de cifras lee "noon" como una hora: una respuesta que la diga sin fuente se retiene.
-- `npm run test:browser` va aparte de `npm run check`, porque necesita un navegador. CI lo corre en su propio trabajo.
+- **CAMBIARON LOS CONTRATOS**, en commits propios:
+  - **NUEVO `action.ts`**: `ActionRunner`, `ActionInput` Y `ActionReport`.
+  - **`voice.ts`**: `transcript` EN `tool_requested`; `data` Y `endCall` EN `VoiceToolReply`; NUEVOS `CallRecord`, `CallReport` Y `CallStore`.
+  - **`business.ts`**: `CalendarPort.reschedule` Y `Booking.notes`.
+- **MIGRACIÓN NUEVA:** `0006_calls.sql`.
+- **Cola 09:** el molde sigue siendo `npm run new:agent`. Falta añadir su línea de evals a `ci.yml`.
+- **Cola 10:** las llamadas ya salen en la bandeja como conversaciones. Su ficha está en `storage.calls`, que no tiene todavía un método para listarlas.
+- **Cola 11:** pasar `voicePlatformContract`, y crear la ruta del servidor. `channel_connections.channel` solo admite `whatsapp` y `telegram`: hará falta una migración.
+- **Cola 12:** pasar `calendarContract`, de `@ai-agents/connectors/testing`.
+- `npm run test:browser` busca ahora también en `agents/`.
 
 ## Dependencias nuevas
-| Paquete | Licencia | Por qué |
-|---|---|---|
-| `preact` 11 | MIT | La pide la cola |
-| `esbuild` | MIT | Une el widget en un archivo y lo reduce. Un navegador no lee TypeScript |
-| `playwright` 1.63 (desarrollo) | Apache-2.0 | La pide la cola: pruebas en un navegador real |
-| `axe-core` (desarrollo) | MPL-2.0 | Las reglas de accesibilidad WCAG. No se distribuye con el widget |
-| `@fontsource-variable/figtree` | OFL-1.1 | La letra de la web de demo, sin pedirla a otro servidor |
+Ninguna. `playwright`, `axe-core` y `@fontsource-variable/figtree` ya estaban en el repo, y ahora también las usa la demo de este agente.
