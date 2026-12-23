@@ -16,7 +16,7 @@ Mensaje para cada cola:
 | [06](colas/COLA-06.md) | Servidor, canales y atención humana | Sonnet 5.6 | Alto | ✅ |
 | [07](colas/COLA-07.md) | Agente 1: soporte con los documentos del negocio + widget web | Opus 5.6 | Alto | ✅ |
 | [08](colas/COLA-08.md) | Agente 2: recepcionista telefónica | Opus 5.6 | Alto | ✅ |
-| [09](colas/COLA-09.md) | Agente 3: lector de documentos | Sonnet 5.6 | Alto | ⬜ |
+| [09](colas/COLA-09.md) | Agente 3: lector de documentos | Sonnet 5.6 | Alto | 🔄 |
 | [10](colas/COLA-10.md) | Panel de administración | Sonnet 5.6 | Alto | ⬜ |
 | [11](colas/COLA-11.md) | Modelos y plataformas de voz reales | Sonnet 5.6 | Alto | ⬜ |
 | [12](colas/COLA-12.md) | Conexiones: AI-automation, calendarios, hojas, contabilidad y MCP | Sonnet 5.6 | Alto | ⬜ |
