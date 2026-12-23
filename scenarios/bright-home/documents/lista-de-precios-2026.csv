@@ -1,0 +1,39 @@
+﻿Código;Servicio;Precio
+BH-101;Limpieza estándar, hasta 2 dormitorios;$120
+BH-102;Limpieza estándar, 3 dormitorios;$150
+BH-103;Limpieza estándar, 4 dormitorios;$185
+BH-104;Plan de limpieza semanal, cada visita;$99
+BH-105;Plan de limpieza quincenal, cada visita;$108
+BH-110;Limpieza profunda, hasta 2 dormitorios;$210
+BH-111;Limpieza profunda, 3 dormitorios;$265
+BH-112;Limpieza profunda, 4 dormitorios;$320
+BH-120;Limpieza por mudanza, hasta 2 dormitorios;$240
+BH-121;Limpieza por mudanza, 3 dormitorios;$310
+BH-130;Limpieza de final de obra;$58 por hora
+BH-140;Limpieza de alfombras;$45 por habitación
+BH-141;Limpieza de sofá de 3 plazas;$85
+BH-142;Limpieza de colchón;$60
+BH-150;Limpieza de ventanas, por dentro y por fuera;$9 por ventana
+BH-151;Limpieza de horno;$38
+BH-152;Limpieza de refrigerador;$32
+BH-200;Visita de diagnóstico, se descuenta de la reparación;$49
+BH-201;Cambio de grifo, sin incluir el grifo;$95
+BH-202;Desatasco de lavabo o ducha;$110
+BH-203;Reparación de inodoro;$125
+BH-204;Revisión del calentador de agua;$89
+BH-205;Instalación del calentador de agua, sin incluir el aparato;$480
+BH-206;Reparación de fuga bajo el fregadero;$135
+BH-210;Cambio de enchufe o interruptor;$65
+BH-211;Instalación de lámpara de techo;$90
+BH-212;Instalación de ventilador de techo;$145
+BH-220;Cambio de cerradura;$115
+BH-221;Ajuste de puerta interior;$70
+BH-230;Reparación de pared de yeso, hasta 1 metro cuadrado;$130
+BH-231;Pintura interior, solo paredes;$220 por habitación
+BH-240;Montaje de muebles;$55 por hora
+BH-241;Instalación de televisor en la pared;$105
+BH-301;Lavado y doblado de ropa;$28
+BH-302;Planchado;$30 por hora
+BH-303;Limpieza de balcón o patio;$50
+BH-304;Productos ecológicos para toda la visita;$12
+BH-310;Visita fuera del horario de atención;$60

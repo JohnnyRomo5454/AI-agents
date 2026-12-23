@@ -1,0 +1,12 @@
+[
+  { "question": "Do I have to be at home during the visit?", "answer": "No. You can leave a key or a door code. We keep keys in a safe and never write the address on them." },
+  { "question": "Do you bring your own products?", "answer": "Yes, products and tools are included. If you prefer yours, leave them ready and tell us in the notes of the booking." },
+  { "question": "Are your products safe for pets?", "answer": "Our standard products are safe for pets once they dry, in about 20 minutes. Please keep pets in another room while we work." },
+  { "question": "How can I pay?", "answer": "By credit or debit card, or by bank transfer. We do not accept cash. The card is charged when the visit ends." },
+  { "question": "Will the same team come every time?", "answer": "With a weekly or two-week plan, yes. If somebody is ill, we tell you before the visit." },
+  { "question": "How long does a standard cleaning take?", "answer": "About 2 hours for up to 2 bedrooms, with a team of two people. A deep cleaning takes about 4 hours." },
+  { "question": "What is the difference between a standard and a deep cleaning?", "answer": "The deep cleaning adds the inside of the cabinets, the skirting boards, the tiles and grout, and behind the furniture that can be moved." },
+  { "question": "Do you check the background of your staff?", "answer": "Yes. Everybody passes a background check and two weeks of training before the first visit." },
+  { "question": "Can I get an invoice for my company?", "answer": "Yes. Add the name and tax number of the company to the booking, and the invoice arrives by email the same day." },
+  { "question": "How do I pause my weekly plan?", "answer": "Write to us two days before the next visit. You can pause it for up to 8 weeks and keep your price and your team." }
+]

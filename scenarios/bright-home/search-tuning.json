@@ -1,0 +1,8 @@
+{
+  "mock-ngrams-256": {
+    "unrelated": 0.08,
+    "related": 0.33,
+    "vectorWeight": 0.3,
+    "threshold": 0.55
+  }
+}

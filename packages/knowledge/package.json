@@ -1,0 +1,28 @@
+{
+  "name": "@ai-agents/knowledge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Reads the documents of a business and answers with citations: files to fragments, indexing, search in English and Spanish.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "demo": "node demo/demo.ts"
+  },
+  "dependencies": {
+    "@ai-agents/contracts": "*",
+    "@ai-agents/core": "*",
+    "fflate": "^0.8.4",
+    "htmlparser2": "^12.0.0",
+    "marked": "^18.4.4",
+    "unpdf": "^3.1.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@ai-agents/agent-engine": "*",
+    "@ai-agents/models": "*",
+    "@ai-agents/storage": "*"
+  }
+}

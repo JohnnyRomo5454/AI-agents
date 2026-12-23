@@ -1,0 +1,46 @@
+{
+  "about": "Written by `npm run knowledge:score -- --save`. Of a fake vector model: it says nothing about a real one.",
+  "model": "mock-ngrams-256",
+  "passed": {
+    "first": 36,
+    "topThree": 38,
+    "quoted": 36,
+    "admitted": 14
+  },
+  "failed": {
+    "first": [
+      "q01",
+      "q05",
+      "q09",
+      "q13",
+      "q14",
+      "q20",
+      "q29",
+      "q36",
+      "q37"
+    ],
+    "topThree": [
+      "q05",
+      "q13",
+      "q14",
+      "q20",
+      "q29",
+      "q36",
+      "q37"
+    ],
+    "quoted": [
+      "q01",
+      "q05",
+      "q09",
+      "q13",
+      "q14",
+      "q20",
+      "q29",
+      "q36",
+      "q37"
+    ],
+    "admitted": [
+      "q51"
+    ]
+  }
+}

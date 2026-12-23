@@ -1,0 +1,29 @@
+P: ¿Tengo que estar en casa durante la visita?
+R: No. Puedes dejar una llave o un código de la puerta. Guardamos las llaves en una caja fuerte y nunca escribimos la dirección en ellas.
+
+P: ¿Traen sus propios productos?
+R: Sí, los productos y las herramientas están incluidos. Si prefieres los tuyos, déjalos listos y avísanos en las notas de la reserva.
+
+P: ¿Los productos son seguros para las mascotas?
+R: Nuestros productos son seguros para las mascotas cuando se secan, en unos 20 minutos. Deja a tus mascotas en otra habitación mientras trabajamos.
+
+P: ¿Cómo puedo pagar?
+R: Con tarjeta de crédito o débito, o por transferencia bancaria. No aceptamos efectivo. Se cobra cuando termina la visita.
+
+P: ¿Viene siempre el mismo equipo?
+R: Con un plan semanal o quincenal, sí. Si alguien se enferma, te avisamos antes de la visita.
+
+P: ¿Cuánto dura una limpieza estándar?
+R: Unas 2 horas para hasta 2 dormitorios, con un equipo de dos personas. Una limpieza profunda dura unas 4 horas.
+
+P: ¿Qué diferencia hay entre una limpieza estándar y una profunda?
+R: La limpieza profunda incluye además el interior de los armarios, los zócalos, los azulejos y las juntas, y detrás de los muebles que se pueden mover.
+
+P: ¿Investigan los antecedentes de su personal?
+R: Sí. Todos pasan una revisión de antecedentes y dos semanas de formación antes de su primera visita.
+
+P: ¿Puedo pedir una factura para mi empresa?
+R: Sí. Añade el nombre y el número fiscal de la empresa a la reserva, y la factura llega por correo el mismo día.
+
+P: ¿Cómo pauso mi plan semanal?
+R: Escríbenos dos días antes de la próxima visita. Puedes pausarlo hasta 8 semanas y conservas tu precio y tu equipo.
