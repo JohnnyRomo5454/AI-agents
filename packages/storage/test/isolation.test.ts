@@ -37,6 +37,16 @@ async function fill(tenantId: TenantId) {
     const job = await store.jobs.enqueue({ type: "answer", payload: "secret", conversationId, dedupeKey: "d1" });
     return { jobId: job.id, messageId: message.id };
   });
+  await t.storage.forServer(tenantId, async (_, server) => {
+    await server.deliveries.add({ id: "d1", conversationId, messageId, part: 0, text: "secret", options: [] });
+    await server.events.add(conversationId, "message", { text: "secret" });
+    await server.widgetKeys.save({ id: "w1", agentId: "support", allowedOrigins: [] });
+    await server.connections.save({ id: "c1", channel: "telegram", agentId: "support", config: {}, secrets: "secret" });
+    await server.users.save({ id: "u1", email: "owner@bright-home.test", name: "Owner", role: "owner", passwordHash: "secret" });
+    await server.sessions.create("hash", "u1", "csrf", "2027-01-01T00:00:00Z");
+    await server.apiKeys.create({ id: "k1", name: "key", keyHash: "hash", scopes: [] });
+    await server.limits.hit("visitor:x", 60_000);
+  });
   await t.admin("update jobs set status = 'dead', finished_at = $2::timestamptz, last_error = 'x' where id = $1", [jobId, at]);
   const [knowledge] = await t.admin<{ document_id: string; id: string }>("select document_id, id from knowledge_chunks where tenant_id = $1", [tenantId]);
   return { conversationId, jobId, messageId, actionKey: action.key, documentId: `${tenantId}:doc`, sourceId: knowledge?.document_id ?? "", chunkId: knowledge?.id ?? "" };

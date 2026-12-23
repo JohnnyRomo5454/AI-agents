@@ -1,0 +1,557 @@
+/**
+ * What only the server needs, inside the same transaction as the rest: taking messages to answer them, what goes
+ * out, the live events of the web, the credentials and the limits.
+ */
+import {
+  AppError,
+  type AttachmentKind,
+  type ChannelName,
+  type Conversation,
+  type Message,
+  type NumberedCitation,
+  type Timestamp,
+} from "@ai-agents/contracts";
+import { CONVERSATION_COLUMNS, toConversation, type ConversationRow } from "./conversations.ts";
+import { iso, json, nowOf, plainText, withoutNulls, type Tenant } from "./tenant.ts";
+
+export interface StoredMessage extends Message {
+  /** When the person wrote it, which can be long before it arrived. */
+  sentAt?: Timestamp;
+  attachment?: AttachmentKind;
+}
+
+export interface NewMessage {
+  conversationId: string;
+  author: Message["author"];
+  text: string;
+  citations?: NumberedCitation[];
+  externalId?: string;
+  runId?: string;
+  sentAt?: Timestamp;
+  attachment?: AttachmentKind;
+}
+
+export type DeliveryStatus = "pending" | "sending" | "sent" | "held" | "unknown" | "cancelled";
+
+export interface Delivery {
+  id: string;
+  conversationId: string;
+  messageId: string;
+  part: number;
+  text: string;
+  options: string[];
+  status: DeliveryStatus;
+  externalId?: string;
+  /** Why it was not sent. */
+  reason?: string;
+}
+
+export interface LiveEvent {
+  seq: number;
+  type: string;
+  data: unknown;
+}
+
+export interface WidgetKey {
+  id: string;
+  agentId: string;
+  allowedOrigins: string[];
+}
+
+export interface ChannelConnection {
+  id: string;
+  channel: "whatsapp" | "telegram";
+  agentId: string;
+  config: Record<string, string>;
+  secrets: string;
+}
+
+export type Role = "owner" | "agent" | "viewer";
+
+export interface PanelUser {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+  passwordHash: string;
+}
+
+export interface PanelSession {
+  user: PanelUser;
+  csrfToken: string;
+}
+
+export interface ApiKey {
+  id: string;
+  name: string;
+  keyHash: string;
+  scopes: string[];
+  createdAt: Timestamp;
+  revokedAt?: Timestamp;
+}
+
+interface MessageRow {
+  id: string;
+  conversation_id: string;
+  author: Message["author"];
+  text: string;
+  citations: NumberedCitation[];
+  external_id: string | null;
+  run_id: string | null;
+  created_at: Date;
+  sent_at: Date | null;
+  attachment: AttachmentKind | null;
+}
+
+const MESSAGE = "id, conversation_id, author, text, citations, external_id, run_id, created_at, sent_at, attachment";
+
+const toStored = (row: MessageRow): StoredMessage =>
+  withoutNulls({
+    id: row.id,
+    conversationId: row.conversation_id,
+    author: row.author,
+    text: row.text,
+    citations: row.citations,
+    externalId: row.external_id,
+    runId: row.run_id,
+    createdAt: iso(row.created_at),
+    sentAt: row.sent_at === null ? null : iso(row.sent_at),
+    attachment: row.attachment,
+  });
+
+interface DeliveryRow {
+  id: string;
+  conversation_id: string;
+  message_id: string;
+  part: number;
+  text: string;
+  options: string[];
+  status: DeliveryStatus;
+  external_id: string | null;
+  reason: string | null;
+}
+
+const toDelivery = (row: DeliveryRow): Delivery =>
+  withoutNulls({
+    id: row.id,
+    conversationId: row.conversation_id,
+    messageId: row.message_id,
+    part: row.part,
+    text: row.text,
+    options: row.options,
+    status: row.status,
+    externalId: row.external_id,
+    reason: row.reason,
+  });
+
+interface UserRow {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+  password_hash: string;
+}
+
+const toUser = ({ password_hash, ...row }: UserRow): PanelUser => ({ ...row, passwordHash: password_hash });
+
+interface ApiKeyRow {
+  id: string;
+  name: string;
+  key_hash: string;
+  scopes: string[];
+  created_at: Date;
+  revoked_at: Date | null;
+}
+
+const toApiKey = (row: ApiKeyRow): ApiKey => ({
+  id: row.id,
+  name: row.name,
+  keyHash: row.key_hash,
+  scopes: row.scopes,
+  createdAt: iso(row.created_at),
+  ...(row.revoked_at === null ? {} : { revokedAt: iso(row.revoked_at) }),
+});
+
+export function serverOf(tenant: Tenant) {
+  const inbox = {
+    /** The conversation that already has this delivery. */
+    async conversationWith(channel: ChannelName, externalId: string): Promise<string | null> {
+      const { rows } = await tenant.query<{ conversation_id: string }>(
+        "select conversation_id from messages where tenant_id = $1 and channel = $2 and external_id = $3",
+        channel,
+        externalId,
+      );
+      return rows[0]?.conversation_id ?? null;
+    },
+
+    /**
+     * Holds the conversation until the transaction ends: who answers, who takes it over and what is sent wait for
+     * each other.
+     */
+    async lock(conversationId: string): Promise<Conversation | null> {
+      const { rows } = await tenant.query<ConversationRow>(
+        `select ${CONVERSATION_COLUMNS} from conversations where tenant_id = $1 and id = $2 for no key update`,
+        conversationId,
+      );
+      return rows[0] === undefined ? null : toConversation(rows[0]);
+    },
+
+    /** `created: false` when the externalId already exists: nothing changes. */
+    async add(input: NewMessage, channel: ChannelName): Promise<{ id: string; created: boolean }> {
+      const now = nowOf(tenant);
+      const { rows } = await tenant.query<{ id: string }>(
+        `insert into messages (tenant_id, id, conversation_id, channel, author, text, citations, external_id, run_id, created_at, sent_at, attachment)
+         values ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10::timestamptz, $11::timestamptz, $12)
+         on conflict (tenant_id, channel, external_id) do nothing
+         returning id`,
+        tenant.newId("msg"),
+        input.conversationId,
+        channel,
+        input.author,
+        plainText(input.text),
+        json(input.citations ?? []),
+        input.externalId ?? null,
+        input.runId ?? null,
+        now,
+        input.sentAt ?? null,
+        input.attachment ?? null,
+      );
+      if (rows[0] !== undefined) {
+        await tenant.query(
+          "update conversations set last_message_at = greatest(last_message_at, $3::timestamptz) where tenant_id = $1 and id = $2",
+          input.conversationId,
+          now,
+        );
+        return { id: rows[0].id, created: true };
+      }
+      const { rows: existing } = await tenant.query<{ id: string }>(
+        "select id from messages where tenant_id = $1 and channel = $2 and external_id = $3",
+        channel,
+        input.externalId,
+      );
+      if (existing[0] === undefined) throw new AppError("unavailable", "The message was deleted while it arrived again");
+      return { id: existing[0].id, created: false };
+    },
+
+    async message(id: string): Promise<StoredMessage | null> {
+      const { rows } = await tenant.query<MessageRow>(`select ${MESSAGE} from messages where tenant_id = $1 and id = $2`, id);
+      return rows[0] === undefined ? null : toStored(rows[0]);
+    },
+
+    /** The latest ones, oldest first. */
+    async messages(conversationId: string, limit: number): Promise<StoredMessage[]> {
+      const { rows } = await tenant.query<MessageRow>(
+        `select ${MESSAGE} from messages where tenant_id = $1 and conversation_id = $2 order by seq desc limit $3::int`,
+        conversationId,
+        limit,
+      );
+      return rows.reverse().map(toStored);
+    },
+
+    /** Customer messages that no run took yet, in the order in which they were written. */
+    async unclaimed(conversationId: string): Promise<StoredMessage[]> {
+      const { rows } = await tenant.query<MessageRow>(
+        `select ${MESSAGE} from messages where tenant_id = $1 and conversation_id = $2 and author = 'customer' and run_id is null
+         order by coalesce(sent_at, created_at), seq`,
+        conversationId,
+      );
+      return rows.map(toStored);
+    },
+
+    /** The ones of a run that took them and did not finish: its retry answers the same ones. */
+    async unfinished(conversationId: string): Promise<StoredMessage[]> {
+      const { rows } = await tenant.query<MessageRow>(
+        `select ${MESSAGE} from messages m where tenant_id = $1 and conversation_id = $2 and author = 'customer' and run_id is not null
+           and not exists (select 1 from history h where h.tenant_id = m.tenant_id and h.conversation_id = m.conversation_id and h.key = m.run_id)
+         order by coalesce(sent_at, created_at), seq`,
+        conversationId,
+      );
+      return rows.map(toStored);
+    },
+
+    async claim(ids: readonly string[], runId: string): Promise<void> {
+      await tenant.query("update messages set run_id = $3 where tenant_id = $1 and id = any ($2::text[])", ids, runId);
+    },
+
+    async release(runId: string): Promise<void> {
+      await tenant.query("update messages set run_id = null where tenant_id = $1 and run_id = $2 and author = 'customer'", runId);
+    },
+
+    /** When the last message of the customer arrived. */
+    async lastFromCustomer(conversationId: string): Promise<Timestamp | null> {
+      const { rows } = await tenant.query<{ at: Date | null }>(
+        "select max(coalesce(sent_at, created_at)) as at from messages where tenant_id = $1 and conversation_id = $2 and author = 'customer'",
+        conversationId,
+      );
+      const at = rows[0]?.at;
+      return at === undefined || at === null ? null : iso(at);
+    },
+
+    async setHandoffAt(conversationId: string, at: Timestamp | null): Promise<void> {
+      await tenant.query("update conversations set handoff_at = $3::timestamptz where tenant_id = $1 and id = $2", conversationId, at);
+    },
+
+    async handoffAt(conversationId: string): Promise<Timestamp | null> {
+      const { rows } = await tenant.query<{ at: Date | null }>("select handoff_at as at from conversations where tenant_id = $1 and id = $2", conversationId);
+      const at = rows[0]?.at;
+      return at === undefined || at === null ? null : iso(at);
+    },
+  };
+
+  const deliveries = {
+    async add(delivery: Omit<Delivery, "status">): Promise<void> {
+      const now = nowOf(tenant);
+      await tenant.query(
+        `insert into deliveries (tenant_id, id, conversation_id, message_id, part, text, options, created_at, updated_at)
+         values ($1, $2, $3, $4, $5::int, $6, $7::jsonb, $8::timestamptz, $8::timestamptz)
+         on conflict (tenant_id, id) do nothing`,
+        delivery.id,
+        delivery.conversationId,
+        delivery.messageId,
+        delivery.part,
+        plainText(delivery.text),
+        json(delivery.options),
+        now,
+      );
+    },
+
+    async of(conversationId: string, messageId: string): Promise<Delivery[]> {
+      const { rows } = await tenant.query<DeliveryRow>(
+        `select id, conversation_id, message_id, part, text, options, status, external_id, reason from deliveries
+         where tenant_id = $1 and conversation_id = $2 and message_id = $3 order by part`,
+        conversationId,
+        messageId,
+      );
+      return rows.map(toDelivery);
+    },
+
+    async set(id: string, status: DeliveryStatus, detail: { externalId?: string; reason?: string } = {}): Promise<void> {
+      await tenant.query(
+        `update deliveries set status = $3, external_id = coalesce($4, external_id), reason = $5, updated_at = $6::timestamptz
+         where tenant_id = $1 and id = $2`,
+        id,
+        status,
+        detail.externalId ?? null,
+        detail.reason ?? null,
+        nowOf(tenant),
+      );
+    },
+
+    /** The ones that did not leave, for the people of the business to see why. */
+    async unsent(conversationId: string): Promise<Delivery[]> {
+      const { rows } = await tenant.query<DeliveryRow>(
+        `select id, conversation_id, message_id, part, text, options, status, external_id, reason from deliveries
+         where tenant_id = $1 and conversation_id = $2 and status <> 'sent' order by created_at, message_id, part`,
+        conversationId,
+      );
+      return rows.map(toDelivery);
+    },
+
+    /** What the agent wrote and did not leave yet, when a person takes over. */
+    async cancelOfAgent(conversationId: string): Promise<number> {
+      const { count } = await tenant.query(
+        `update deliveries d set status = 'cancelled', reason = 'A person took over', updated_at = $3::timestamptz
+         from messages m
+         where d.tenant_id = $1 and d.conversation_id = $2 and d.status = 'pending'
+           and m.tenant_id = $1 and m.id = d.message_id and m.author = 'agent'`,
+        conversationId,
+        nowOf(tenant),
+      );
+      return count;
+    },
+  };
+
+  const events = {
+    /** Hold the lock of the conversation first: the order of the numbers is then the order in which they are seen. */
+    async add(conversationId: string, type: string, data: unknown, { runId, key }: { runId?: string; key?: string } = {}): Promise<void> {
+      await tenant.query(
+        `insert into conversation_events (tenant_id, conversation_id, type, data, run_id, key, created_at)
+         values ($1, $2, $3, $4::jsonb, $5, $6, $7::timestamptz)
+         on conflict (tenant_id, key) do nothing`,
+        conversationId,
+        type,
+        json(data),
+        runId ?? null,
+        key ?? null,
+        nowOf(tenant),
+      );
+    },
+
+    /** Of every conversation of one visitor, after the last number they received. */
+    async after(channelUserId: string, agentId: string, seq: number, limit: number): Promise<LiveEvent[]> {
+      const { rows } = await tenant.query<{ seq: string; type: string; data: unknown }>(
+        `select e.seq, e.type, e.data from conversation_events e
+         join conversations c on c.tenant_id = e.tenant_id and c.id = e.conversation_id
+         where e.tenant_id = $1 and c.channel = 'web' and c.channel_user_id = $2 and c.agent_id = $3 and e.seq > $4::bigint
+         order by e.seq limit $5::int`,
+        channelUserId,
+        agentId,
+        seq,
+        limit,
+      );
+      return rows.map((row) => ({ seq: Number(row.seq), type: row.type, data: row.data }));
+    },
+
+    /** The live pieces of a run are replaced by its final message. */
+    async removeLive(conversationId: string, runId: string): Promise<void> {
+      await tenant.query(
+        "delete from conversation_events where tenant_id = $1 and conversation_id = $2 and run_id = $3 and type in ('delta', 'typing')",
+        conversationId,
+        runId,
+      );
+    },
+  };
+
+  const widgetKeys = {
+    async save(key: WidgetKey): Promise<void> {
+      await tenant.query(
+        `insert into widget_keys (tenant_id, id, agent_id, allowed_origins, created_at) values ($1, $2, $3, $4::jsonb, $5::timestamptz)
+         on conflict (tenant_id, id) do update set agent_id = excluded.agent_id, allowed_origins = excluded.allowed_origins`,
+        key.id,
+        key.agentId,
+        json(key.allowedOrigins),
+        nowOf(tenant),
+      );
+    },
+    async get(id: string): Promise<WidgetKey | null> {
+      const { rows } = await tenant.query<{ id: string; agent_id: string; allowed_origins: string[] }>(
+        "select id, agent_id, allowed_origins from widget_keys where tenant_id = $1 and id = $2",
+        id,
+      );
+      const row = rows[0];
+      return row === undefined ? null : { id: row.id, agentId: row.agent_id, allowedOrigins: row.allowed_origins };
+    },
+  };
+
+  const connections = {
+    async save(connection: ChannelConnection): Promise<void> {
+      await tenant.query(
+        `insert into channel_connections (tenant_id, id, channel, agent_id, config, secrets, created_at)
+         values ($1, $2, $3, $4, $5::jsonb, $6, $7::timestamptz)
+         on conflict (tenant_id, id) do update set agent_id = excluded.agent_id, config = excluded.config, secrets = excluded.secrets`,
+        connection.id,
+        connection.channel,
+        connection.agentId,
+        json(connection.config),
+        connection.secrets,
+        nowOf(tenant),
+      );
+    },
+    async get(id: string): Promise<ChannelConnection | null> {
+      const { rows } = await tenant.query<{ id: string; channel: ChannelConnection["channel"]; agent_id: string; config: Record<string, string>; secrets: string }>(
+        "select id, channel, agent_id, config, secrets from channel_connections where tenant_id = $1 and id = $2",
+        id,
+      );
+      const row = rows[0];
+      return row === undefined ? null : { id: row.id, channel: row.channel, agentId: row.agent_id, config: row.config, secrets: row.secrets };
+    },
+  };
+
+  /** The connection that a conversation came through, to answer by the same one. */
+  const routes = {
+    async set(conversationId: string, connectionId: string): Promise<void> {
+      await tenant.query("update conversations set connection_id = $3 where tenant_id = $1 and id = $2", conversationId, connectionId);
+    },
+    async get(conversationId: string): Promise<string | null> {
+      const { rows } = await tenant.query<{ connection_id: string | null }>("select connection_id from conversations where tenant_id = $1 and id = $2", conversationId);
+      return rows[0]?.connection_id ?? null;
+    },
+  };
+
+  const users = {
+    async save(user: PanelUser): Promise<void> {
+      await tenant.query(
+        `insert into panel_users (tenant_id, id, email, name, role, password_hash, created_at) values ($1, $2, $3, $4, $5, $6, $7::timestamptz)
+         on conflict (tenant_id, id) do update set email = excluded.email, name = excluded.name, role = excluded.role, password_hash = excluded.password_hash`,
+        user.id,
+        user.email.toLowerCase(),
+        user.name,
+        user.role,
+        user.passwordHash,
+        nowOf(tenant),
+      );
+    },
+    async byEmail(email: string): Promise<PanelUser | null> {
+      const { rows } = await tenant.query<UserRow>(
+        "select id, email, name, role, password_hash from panel_users where tenant_id = $1 and email = $2",
+        email.toLowerCase(),
+      );
+      return rows[0] === undefined ? null : toUser(rows[0]);
+    },
+  };
+
+  const sessions = {
+    async create(tokenHash: string, userId: string, csrfToken: string, expiresAt: Timestamp): Promise<void> {
+      await tenant.query("delete from panel_sessions where tenant_id = $1 and expires_at <= $2::timestamptz", nowOf(tenant));
+      await tenant.query(
+        "insert into panel_sessions (tenant_id, token_hash, user_id, csrf_token, expires_at) values ($1, $2, $3, $4, $5::timestamptz)",
+        tokenHash,
+        userId,
+        csrfToken,
+        expiresAt,
+      );
+    },
+    async get(tokenHash: string): Promise<PanelSession | null> {
+      const { rows } = await tenant.query<UserRow & { csrf_token: string }>(
+        `select u.id, u.email, u.name, u.role, u.password_hash, s.csrf_token from panel_sessions s
+         join panel_users u on u.tenant_id = s.tenant_id and u.id = s.user_id
+         where s.tenant_id = $1 and s.token_hash = $2 and s.expires_at > $3::timestamptz`,
+        tokenHash,
+        nowOf(tenant),
+      );
+      if (rows[0] === undefined) return null;
+      const { csrf_token, ...user } = rows[0];
+      return { user: toUser(user), csrfToken: csrf_token };
+    },
+    async delete(tokenHash: string): Promise<void> {
+      await tenant.query("delete from panel_sessions where tenant_id = $1 and token_hash = $2", tokenHash);
+    },
+  };
+
+  const apiKeys = {
+    async create(key: Omit<ApiKey, "createdAt" | "revokedAt">): Promise<void> {
+      await tenant.query(
+        "insert into api_keys (tenant_id, id, name, key_hash, scopes, created_at) values ($1, $2, $3, $4, $5::jsonb, $6::timestamptz)",
+        key.id,
+        key.name,
+        key.keyHash,
+        json(key.scopes),
+        nowOf(tenant),
+      );
+    },
+    async get(id: string): Promise<ApiKey | null> {
+      const { rows } = await tenant.query<ApiKeyRow>("select id, name, key_hash, scopes, created_at, revoked_at from api_keys where tenant_id = $1 and id = $2", id);
+      return rows[0] === undefined ? null : toApiKey(rows[0]);
+    },
+    async list(): Promise<ApiKey[]> {
+      const { rows } = await tenant.query<ApiKeyRow>("select id, name, key_hash, scopes, created_at, revoked_at from api_keys where tenant_id = $1 order by created_at, id");
+      return rows.map(toApiKey);
+    },
+    async revoke(id: string): Promise<boolean> {
+      const { count } = await tenant.query("update api_keys set revoked_at = $3::timestamptz where tenant_id = $1 and id = $2 and revoked_at is null", id, nowOf(tenant));
+      return count > 0;
+    },
+  };
+
+  const limits = {
+    /** Counts one more in the current window and returns how many there are. */
+    async hit(key: string, windowMs: number): Promise<number> {
+      const now = tenant.clock.now().getTime();
+      const start = iso(new Date(now - (now % windowMs)));
+      const { rows } = await tenant.query<{ hits: number }>(
+        `insert into rate_counters as r (tenant_id, key, window_start, hits) values ($1, $2, $3::timestamptz, 1)
+         on conflict (tenant_id, key, window_start) do update set hits = r.hits + 1
+         returning hits`,
+        key,
+        start,
+      );
+      // The first of a window cleans the ones before it.
+      if (rows[0]?.hits === 1) await tenant.query("delete from rate_counters where tenant_id = $1 and key = $2 and window_start < $3::timestamptz", key, start);
+      return rows[0]?.hits ?? 1;
+    },
+  };
+
+  return { inbox, deliveries, events, widgetKeys, connections, routes, users, sessions, apiKeys, limits };
+}
+
+export type ServerStore = ReturnType<typeof serverOf>;

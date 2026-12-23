@@ -25,7 +25,9 @@ interface ConversationRow {
 const COLUMNS =
   "id, channel, agent_id, agent_version, customer, language, status, handoff_reason, pending_approval, created_at, last_message_at";
 
-const toConversation = (row: ConversationRow): Conversation =>
+export const CONVERSATION_COLUMNS = COLUMNS;
+export type { ConversationRow };
+export const toConversation = (row: ConversationRow): Conversation =>
   withoutNulls({
     id: row.id,
     channel: row.channel,

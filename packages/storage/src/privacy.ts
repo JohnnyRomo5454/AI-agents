@@ -2,7 +2,7 @@ import type { TenantStore } from "@ai-agents/contracts";
 import { iso, type Tenant } from "./tenant.ts";
 
 /** Tables with rows of one conversation. A test compares this list with the database. */
-export const OF_A_CONVERSATION = ["messages", "history", "actions", "trace_steps", "jobs", "documents"] as const;
+export const OF_A_CONVERSATION = ["messages", "history", "actions", "trace_steps", "jobs", "documents", "deliveries", "conversation_events"] as const;
 
 export function privacyOf(tenant: Tenant): TenantStore["privacy"] {
   return {

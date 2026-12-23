@@ -6,3 +6,4 @@ export { openPglite } from "./pglite.ts";
 export { openPostgres, type PostgresOptions } from "./postgres.ts";
 export { PostgresStorage, type StorageOptions, type TenantSettings } from "./storage.ts";
 export { PostgresJobWorker, type WorkerOptions } from "./worker.ts";
+export type { ApiKey, ChannelConnection, Delivery, DeliveryStatus, LiveEvent, NewMessage, PanelSession, PanelUser, Role, ServerStore, StoredMessage, WidgetKey } from "./server.ts";

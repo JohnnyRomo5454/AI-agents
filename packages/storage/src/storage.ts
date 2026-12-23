@@ -18,7 +18,9 @@ import type { Database, Sql } from "./database.ts";
 import { documentsOf } from "./documents.ts";
 import { jobsOf } from "./jobs.ts";
 import { knowledgeOf } from "./knowledge.ts";
+import { readMigrations } from "./migrate.ts";
 import { cleanTenant, privacyOf, type Cleaned } from "./privacy.ts";
+import { serverOf, type ServerStore } from "./server.ts";
 import { actionsOf, approvalsIn, budgetIn, costsOf, ledgerIn, traceIn } from "./run-memory.ts";
 import { nowOf, tenantOf, type Tenant } from "./tenant.ts";
 
@@ -69,20 +71,34 @@ export class PostgresStorage implements Storage {
   }
 
   forTenant<T>(tenantId: TenantId, work: (store: TenantStore) => Promise<T>): Promise<T> {
-    return this.#run(tenantId, (tenant) =>
-      work({
-        agents: agentsOf(tenant, this.#options.catalog),
-        conversations: conversationsOf(tenant),
-        messages: messagesOf(tenant),
-        history: historyOf(tenant),
-        actions: actionsOf(tenant),
-        documents: documentsOf(tenant),
-        knowledge: knowledgeOf(tenant),
-        jobs: jobsOf(tenant),
-        costs: costsOf(tenant),
-        privacy: privacyOf(tenant),
-      }),
-    );
+    return this.#run(tenantId, (tenant) => work(this.#storeOf(tenant)));
+  }
+
+  /** The same transaction, with what only the server uses. */
+  forServer<T>(tenantId: TenantId, work: (store: TenantStore, server: ServerStore) => Promise<T>): Promise<T> {
+    return this.#run(tenantId, (tenant) => work(this.#storeOf(tenant), serverOf(tenant)));
+  }
+
+  #storeOf(tenant: Tenant): TenantStore {
+    return {
+      agents: agentsOf(tenant, this.#options.catalog),
+      conversations: conversationsOf(tenant),
+      messages: messagesOf(tenant),
+      history: historyOf(tenant),
+      actions: actionsOf(tenant),
+      documents: documentsOf(tenant),
+      knowledge: knowledgeOf(tenant),
+      jobs: jobsOf(tenant),
+      costs: costsOf(tenant),
+      privacy: privacyOf(tenant),
+    };
+  }
+
+  /** Whether the database answers and every migration of this program was applied. */
+  async isReady(): Promise<boolean> {
+    const wanted = await readMigrations();
+    const { rows } = await this.#options.db.transaction((sql) => sql.query<{ applied: number }>("select count(*)::int as applied from schema_migrations"));
+    return (rows[0]?.applied ?? 0) >= wanted.length;
   }
 
   /** Creates the tenant, or changes its settings. */
