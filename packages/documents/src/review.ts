@@ -41,14 +41,29 @@ export class DocumentReview {
     return { record, work: workSchema.parse(record.work) };
   }
 
+  /** The key of a document is the one that was saved with it, also after a change that could not be saved. */
+  async #syncKey(tenantId: TenantId, documentId: string): Promise<void> {
+    const { store } = this.#process.deps;
+    const current = await store.get(tenantId, documentId);
+    await store.release(tenantId, documentId);
+    const key = current?.document.status === "rejected" ? undefined : current?.document.duplicateKey;
+    if (key !== undefined) await store.claim(tenantId, key, documentId);
+  }
+
   /** Saves what a person did, unless somebody else changed the document first. */
   async #save(tenantId: TenantId, seen: DocumentRecord, change: (current: DocumentRecord, work: Work) => { document: ProcessedDocument; work: Work; jobs?: ReturnType<typeof jobFor>[] }): Promise<ProcessedDocument> {
-    const saved = await this.#process.deps.store.change(tenantId, seen.document.id, (current) => {
-      if (current.document.revision !== seen.document.revision) throw new AppError("conflict", CHANGED);
-      const { document, work, jobs = [] } = change(current, workSchema.parse(current.work));
-      return { document: bumped(document), work, jobs };
-    });
-    return saved.document;
+    try {
+      const saved = await this.#process.deps.store.change(tenantId, seen.document.id, (current) => {
+        if (current.document.revision !== seen.document.revision) throw new AppError("conflict", CHANGED);
+        const { document, work, jobs = [] } = change(current, workSchema.parse(current.work));
+        return { document: bumped(document), work, jobs };
+      });
+      return saved.document;
+    } catch (error) {
+      // What was claimed or given back for this change does not apply.
+      await this.#syncKey(tenantId, seen.document.id);
+      throw error;
+    }
   }
 
   #definition({ type }: ProcessedDocument): DocumentType {
@@ -125,10 +140,12 @@ export class DocumentReview {
     const empty = Object.entries(definition.fields).flatMap(([name, spec]) =>
       spec.optional !== true && spec.kind !== "list" && (document.fields[name]?.value ?? null) === null ? [name] : [],
     );
+    // An approved document owns its number, so another copy is seen. The first one may have given it back since.
+    const owner = document.duplicateKey === undefined ? documentId : await deps.store.claim(tenantId, document.duplicateKey, documentId);
     const reasons = [
       ...(empty.length === 0 ? [] : [`These fields are empty: ${empty.join(", ")}`]),
       ...document.failedRules.map(({ message }) => message),
-      ...(document.duplicateOf === undefined ? [] : ["It looks like one that had arrived before"]),
+      ...(document.duplicateOf === undefined && owner === documentId ? [] : ["It looks like one that had arrived before"]),
     ];
     if (reasons.length > 0 && !anyway) throw new AppError("conflict", `${reasons.join(". ")}. Correct it, or approve it anyway`);
 

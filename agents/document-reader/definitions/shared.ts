@@ -27,14 +27,24 @@ export const isSame = (a: number, b: number): boolean => Math.abs(a - b) <= 0.01
 
 export const money = (value: number): string => value.toFixed(2);
 
-/** "ACME Supplies, LLC" and "Acme Supplies" are the same company, and "INV-0042" the same as "inv 0042". */
-export const normal = (text: string): string =>
-  fold(text)
-    .replace(/(?<![a-z])(?:llc|inc|ltd|corp|co|sa de cv|s\.a\. de c\.v\.|s de rl|sapi)(?![a-z])\.?/g, "")
-    .replace(/[^a-z0-9]+/g, "");
+const ENDINGS = /(?:[\s,&]+(?:llc|inc|incorporated|ltd|limited|corp|corporation|company|co|llp|lp|plc|gmbh|kg|sa de cv|sapi de cv|s de rl de cv|s de rl|sapi|sas|slu|sl|sa))+$/;
+
+const alphanumeric = (text: string): string => text.replace(/[^a-z0-9]+/g, "");
+
+/** "ACME Supplies, L.L.C." and "Acme Supplies" are the same company. Only what a name ends with is left out. */
+export const normal = (text: string): string => {
+  const name = fold(text)
+    // "L.L.C." and "S.A. de C.V." are the same as written without dots.
+    .replace(/(?<!\p{L})(\p{L})\.(?=\p{L}\.|[\s,]|$)/gu, "$1")
+    .replace(/[.,\s]+$/, "");
+  return alphanumeric(name.replace(ENDINGS, "")) || alphanumeric(name);
+};
+
+/** The number of a document, without the way of writing it: "INV-0042" is "inv 0042". All of it counts. */
+export const code = (text: string): string => alphanumeric(fold(text));
 
 export const supplierKey = (supplier: string | null, number: string | null): string | null =>
-  supplier === null || number === null || normal(supplier) === "" || normal(number) === "" ? null : `${normal(supplier)}|${normal(number)}`;
+  supplier === null || number === null || normal(supplier) === "" || code(number) === "" ? null : `${normal(supplier)}|${code(number)}`;
 
 export function eachLine(rows: readonly Line[]): true | string {
   for (const [index, { quantity, unitPrice, amount }] of rows.entries()) {

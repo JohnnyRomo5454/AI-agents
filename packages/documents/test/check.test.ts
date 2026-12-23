@@ -128,6 +128,30 @@ describe("a model that is wrong", () => {
   });
 });
 
+describe("a negative amount", () => {
+  it.each(["Total   (108.00)", "Total   -$108.00", "Total   - 108.00", "Total   108.00-", "Total   −108.00", "Total   –108.00", "Total   $(108.00)", "Total   108.00 CR"])("read without its sign is not trusted: %s", (line) => {
+    const pages = [{ ...page, text: TEXT.replace("Total   108.00", line) }];
+    const fields = check(changed("total", { quote: line }), { pages });
+    expect(fields.total?.confidence).toBe("review");
+  });
+
+  it("is not trusted either when the quote stops before the mark that follows it", () => {
+    const pages = [{ ...page, text: TEXT.replace("Total   108.00", "Total   108.00-") }];
+    expect(check(RIGHT, { pages }).total).toMatchObject({ confidence: "review", issue: "It is written as a negative number" });
+  });
+
+  it("is trusted when it was read with its sign, in any of the ways of writing it", () => {
+    const pages = [{ ...page, text: TEXT.replace("Total   108.00", "Total   (108.00)") }];
+    const fields = check(changed("total", { text: "(108.00)", quote: "Total   (108.00)" }), { pages });
+    expect(fields.total).toMatchObject({ value: -108, confidence: "high" });
+  });
+
+  it("does not see a sign in a range or in a number between parentheses that is not this one", () => {
+    const pages = [{ ...page, text: TEXT.replace("Total   108.00", "Total (2 items)   108.00") }];
+    expect(check(changed("total", { quote: "Total (2 items)   108.00" }), { pages }).total?.confidence).toBe("high");
+  });
+});
+
 describe("pictures", () => {
   const scan: Page = { text: "", kind: "scan", hasHiddenText: false };
 

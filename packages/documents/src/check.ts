@@ -7,7 +7,7 @@ import type { Data, DocumentType, FieldKind, FieldSpec, ListSpec } from "./defin
 import { toData } from "./definition.ts";
 import type { Extraction, Source } from "./model.ts";
 import type { Page } from "./read/pages.ts";
-import { contains, currenciesIn, dateOrder, flat, numberFormat, parseCheckbox, parseCurrency, parseDate, parseNumber, parseYesNo, type DateOrder, type NumberFormat } from "./values.ts";
+import { contains, currenciesIn, dateOrder, flat, isNegated, numberFormat, parseCheckbox, parseCurrency, parseDate, parseNumber, parseYesNo, type DateOrder, type NumberFormat } from "./values.ts";
 
 export interface ReadingPolicy {
   /** Kinds that are accepted without a person when they come from a picture. None by default: nothing can be compared. */
@@ -119,8 +119,19 @@ function checkEntry(spec: FieldSpec, entries: readonly Entry[], context: Context
   if ((spec.kind === "text" || spec.kind === "code") && !isWholeValue(evidence.quote, text, spec)) return fail("The value is only a part of what is written there");
   if (spec.kind === "checkbox" && (evidence.quote.match(BOXES)?.length ?? 0) > 1) return fail("The line has more than one box, and it cannot be told which one is this");
   if ("problem" in reading) return fail(reading.problem);
+  if ((spec.kind === "money" || spec.kind === "number") && typeof value === "number" && value > 0 && isSignLost(text, evidence.quote, page)) {
+    return fail("It is written as a negative number");
+  }
   if (page.kind === "scan" && !(context.policy.acceptFromScans ?? []).includes(spec.kind)) return fail("Read from a picture: there is no text to compare");
   return { value, confidence: "high", evidence, entry };
+}
+
+/** A model that copies a number without its mark of negative gives the money the other way round. */
+function isSignLost(text: string, quote: string, page: Page): boolean {
+  if (isNegated(quote, text)) return true;
+  // The quote can stop just before the mark that follows the number.
+  const lines = page.text.split("\n").filter((line) => contains(line, quote));
+  return lines.length > 0 && lines.every((line) => isNegated(line, text));
 }
 
 /** The line of the titles of a list, and where each column begins in it. */

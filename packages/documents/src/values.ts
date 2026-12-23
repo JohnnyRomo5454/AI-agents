@@ -31,6 +31,30 @@ export function contains(whole: string, part: string): boolean {
   return false;
 }
 
+const SIGN_OF_MONEY = String.raw`(?:(?:us|mx|ca|au)?\$|[€£¥]|usd|eur|mxn|gbp)`;
+/** "-$54", "$ -54", "(54", "54-" and "54 CR": the ways in which paper says that a number is negative. */
+const MINUS_BEFORE = new RegExp(String.raw`[-−–—]\s?(?:${SIGN_OF_MONEY}\s?)?$`, "u");
+const OPEN_BEFORE = new RegExp(String.raw`\(\s?(?:${SIGN_OF_MONEY}\s?)?$`, "u");
+const CLOSE_AFTER = new RegExp(String.raw`^\s?(?:${SIGN_OF_MONEY}\s?)?\)`, "u");
+const MINUS_AFTER = /^\s?(?:[-−](?![\p{L}\p{N}])|cr(?!\p{L}))/u;
+
+/** Whether every time that `part`, a number without sign, is in `whole` something around it makes it negative. */
+export function isNegated(whole: string, part: string): boolean {
+  const haystack = flat(whole);
+  const needle = flat(part);
+  if (needle === "") return false;
+  let found = false;
+  for (let at = haystack.indexOf(needle); at !== -1; at = haystack.indexOf(needle, at + 1)) {
+    const before = haystack.slice(0, at);
+    const after = haystack.slice(at + needle.length);
+    // A part of a longer number is another number.
+    if (/\d[.,]?$/.test(before) || /^[.,]?\d/.test(after)) continue;
+    if (!MINUS_BEFORE.test(before) && !(OPEN_BEFORE.test(before) && CLOSE_AFTER.test(after)) && !MINUS_AFTER.test(after)) return false;
+    found = true;
+  }
+  return found;
+}
+
 /** The decimal separator that the other numbers of the document show. Undefined: they show none, or both. */
 export function numberFormat(texts: readonly string[]): NumberFormat | undefined {
   const found = new Set<NumberFormat>();

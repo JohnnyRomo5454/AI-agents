@@ -116,6 +116,43 @@ describe("approving and rejecting", () => {
   });
 });
 
+describe("the number that a document owns", () => {
+  it("goes to the copy that a person approves, so a third copy is still a repetition", async () => {
+    const w = await world();
+    const original = await w.process(pdfOf(WRONG));
+    const copy = await w.process(pdfOf({ layout: "modern" }));
+    await w.review.reject(w.tenantId, original.id, { by: "user:ana" });
+    const seen = await w.get(copy.id);
+    await w.review.approve(w.tenantId, copy.id, { by: "user:ana", revision: seen.revision ?? 0, anyway: true });
+    await w.drain();
+
+    expect(await w.process(pdfOf({ supplier: "ACME Supplies" }))).toMatchObject({ status: "duplicate", duplicateOf: copy.id });
+    expect(await w.exported()).toHaveLength(2);
+  });
+
+  it.each(["Acme Supplies, L.L.C.", "Acme Supplies S.L.", "Acme Supplies GmbH", "ACME SUPPLIES, INC."])("is the same when the company is written %s", async (supplier) => {
+    const w = await world();
+    const original = await w.process(pdfOf());
+    expect(await w.process(pdfOf({ supplier, layout: "modern" }))).toMatchObject({ status: "duplicate", duplicateOf: original.id });
+  });
+
+  it("does not take a part of its number for the ending of a company", async () => {
+    const w = await world();
+    await w.process(pdfOf({ number: "CO-123" }));
+    expect((await w.process(pdfOf({ number: "123" }))).status).toBe("exported");
+  });
+
+  it("is only the one that stayed, when two people correct it at once", async () => {
+    const w = await world();
+    const waiting = await w.process(pdfOf(WRONG));
+    const results = await Promise.allSettled(["INV-100", "INV-200"].map((value) => w.review.correct(w.tenantId, waiting.id, [{ field: "number", value }], "user:ana")));
+
+    expect(results.map(({ status }) => status).sort()).toEqual(["fulfilled", "rejected"]);
+    const saved = await w.get(waiting.id);
+    expect(await w.admin("select key from document_keys where tenant_id = $1", [w.tenantId])).toEqual([{ key: saved.duplicateKey }]);
+  });
+});
+
 describe("saying what a document is", () => {
   it("reads it again as that", async () => {
     const w = await world();
