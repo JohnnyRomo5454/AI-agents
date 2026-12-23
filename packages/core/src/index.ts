@@ -12,3 +12,4 @@ export * from "./retry.ts";
 export * from "./signature.ts";
 export * from "./text.ts";
 export * from "./time.ts";
+export * from "./zone.ts";

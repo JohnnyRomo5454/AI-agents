@@ -97,9 +97,54 @@ const AFTER_ONCE = /^\s?(?:dolares|pesos|euros|centavos|por ciento|%|horas?|dias
 const numberFrom = (found: string, at: number, text: string): string =>
   found === "once" && !BEFORE_ONCE.test(text.slice(0, at)) && !AFTER_ONCE.test(text.slice(at + found.length)) ? found : readNumberWords(found);
 
+const ORDINALS = "first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth twentieth".split(" ");
+const ORDINAL = [...ORDINALS, "thirtieth"].join("|");
+const ordinalValue = (word: string): number => (word === "thirtieth" ? 30 : ORDINALS.indexOf(word) + 1);
+const TENS_ORDINAL = new RegExp(`(?<!\\p{L})(twenty|thirty)[- ](${ORDINALS.slice(0, 9).join("|")})(?!\\p{L})`, "gu");
+const MONTH_NAMES = "january|february|march|april|may|june|july|august|september|october|november|december";
+const MONTH_ORDINAL = new RegExp(`(?<!\\p{L})(${MONTH_NAMES}) (?:the )?(${ORDINAL})(?!\\p{L})`, "gu");
+const ORDINAL_OF_MONTH = new RegExp(`(?<!\\p{L})(${ORDINAL}) of (?=(?:${MONTH_NAMES})(?!\\p{L}))`, "gu");
+
+const DIGIT_WORDS: Readonly<Record<string, string>> = { oh: "0", o: "0", una: "1", ...Object.fromEntries(Object.entries(SMALL_NUMBERS).filter(([, value]) => value < 10).map(([word, value]) => [word, String(value)])) };
+const DIGIT = `(?:(?:double|doble) )?(?:${Object.keys(DIGIT_WORDS).join("|")}|\\d)`;
+/** "Five one two, five five five, oh one four two": a phone, said digit by digit. */
+const DICTATED = new RegExp(`(?<![\\p{L}\\d])${DIGIT}(?:[\\s,.-]{1,3}${DIGIT}){5,}(?![\\p{L}\\d])`, "gu");
+
+function readDictated(found: string): string {
+  // "2026-07-21" has no words and is not one: only what is said digit by digit.
+  if (/\d{2}/.test(found)) return found;
+  const digits = [...found.matchAll(/(double |doble )?(\p{L}+|\d)/gu)].map(([, twice, word = ""]) => (DIGIT_WORDS[word] ?? word).repeat(twice === undefined ? 1 : 2)).join("");
+  if (digits.length < 7) return found;
+  return digits.length === 7 ? `${digits.slice(0, 3)}-${digits.slice(3)}` : digits;
+}
+
+const earlier = (hour: string): number => (Number(hour) + 10) % 12 + 1;
+const SAID_HALF = String.raw`(?=\s?(?:a\.?\s?m\b|p\.?\s?m\b|(?:de|por|en) la (?:manana|tarde|noche)|in the (?:morning|afternoon|evening)|at night))`;
+
+/** Times as they are said: "half past three", "las tres y media", "three thirty in the afternoon". */
+const withClockTimes = (text: string): string =>
+  text
+    .replace(/(?<!\p{L})half past (\d{1,2})(?!\d)/gu, "at $1:30")
+    .replace(/(?<!\p{L})(?:a )?quarter (?:past|after) (\d{1,2})(?!\d)/gu, "at $1:15")
+    .replace(/(?<!\p{L})(?:a )?quarter (?:to|of|before) (\d{1,2})(?!\d)/gu, (_, hour: string) => `at ${earlier(hour)}:45`)
+    .replace(/(?<!\p{L})(las?) (\d{1,2}) y media(?!\p{L})/gu, "$1 $2:30")
+    .replace(/(?<!\p{L})(las?) (\d{1,2}) y cuarto(?!\p{L})/gu, "$1 $2:15")
+    .replace(/(?<!\p{L})(las?) (\d{1,2}) menos cuarto(?!\p{L})/gu, (_, article: string, hour: string) => `${article} ${earlier(hour)}:45`)
+    .replace(new RegExp(`(?<![\\p{L}\\d.,:/-])(?<!\\d )(\\d{1,2}) ([0-5]\\d)${SAID_HALF}`, "gu"), "$1:$2")
+    .replace(/(?<!\p{L})(at|las) (\d{1,2}) ([0-5]\d)(?![\d.,:]| ?\p{L})/gu, "$1 $2:$3")
+    .replace(/(\d) (?:o'clock|en punto)(?= (?:in the|at night|de la))/g, "$1");
+
 const withDigits = (folded: string): string =>
-  folded
-    .replace(NUMBER_WORDS, numberFrom)
+  withClockTimes(
+    folded
+      .replace(DICTATED, readDictated)
+      .replace(TENS_ORDINAL, (_, tens: string, unit: string) => `${(tens === "twenty" ? 20 : 30) + ordinalValue(unit)}th`)
+      .replace(MONTH_ORDINAL, (_, month: string, day: string) => `${month} ${ordinalValue(day)}`)
+      .replace(ORDINAL_OF_MONTH, (_, day: string) => `${ordinalValue(day)} of `)
+      .replace(/(?<!\p{L})primero de (?=(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|sep?tiembre|octubre|noviembre|diciembre))/gu, "1 de ")
+      .replace(/(?<!\p{L})la una(?= (?:y (?:media|cuarto)|menos cuarto|en punto|de la (?:manana|tarde|noche))|[.,;?!]|$)/gu, "la 1")
+      .replace(NUMBER_WORDS, numberFrom),
+  )
     .replace(/(\d) and a half (hours?|days?|weeks?|months?|years?)/g, "$1.5 $2")
     .replace(/(\d+|una?|an?|1) (hours?|horas?) (?:and a half|y media)/g, (_, count: string, unit: string) => `${/\d/.test(count) ? count : 1}.5 ${unit}`)
     .replace(/half an hour|media hora/g, "30 minutes")
