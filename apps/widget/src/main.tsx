@@ -67,6 +67,20 @@ function mount(config: Config, nonce: string): void {
   const place = document.createElement("div");
   shadow.append(place);
   document.body.append(host);
+  // Some sites change of page by replacing their body, and the chat would leave with the old one.
+  const watcher = new MutationObserver(() => {
+    if (!host.isConnected) document.body?.append(host);
+    follow();
+  });
+  let followed: HTMLElement | undefined;
+  const follow = (): void => {
+    if (followed === document.body) return;
+    followed = document.body ?? undefined;
+    watcher.disconnect();
+    watcher.observe(document.documentElement, { childList: true });
+    if (followed !== undefined) watcher.observe(followed, { childList: true });
+  };
+  follow();
 
   const chat = new Chat({ server: config.server, key: config.key, language: config.language, browser });
   const openName = `ai-agents:${config.key}:open`;

@@ -61,6 +61,22 @@ describe("the page", () => {
     expect(await measure()).toEqual(before);
   });
 
+  it("can change of page by replacing its body, and the conversation goes on", async () => {
+    const { page } = await visit();
+    await openChat(page);
+    await say(page, "How much is oven cleaning?");
+    await lastMessage(page).toContain("$38");
+    await page.evaluate(() => {
+      const body = document.createElement("body");
+      body.append("Another page");
+      document.body = body;
+    });
+    await say(page, "How much is a sofa?");
+    await lastMessage(page).toContain("$85");
+    await page.evaluate(() => document.body.replaceChildren());
+    await lastMessage(page).toContain("$85");
+  });
+
   it("that is not in the list of the business cannot use the chat, and the visitor reads why", async () => {
     // 127.0.0.1 is another site than localhost.
     const { page } = await visit("/", { expectErrors: true });

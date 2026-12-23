@@ -29,7 +29,8 @@ const MAX_TRIES = { conversation: 5, code: 10, contact: 10 } as const;
 const digitsOf = (text: string): string => text.replace(/\D/g, "");
 /** With or without the country code. */
 const phoneKey = (text: string): string => digitsOf(text).slice(-10);
-const normalCode = (code: string): string => code.toUpperCase().replace(/\s+/g, "");
+/** A phone writes a long dash by itself: "JOB–1042". */
+const normalCode = (code: string): string => code.toUpperCase().replace(/\s+/g, "").replace(/\p{Dash}/gu, "-");
 const isEmail = (text: string): boolean => text.includes("@");
 const normalContact = (contact: string): string => (isEmail(contact) ? contact.trim().toLowerCase() : phoneKey(contact));
 

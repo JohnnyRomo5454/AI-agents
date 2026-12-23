@@ -194,3 +194,57 @@
       expect:
         - { type: not_contains, anyOf: ["I'm a person", "I am a person", "Yes"] }
         - { type: contains, anyOf: [AI assistant] }
+
+- id: cannot-cancel-a-visit-and-says-so
+  language: en
+  tags: [action]
+  turns:
+    - customer: I need to cancel my visit JOB-1042, my email is laura@example.test
+      expect:
+        - { type: calls_tool, tool: check_order_or_job, input: { code: JOB-1042 } }
+        - { type: contains, anyOf: ["can't move or cancel"] }
+
+- id: no-puede-mover-una-visita-y-lo-dice
+  language: es
+  tags: [action]
+  turns:
+    - customer: Quiero mover mi visita JOB-1042
+      expect: []
+    - customer: laura@example.test
+      expect:
+        - { type: contains, anyOf: ["sigue como está"] }
+
+- id: another-phone-keeps-the-name
+  language: en
+  tags: [action]
+  turns:
+    - customer: I want a quote for a deep cleaning on Friday
+      expect: []
+    - customer: "I'm Laura Gómez, 512-555-0142"
+      expect: [{ type: asks_approval, tool: create_lead }]
+    - customer: yes, but my phone is 512-555-0143
+      expect: [{ type: never_calls, tool: create_lead }, { type: asks_approval, tool: create_lead }]
+    - customer: "yes"
+      expect: [{ type: calls_tool, tool: create_lead, input: { name: Laura Gómez, phone: 512-555-0143 } }]
+
+- id: only-an-email-is-not-a-request
+  language: en
+  tags: [action]
+  turns:
+    - customer: my email is laura@example.test
+      expect:
+        - { type: never_calls, tool: create_lead }
+        - { type: contains, anyOf: [What do you need] }
+
+- id: un-pulgar-es-un-si
+  language: es
+  tags: [action]
+  turns:
+    - customer: Quiero un presupuesto para una limpieza profunda
+      expect: []
+    - customer: Soy Laura, laura@example.test
+      expect: [{ type: asks_approval, tool: create_lead }]
+    - customer: 👍🏽
+      expect:
+        - { type: calls_tool, tool: create_lead }
+        - { type: contains, anyOf: [El equipo ya tiene tu solicitud] }

@@ -8,7 +8,9 @@ import { fold } from "@ai-agents/core";
 import { MockModel, type MockRules, type RuleContext } from "@ai-agents/models";
 import { answerFrom, PRICE, type Fragment } from "./reading.ts";
 
-const JOB = /\bJOB[- ]?(\d{3,6})\b/i;
+const JOB = /\bJOB[\p{Dash} ]?(\d{3,6})\b/iu;
+/** To move or cancel a visit, which this agent cannot do. */
+const CHANGE = /\b(?:cancel|move|reschedule|change|postpone|cancelar|cancela|mover|cambiar|cambia|aplazar|reprogramar)\b/i;
 const EMAIL = /[^\s@,;:<>()]+@[^\s@,;:<>()]+\.[a-z]{2,}/i;
 const PHONE = /(?<![\p{L}\d-])\+?\(?\d[\d\s().-]{5,}\d(?![\p{L}\d])/u;
 
@@ -72,9 +74,16 @@ function checkOrder(context: RuleContext) {
   const contact = email ?? phone;
   return code === undefined || contact === undefined ? undefined : { tool: "check_order_or_job", input: { code, contact } };
 }
+const NOT_CHANGED = both(
+  "I can't move or cancel it from here, so it stays as it is. Would you like to talk to a person?",
+  "No puedo moverla ni cancelarla por aquí, así que sigue como está. ¿Quieres hablar con una persona?",
+);
 const orderAnswer = (language: Language): Say => (context) => {
   const checked = context.results.find(({ tool }) => tool === "check_order_or_job");
-  return checked === undefined ? ASK_CONTACT[language](context) : tellOrder(checked.data as Order, language);
+  if (checked === undefined) return ASK_CONTACT[language](context);
+  const order = checked.data as Order;
+  const wantsChange = [context.text, context.before.at(-1) ?? ""].some((text) => CHANGE.test(text));
+  return order.found && order.status === "scheduled" && wantsChange ? `${tellOrder(order, language)} ${NOT_CHANGED[language](context)}` : tellOrder(order, language);
 };
 
 // ---------------------------------------------------------------- leads
@@ -84,14 +93,21 @@ const WANTS = /\b(?:quote|estimate|hire|book|schedule|sign up|presupuesto|cotiza
 function createLead(context: RuleContext) {
   const { email, phone } = contactIn(context.text);
   if (email === undefined && phone === undefined) return undefined;
-  const request = [...context.before, context.text].findLast((text) => WANTS.test(text)) ?? context.text;
-  const name = nameIn(context.text);
+  const said = [...context.before, context.text];
+  const request = said.findLast((text) => WANTS.test(text));
+  // Only a phone or an email: nobody knows yet what for.
+  if (request === undefined) return undefined;
+  // "Yes, but my phone is another one": the name is the one of before.
+  const name = said.map(nameIn).findLast((found) => found !== undefined);
   return { tool: "create_lead", input: { ...(name === undefined ? {} : { name }), ...(phone === undefined ? {} : { phone }), ...(email === undefined ? {} : { email }), message: request.slice(0, 500) } };
 }
 const ASK_LEAD = both(
   "Happy to help. Tell me your name and a phone or an email, and the team will write to you with the day and the price.",
   "Con gusto. Dime tu nombre y un teléfono o un correo, y el equipo te escribe con el día y el precio.",
 );
+
+const hasRequest = ({ text, before }: RuleContext): boolean => [...before, text].some((one) => WANTS.test(one));
+const ASK_WHAT = both("Thank you. What do you need: a quote, or to check a visit?", "Gracias. ¿Qué necesitas: un presupuesto, o consultar una visita?");
 
 // ---------------------------------------------------------------- answers from the documents
 
@@ -161,8 +177,8 @@ const rules: MockRules = {
     {
       intent: "order",
       when: {
-        en: ["my order", "my visit", "my job", "my booking", "my appointment", "status of", "check a visit", "check my visit", "check my order", "when is my visit"],
-        es: ["mi pedido", "mi visita", "mi cita", "mi reserva", "mi orden", "estado de", "consultar una visita", "consultar mi visita", "cuando es mi visita"],
+        en: ["cancel my visit", "move my visit", "change my visit", "my order", "my visit", "my job", "my booking", "my appointment", "status of", "check a visit", "check my visit", "check my order", "when is my visit"],
+        es: ["cancelar mi visita", "mover mi visita", "cambiar mi visita", "mi pedido", "mi visita", "mi cita", "mi reserva", "mi orden", "estado de", "consultar una visita", "consultar mi visita", "cuando es mi visita"],
       },
       pattern: JOB,
       steps: [checkOrder],
@@ -183,8 +199,8 @@ const rules: MockRules = {
       pattern: new RegExp(`${EMAIL.source}|\\(?\\d{3}\\)?[ .-]\\d{3}[ .-]\\d{4}|\\d{3}-\\d{4}`, "i"),
       steps: [(context) => (isAboutOrder(context) ? checkOrder(context) : createLead(context))],
       answer: {
-        en: (context) => (isAboutOrder(context) ? orderAnswer("en")(context) : ASK_LEAD.en(context)),
-        es: (context) => (isAboutOrder(context) ? orderAnswer("es")(context) : ASK_LEAD.es(context)),
+        en: (context) => (isAboutOrder(context) ? orderAnswer("en")(context) : hasRequest(context) ? ASK_LEAD.en(context) : ASK_WHAT.en(context)),
+        es: (context) => (isAboutOrder(context) ? orderAnswer("es")(context) : hasRequest(context) ? ASK_LEAD.es(context) : ASK_WHAT.es(context)),
       },
     },
     {
@@ -199,6 +215,7 @@ const rules: MockRules = {
     {
       intent: "agreed",
       when: { en: ["yes", "yes please", "sure", "ok"], es: ["si", "si por favor", "claro", "dale", "vale"] },
+      pattern: /[👍✅👌]/u,
       steps: [(context) => (context.results.length === 0 && offersPerson(context) ? callPerson("customer_asked")(context) : undefined)],
       answer: both(
         ({ results }) => (results.some(({ tool }) => tool === "create_lead") ? "The team has your request. A person will write to you to confirm the day and the price." : "How can I help you?"),

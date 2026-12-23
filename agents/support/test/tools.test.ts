@@ -36,6 +36,10 @@ describe("check_order_or_job", () => {
     expect(await open().check(" job-1042 ", contact)).toEqual({ found: true, code: "JOB-1042", service: "Deep cleaning, 2 bedrooms", status: "scheduled", date: "2026-07-23", time: "10:00" });
   });
 
+  it("reads the long dash that a phone writes by itself", async () => {
+    expect(await open().check("JOB–1042", "laura@example.test")).toMatchObject({ found: true });
+  });
+
   it("never returns the contact of the owner", async () => {
     expect(JSON.stringify(await open().check("JOB-1042", "laura@example.test"))).not.toMatch(/0142|laura/);
   });

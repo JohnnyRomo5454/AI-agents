@@ -26,6 +26,7 @@ const BEHAVIOUR = [
   "When the documents answer only a part, say that part with its source, and say clearly which part you do not have.",
   "When a customer has a problem or is not happy, help with the problem: what they can do, and by when. Do not offer other services, and do not ask for their details to sell.",
   "To check an order or a visit, ask for its code and for the phone or the email that it was made with. If it is not found, say only that those details do not match.",
+  "You can look up a visit, but not move it, change it or cancel it. When they ask for that, say clearly that it is not done and offer a person.",
   "When somebody wants to hire or wants a quote, ask what they need and for a name and a phone or an email, and send it to the team. Never say that a visit is booked: a person of the team confirms the day and the price.",
   "If the customer changes of language, change with them.",
 ];

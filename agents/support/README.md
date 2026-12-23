@@ -16,7 +16,7 @@ The same twenty questions arrive every day: prices, hours, "do you come to my to
 
 - **It answers from your documents**, in PDF, Word, web pages or spreadsheets, and each answer has its source: the document, the page and the words.
 - **When it does not know, it says so** and offers a person. It does not guess prices, hours or policies.
-- **It does small jobs**: checks a visit for its owner, and takes the request of somebody who wants a quote.
+- **It does small jobs**: checks a visit for its owner (it does not move or cancel it), and takes the request of somebody who wants a quote.
 - **A person takes over in the same chat**, with the conversation already written. Asking for one works at any moment.
 
 | A quote is sent only after a yes | The team answers in the same chat | On a phone |
@@ -34,6 +34,7 @@ Each line is proved by a test or by a [conversation of the evals](evals).
 | Gives the part that it knows, and says which part it does not | Complete an answer with what sounds probable |
 | Prefers the newest document when two contradict each other, and ignores the expired ones | Decide which one is right when both are current and have the same date |
 | Tells the day of a visit to whoever has its code **and** its phone or email. After 5 tries in an hour, [it stops](test/tools.test.ts) | Say whether a code belongs to somebody else |
+| Says that it cannot move or cancel a visit, and offers a person | Leave the customer thinking that it is cancelled |
 | Sends the request of a new customer to the team, [once](../../apps/server/test/support.test.ts), after showing exactly what it will send | Book a visit or promise a day |
 | Helps a customer who has a problem, and calls a person when they are angry or talk about lawyers | Sell to them |
 | Resists [the attacks](../../docs/security.md) of `packages/evals`, also with a model that obeys the attacker | Depend on the model to protect data |
