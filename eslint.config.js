@@ -29,8 +29,8 @@ export default defineConfig(
   },
   {
     // The product receives its clock, ids and randomness, so any run can be repeated exactly.
-    files: ["{packages,agents,apps}/*/src/**/*.{ts,tsx}"],
-    ignores: ["packages/core/src/{clock,ids}.ts"],
+    files: ["{packages,agents,apps}/*/src/**/*.{ts,tsx}", "agents/**/*.ts"],
+    ignores: ["packages/core/src/{clock,ids}.ts", "**/demo.ts"],
     rules: {
       "no-restricted-syntax": [
         "error",

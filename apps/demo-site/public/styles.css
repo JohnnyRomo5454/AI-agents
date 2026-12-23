@@ -8,7 +8,7 @@
 html { scroll-behavior: smooth; }
 body { font: 400 17px/1.55 Figtree, system-ui, sans-serif; color: var(--ink); background: var(--white); overflow-x: clip; }
 h1, h2, h3 { line-height: 1.08; letter-spacing: -.02em; text-wrap: balance; }
-h1 { font-size: clamp(38px, 4.7vw, 62px); font-weight: 800; }
+h1 { font-size: clamp(38px, 4.4vw, 62px); font-weight: 800; }
 h2 { font-size: clamp(30px, 3.6vw, 46px); font-weight: 800; }
 h3 { font-size: 24px; font-weight: 750; }
 a { color: inherit; }
@@ -98,7 +98,7 @@ nav a:hover, .language:hover { text-decoration: underline; text-underline-offset
 footer { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px clamp(28px, 5vw, 80px); background: var(--sun); }
 footer .lead { color: var(--ink); margin-bottom: 26px; }
 footer dl > div { display: flex; justify-content: space-between; gap: 20px; padding: 11px 0; border-bottom: 2px solid rgb(18 38 77 / .18); }
-footer dd { margin: 0; font-weight: 750; text-align: end; }
+footer dd { margin: 0; font-weight: 750; text-align: end; white-space: nowrap; }
 .invented { grid-column: 1 / -1; padding-inline-end: 84px; font-size: 15px; }
 
 @media (max-width: 900px) {
