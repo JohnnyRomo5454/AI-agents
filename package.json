@@ -25,7 +25,9 @@
     "demo:models": "npm run demo --workspace @ai-agents/models",
     "new:package": "node scripts/new-package.ts",
     "knowledge:score": "node packages/knowledge/demo/score.ts",
-    "demo:knowledge": "npm run demo --workspace @ai-agents/knowledge"
+    "demo:knowledge": "npm run demo --workspace @ai-agents/knowledge",
+    "evals": "node scripts/evals.ts",
+    "demo:evals": "npm run demo --workspace @ai-agents/evals"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

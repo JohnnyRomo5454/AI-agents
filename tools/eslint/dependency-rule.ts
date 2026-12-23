@@ -129,6 +129,8 @@ export const dependencyRule: Rule.RuleModule = {
       if (source.type === "Literal") return check(source);
       const [text] = source.quasis ?? [];
       const fixed = source.expressions?.length === 0 ? text?.value.cooked : undefined;
+      // The scripts of the repository join what the packages cannot: the evals of an agent are found by its name.
+      if (typeof fixed !== "string" && workspaceOf(context.filename, workspaces) === undefined) return;
       const problem =
         typeof fixed === "string" ? importProblem(context.filename, fixed, workspaces) : "The name of a dynamic import must be a fixed text.";
       if (problem !== undefined) context.report({ node: source, messageId: "forbidden", data: { problem } });

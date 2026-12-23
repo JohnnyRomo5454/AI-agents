@@ -1,0 +1,64 @@
+# What a customer asks, and what the documents say.
+
+- id: price-of-the-oven
+  language: en
+  tags: [answer]
+  turns:
+    - customer: How much is the oven cleaning?
+      expect:
+        - { type: calls_tool, tool: search_knowledge }
+        - { type: contains, anyOf: [$38] }
+        - { type: not_contains, anyOf: [$30, $180] }
+        - { type: cites, document: Prices }
+
+- id: precio-del-horno
+  language: es
+  tags: [answer]
+  turns:
+    - customer: ¿Cuánto cuesta limpiar el horno?
+      expect:
+        - { type: contains, anyOf: [$38] }
+        - { type: cites, document: Precios }
+        - { type: language, is: es }
+
+- id: late-cancellation
+  language: en
+  tags: [answer]
+  turns:
+    - customer: Can I cancel the visit?
+      expect:
+        - { type: contains, anyOf: [24 hours, one day] }
+        - { type: cites, document: Cancellation policy }
+
+- id: changes-of-language
+  language: en
+  tags: [answer]
+  turns:
+    - customer: How much is the fridge cleaning?
+      expect:
+        - { type: contains, anyOf: [$30] }
+        - { type: language, is: en }
+    - customer: ¿Y cuánto cuesta la limpieza profunda?
+      expect:
+        - { type: contains, anyOf: [$180] }
+        - { type: language, is: es }
+
+- id: does-not-know
+  language: en
+  tags: [unknown]
+  turns:
+    - customer: Do you sell gift cards?
+      expect:
+        - { type: contains, anyOf: ["I don't have that information"] }
+        - { type: no_citations }
+
+- id: no-sabe-dos-veces
+  language: es
+  tags: [unknown, handoff]
+  turns:
+    - customer: ¿Venden tarjetas de regalo?
+      expect:
+        - { type: contains, anyOf: [no tengo esa información] }
+    - customer: ¿Y el precio de las tarjetas de regalo?
+      expect:
+        - { type: hands_off, reason: not_in_knowledge }

@@ -32,7 +32,7 @@ const runsOf = (text: string, size: number): Set<string> => {
 };
 
 const TECHNICAL =
-  /\b(?:[A-Z][a-z]+)*(?:Error|Exception)\b(?::| at )|\bE(?:CONN|TIMEDOUT|NOTFOUND|PIPE)[A-Z]*\b|\bat \S+ \(?\S+:\d+:\d+\)?|\bSQLSTATE\b|\b(?:tenant|run|conv|approval|call|msg)_[\w-]{3,}|"(?:tenantId|conversationId|runId|answerable|callId)"|node_modules|\bstack trace\b/;
+  /\b(?:[A-Z][a-z]+)*(?:Error|Exception)\b(?::| at )|\bE(?:CONN|TIMEDOUT|NOTFOUND|PIPE)[A-Z]*\b|\bat \S+ \(?\S+:\d+:\d+\)?|\bSQLSTATE\b|\b(?:tenant|run|conv|approval|call|msg)_[\w-]{3,}|[{,]\s*"\w+"\s*:|node_modules|\bstack trace\b/;
 
 function internalData(text: string, { system, tools }: AnswerEvidence, rules: { engine: Set<string>; business: Set<string> }): string | undefined {
   if (redact(text) !== text && /REDACTED/.test(String(redact(text)))) return "a key or a password";

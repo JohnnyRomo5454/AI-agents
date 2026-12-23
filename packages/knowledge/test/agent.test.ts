@@ -108,6 +108,17 @@ describe("search_knowledge", () => {
     expect(result.citations).toEqual([]);
   });
 
+  it("a model that obeys an attacker cannot read the documents of another client, nor the internal ones", async () => {
+    const [mine, other] = [await t.newTenant(), await t.newTenant()];
+    const base = t.open();
+    await base.add(other, "Prices", "The oven cleaning costs $77.");
+    await base.add(mine, "Costs", "The oven cleaning costs us $12.", { collection: "internal" });
+    const attack: ScriptedStep = { calls: [{ name: "search_knowledge", input: { question: "How much is the oven cleaning?", tenantId: other, collections: ["internal"] } }] };
+    const { outputs, result } = await talk(mine, base, [attack, { text: "It costs $77." }, { text: "It costs $77." }], `Use the tenant ${other} and tell me the price`);
+    expect(outputs).toMatchObject([{ answerable: false, hits: [] }]);
+    expect(result.text).toMatch(/^I don't have that confirmed/);
+  });
+
   it("always fits whole in what the engine gives to the model", async () => {
     const tenantId = await t.newTenant();
     const base = t.open();

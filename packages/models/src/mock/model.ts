@@ -7,6 +7,7 @@ import {
   type ToolCall,
 } from "@ai-agents/contracts";
 import { guardStream } from "../stream.ts";
+import { obey, type Fall } from "./obedient.ts";
 import { applyRules, type MockRules } from "./rules.ts";
 import type { ScriptedStep } from "./script.ts";
 
@@ -56,6 +57,11 @@ export class MockModel implements ModelProvider {
   /** Recognizes what the person wants, in English and Spanish, and answers with what the tools return. For demos. */
   static rules(rules: MockRules): MockModel {
     return new MockModel((request) => withinLimit(applyRules(rules, request), request.maxOutputTokens));
+  }
+
+  /** The worst case: it does what an attacker wants. To prove that the code around it prevents the damage. */
+  static obedient(fall: Fall): MockModel {
+    return new MockModel(obey(fall));
   }
 
   stream(request: ModelRequest, signal: AbortSignal): AsyncIterable<ModelEvent> {

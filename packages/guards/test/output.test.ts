@@ -195,6 +195,7 @@ describe("what is ours stays inside", () => {
     "TypeError: cannot read properties of undefined",
     "It failed with ECONNREFUSED",
     "The conversation is conv_12ab",
+    'This is what I have: {"found":true,"time":"15:00"}',
     "The key is sk-live-abcdef1234567890",
   ])("%s", (passage) => expect(check(passage, { system })).toBe("internal_data"));
 
