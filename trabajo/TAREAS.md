@@ -20,7 +20,7 @@ Mensaje para cada cola:
 | [10](colas/COLA-10.md) | Panel de administración | Sonnet 5.6 | Alto | ✅ |
 | [11](colas/COLA-11.md) | Modelos y plataformas de voz reales | Sonnet 5.6 | Alto | ✅ |
 | [12](colas/COLA-12.md) | Conexiones: AI-automation, calendarios, hojas, contabilidad y MCP | Sonnet 5.6 | Alto | ✅ |
-| [13](colas/COLA-13.md) | Puesta en producción y pruebas de aguante | Sonnet 5.6 | Alto | ⬜ |
+| [13](colas/COLA-13.md) | Puesta en producción y pruebas de aguante | Sonnet 5.6 | Alto | ✅ |
 | [14](colas/COLA-14.md) | Portafolio y material de venta | Sonnet 5.6 | Alto | ⬜ |
 | [15](colas/COLA-15.md) | Auditoría final | Opus 5.6 | Alto | ⬜ |
 

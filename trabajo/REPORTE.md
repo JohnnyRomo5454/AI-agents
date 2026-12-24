@@ -1,62 +1,60 @@
-# Reporte: cola 12, conexiones
+# Reporte: cola 13, puesta en producción y pruebas de aguante
 
-**Resultado:** terminada. **Ninguna conexión se ha probado contra el servicio real:** no hay cuentas. Se probaron contra imitaciones construidas a mano, y cada una dice de dónde salió.
+**Resultado:** terminada. **Nada se ha instalado en un servidor de internet:** no hay cuentas ni dominio. La instalación se probó desde cero con Docker en la sesión (`deploy/smoke.sh`) y el CI la repite. HTTPS con certificado real no se probó: necesita un dominio.
 
-## AVISO: CAMBIOS DE CONTRATOS
-Los dos solo **añaden**, y cada uno va en su commit con sus usos.
-1. **`CONNECTIONS.TS` (NUEVO):** `Connection`, `PendingConnection`, `ConnectionStore` Y `Coordinator` (TURNOS Y MARCAS ENTRE PROCESOS). Migración `0009_connections.sql`.
-2. **`DOCUMENT.TS`:** `HoldForReview`. UN DESTINO DE DOCUMENTOS PUEDE PEDIR UNA PERSONA; EL DOCUMENTO VUELVE A REVISIÓN.
+**Contratos:** no cambió ninguno.
+
+## Revisión de la cola 12
+Veredicto **CORREGIR**. Cuatro problemas, arreglados con test antes de seguir; el más grave: dos facturas con números largos parecidos se trataban como una y la segunda no se registraba. Detalle en `trabajo/revisiones/cola-12.md`.
 
 ## Qué se hizo
-- **Revisión de la cola 11:** veredicto CORREGIR. Un problema (faltaban precios de modelos de Claude que pueden contestar en lugar del pedido), arreglado y con test. Detalle en `trabajo/revisiones/cola-11.md`.
-- **AI-automation:** `WebhookCrm` manda el lead firmado. Ese repo no tiene servidor HTTP, así que hay un puente en `examples/crm-bridge/` con una copia de `lead-capture` fija en el commit `cc8c012` (con hashes). El otro repo no se tocó.
-- **Calendarios:** Google Calendar y Cal.com.
-- **Destinos de documentos:** Google Sheets, QuickBooks (factura sin pagar; proveedor desconocido, a revisión) y webhook firmado, con un flujo de n8n en `examples/n8n/`.
-- **OAuth:** un módulo, con `state`, PKCE, renovación por turnos en la base y tokens cifrados. En el panel: **Ajustes → Cuentas** y un aviso en todas las pantallas si una vence.
-- **MCP:** en `/mcp`, solo lectura, con las llaves de API del panel.
-- **Direcciones escritas por un negocio:** solo `https` público, también tras redirecciones.
-- `npm run demo:connected`, `docs/connectors.md`, 8 decisiones nuevas (59 a 66) y las variables nuevas en `.env.example`.
+- **Instalación:** `Dockerfile` por etapas, sin root y con chequeo de salud; `compose.yaml` con Postgres, migraciones, servidor, trabajador y Caddy (HTTPS). Copias y restauración (`deploy/backup.sh`, `restore.sh`), `docs/deploy.md`, y en CI un job que construye la imagen, instala, usa, copia, borra todo, restaura y vuelve a usar.
+- **El panel no tiene contenedor propio:** lo sirve el servidor, porque necesita la misma dirección que la API (decisión 69). Es la única diferencia con lo que pedía la cola.
+- **Crear un negocio en una instalación real:** `admin.ts create-business`, con la contraseña mostrada una sola vez.
+- **Observación:** métricas y trazas con OpenTelemetry, apagadas si no hay `OTEL_EXPORTER_OTLP_ENDPOINT`. `compose.monitoring.yaml` levanta recolector, Prometheus con 8 alertas (probadas con `promtool`) y Grafana con un panel. `docs/runbook.md` dice qué hacer en cada una, con `dead-jobs` y `retry-job`. No incluye Alertmanager: las alertas se ven, no llegan por correo.
+- **Aguante:** prueba de carga (`npm run load`) con 50 empresas y 500 conversaciones a la vez; números y máquina en `docs/load.md`. Con 5 mensajes a la vez por trabajador la respuesta tardaba 105 s (p95); con 50, 16 s. Segundo arreglo: una respuesta ya escrita esperaba detrás de las que faltaban, y ahora la envía un trabajador aparte. **El límite siguiente es el procesador**; la mitad de las transacciones son los navegadores preguntando por novedades, y esa sería la próxima mejora.
+- **Fallos provocados:** ver la tabla.
+- **`npm run demo:all`:** Laura pregunta en la web, llama y reserva, llega una factura que no suma, la dueña la aprueba, y el panel lo muestra. Deja el panel abierto; con `-- --exit` termina.
+- **Dependencias:** `npm audit` sin vulnerabilidades, un test de licencias sobre `package-lock.json`, y Dependabot agrupado.
+- Decisiones 67 a 71.
+
+## Arreglos en lo que ya había
+- `cleanUp` **nunca se llamaba** en producción: los datos no se borraban a su plazo. Ahora el trabajador lo corre cada 6 horas (migración `0010`).
+- Una variable mal escrita se ignoraba en silencio; ahora el programa no arranca y dice cuál.
+- Una migración podía dejar parada toda la base esperando un bloqueo; ahora espera 3 s y reintenta.
+- Con el disco lleno, el destino de archivos dejaba archivos a medias.
 
 ## Criterios de aceptación
 | Criterio | Cómo se comprobó |
 |---|---|
-| Todo con fixtures y sin cuentas; origen dicho | Imitaciones en `packages/connectors/src/testing`, cada una con su origen y `[VERIFICAR]` |
-| `npm run demo:connected` | `examples/connected/test/demo.test.ts`: el chat deja un lead calificado, la llamada una visita en el calendario y la factura sus filas en la hoja |
-| Casos de la lista con test | Tabla de abajo |
-| `npm run check` y demos anteriores | 2343 tests (2350 sobre Postgres 16 real), 46 de navegador, `npm run demo` bien |
+| Instalación desde cero siguiendo la guía | `deploy/smoke.sh` con Docker en la sesión; job `containers` del CI |
+| Fallos provocados como tests repetibles | Tabla de abajo |
+| Casos de la lista con test | `restore.postgres.test.ts`, `migrate-traffic.postgres.test.ts`, `production.test.ts` |
+| `npm run check` y demos anteriores | 2384 tests (2398 sobre Postgres 16 real), 46 de navegador, `npm run demo` y `demo:connected` bien |
 
-| Caso | Test |
-|---|---|
-| Dos procesos renuevan el mismo token | `packages/connectors/test/oauth.test.ts` |
-| El sistema externo contesta tarde | `calendars.test.ts`, `sinks.test.ts`, `oauth.test.ts` |
-| El cliente revoca el acceso | `oauth.test.ts`, `apps/server/test/connected.test.ts` y el navegador |
-| Webhook a una dirección interna, también tras redirección | `packages/connectors/test/guarded.test.ts` |
-| Llave MCP de un negocio pidiendo el documento de otro | `mcp.test.ts`, `connected.test.ts` |
-| Calendarios con los contract tests de la cola 08 | `calendars.test.ts` |
+| Fallo | Qué se comprueba | Test |
+|---|---|---|
+| Matar el trabajador mientras piensa | Otro contesta, una vez | `apps/server/test/failures.postgres.test.ts` |
+| Matarlo justo después de reservar | No se reserva dos veces; pasa a una persona | igual |
+| Cortar la base a mitad de conversaciones | Los procesos siguen; cada mensaje, una respuesta | igual |
+| Versión nueva a mitad de conversaciones | Los viejos terminan lo suyo y salen con 0 | igual |
+| Disco lleno (error 53100 de Postgres) | El mensaje se rechaza entero; la reserva queda hecha una vez | `apps/server/test/failures.test.ts` |
+| Modelo caído o que no termina | Una respuesta honesta, y vuelve solo | igual |
 
-Además hay contract tests nuevos para el CRM y los destinos de documentos.
-
-## Qué falló y se arregló
-- Dos envíos simultáneos de un documento a una carpeta (código anterior) se quitaban el archivo a medias y uno fallaba. Lo encontró el contrato nuevo.
-- La prueba de navegador de las cuentas venció una vez por tiempo (30 s). No se repitió en las 6 corridas completas siguientes y no encontré la causa.
-
-## Lo que NO está hecho
-- **Qué calendario, hoja o CRM usa cada negocio se escribe en código**, como sus herramientas. En el panel solo se conectan las cuentas: no se elige la hoja ni la cuenta de gastos.
-- MCP se probó con el cliente oficial, no con Claude.
-- El flujo de n8n no se importó en un n8n real; se ejecutó solo el código de su nodo.
-- Cal.com usa llave de API, que no se guarda desde el panel.
+## Qué falló
+- La primera imagen no construía en la sesión: los contenedores no confían en el certificado del proxy. El `Dockerfile` acepta el certificado como secreto opcional; fuera de la sesión no hace falta.
+- Tres ideas para aguantar más se midieron y se quitaron (juntar trozos de texto, espaciar las consultas en silencio, recuperar trabajos menos seguido): no mejoraban o rompían un test.
 
 ## Dependencias nuevas
-- `@modelcontextprotocol/server` 2.6.0 (Apache-2.0, SDK oficial; trae `core`, `zod` y `@opentelemetry/api`). Escribir el protocolo a mano, con sus dos épocas, no conviene.
-- `@modelcontextprotocol/client` 2.6.0, solo para los tests. El SDK anterior (`sdk` 1.x) no habla la revisión vigente.
+Todas Apache-2.0, del proyecto OpenTelemetry (CNCF), mantenidas. Escribir OTLP a mano sería rehacer un protocolo, y solo se cargan si hay recolector.
 
-## `[VERIFICAR]`
-No se abrieron las páginas oficiales de estos servicios. En la cola 11 la red bloqueó `developers.openai.com` y `ai.google.dev` y se indicó no seguir probando sitios; aquí se usaron los paquetes oficiales de npm y búsquedas. **Para comprobarlo hay que permitir en la red de la sesión** `developers.google.com`, `cal.com`, `developer.intuit.com`, `docs.n8n.io` y `modelcontextprotocol.io`.
+`@opentelemetry/api`, `sdk-trace`, `sdk-metrics`, `resources`, `exporter-metrics-otlp-http`, `exporter-trace-otlp-http`, `context-async-hooks`. `pg` (MIT, ya usada) se declaró también en la app del servidor para la prueba de carga.
 
-La lista de puntos está al final de `docs/connectors.md`.
+## Qué queda
+- `[VERIFICAR]` el formato de `.github/dependabot.yml`: la documentación no se abrió desde la sesión.
+- Probar en un servidor real con dominio, y con el proveedor de modelo real: sus límites de pedidos por minuto cambiarían los números de carga.
+- Una sola consulta de novedades por negocio, si hacen falta más conversaciones a la vez.
 
-## Avisos para la cola 13
-- Variables nuevas: `PUBLIC_URL`, `GOOGLE_CLIENT_ID/SECRET`, `INTUIT_CLIENT_ID/SECRET`.
-- Cambiar `SERVER_SECRET` obliga a conectar las cuentas de nuevo.
-- La tabla `done_keys` no se limpia nunca; conviene sumarla a la retención.
-- `/mcp` no tiene límite de peticiones por llave; conviene en las pruebas de aguante.
+## Avisos para las colas siguientes
+- **Cola 14:** `npm run demo:all` es el mejor recorrido para el video. Los números de `docs/load.md` son con modelo falso: no presentarlos como velocidad de un modelo real.
+- **Cola 15:** la CI tiene un job nuevo, `containers`.
