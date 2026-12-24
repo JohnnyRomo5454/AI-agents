@@ -17,6 +17,8 @@ export interface ToolCall {
   name: string;
   /** Raw arguments. The engine validates them before running anything. */
   input: unknown;
+  /** Opaque value of the provider. It must go back with the call, unchanged; some providers refuse the call without it. */
+  signature?: string;
 }
 
 export interface ToolOutcome {
@@ -55,6 +57,8 @@ export interface TokenUsage {
   outputTokens: number;
   /** Part of `inputTokens` read from the provider cache. */
   cachedInputTokens: number;
+  /** Part of `inputTokens` written to the provider cache, which some providers charge more for. */
+  cacheWriteTokens?: number;
 }
 
 export type ModelEvent =
@@ -84,9 +88,17 @@ export interface EmbeddingProvider {
   embed(texts: readonly string[], purpose: "document" | "query"): Promise<EmbeddingResult>;
 }
 
-/** USD per million tokens. Lives in configuration, never in code. */
-export interface ModelPrice {
+/** USD per million tokens. */
+export interface TokenRates {
   input: number;
   cachedInput: number;
   output: number;
+  /** For tokens written to the cache. Without it they cost the same as new input. */
+  cacheWrite?: number;
+}
+
+/** Lives in configuration, never in code. */
+export interface ModelPrice extends TokenRates {
+  /** Some models charge every token of a request at other rates when its input is longer than a threshold. */
+  longPrompt?: TokenRates & { overInputTokens: number };
 }

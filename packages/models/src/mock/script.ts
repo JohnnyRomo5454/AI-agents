@@ -5,6 +5,7 @@ export interface ScriptedCall {
   id?: string;
   name: string;
   input: unknown;
+  signature?: string;
 }
 
 /** What the model does in one step. */

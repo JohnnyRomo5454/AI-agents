@@ -1,5 +1,5 @@
 import type { ModelPrice, ModelRequest, TokenUsage } from "@ai-agents/contracts";
-import { NO_USAGE, addUsage, costUsd, priceOf, type Logger, type ModelPrices } from "@ai-agents/core";
+import { NO_USAGE, addUsage, costUsd, priceOf, ratesFor, type Logger, type ModelPrices } from "@ai-agents/core";
 
 /** Real text has about four characters per token in English and fewer in Spanish. Low on purpose: it is a limit. */
 const CHARS_PER_TOKEN = 3;
@@ -46,7 +46,7 @@ export class Spending {
   /** Before a call. Undefined when a useful answer does not fit in what is left. */
   quote(request: Omit<ModelRequest, "maxOutputTokens">, wantedOutputTokens: number): Quote | undefined {
     const inputTokens = estimateInputTokens(request);
-    const { input, output } = this.#expected;
+    const { input, output } = ratesFor(this.#expected, inputTokens);
     const leftForOutput = this.#limitUsd - this.costUsd - (inputTokens * input) / 1_000_000;
     if (leftForOutput < 0) return undefined;
     const affordable = output === 0 ? wantedOutputTokens : Math.floor((leftForOutput * 1_000_000) / output);

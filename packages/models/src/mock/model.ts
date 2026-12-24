@@ -87,7 +87,7 @@ export class MockModel implements ModelProvider {
 
     const text = step.text ?? "";
     const calls = (step.calls ?? []).map(
-      ({ id, name, input }): ToolCall => ({ id: id ?? `call_${++this.#calls}`, name, input: structuredClone(input) }),
+      ({ id, name, input, signature }): ToolCall => ({ id: id ?? `call_${++this.#calls}`, name, input: structuredClone(input), ...(signature === undefined ? {} : { signature }) }),
     );
     yield* textEvents(text);
     for (const call of calls) yield { type: "tool_call", call };

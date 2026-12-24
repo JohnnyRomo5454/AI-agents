@@ -24,6 +24,13 @@ describe("the loop", () => {
     expect(model.requests[1]?.messages.at(-1)).toEqual({ role: "tool", results: [{ callId: "call_1", ok: true, content: '["15:00"]' }] });
   });
 
+  it("gives back the signature of a call with the call, as the provider asks", async () => {
+    const signed = { ...call("find_slots", { day: "tuesday" }), signature: "opaque-from-the-provider" };
+    const { engine, input, model } = setup([{ calls: [signed] }, { text: "15:00 is free." }]);
+    await play(engine.run(input("Tuesday?")));
+    expect(model.requests[1]?.messages.at(-2)).toEqual({ role: "assistant", text: "", toolCalls: [{ ...signed, id: "call_1" }] });
+  });
+
   it("runs reads at the same time, and the rest one by one and in order", async () => {
     const log: string[] = [];
     const slow = (name: string, ms: number) => ({
