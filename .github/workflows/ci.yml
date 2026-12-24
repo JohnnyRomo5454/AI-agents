@@ -30,6 +30,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      # Every link and command of the documents exists.
+      - run: npm run check:docs
       # Fails when it has more than 40 KB compressed.
       - run: npm run build:widget
       - run: npm run demo

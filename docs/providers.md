@@ -39,7 +39,7 @@ What differs between them stays inside each adapter: the shape of the schemas, t
 
 ## Embeddings
 
-The server still searches with the mock embeddings. A real embedding model has its own scale of similarity, so the thresholds of the search have to be measured again and every document indexed again. The two adapters exist and pass the [same checks](../packages/models/test/vectors.ts). Claude offers no embedding model of its own `[VERIFICAR]`: a business that answers with Claude searches with OpenAI or Gemini.
+The server still searches with the mock embeddings. A real embedding model has its own scale of similarity, so the thresholds of the search have to be measured again and every document indexed again. The two adapters exist and pass the [same checks](../packages/models/src/testing/embedding-contract.ts). Claude offers no embedding model of its own `[VERIFICAR]`: a business that answers with Claude searches with OpenAI or Gemini.
 
 ## What a client costs in a month
 
