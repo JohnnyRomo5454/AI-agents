@@ -61,8 +61,9 @@ jobs:
     timeout-minutes: 10
     services:
       postgres:
-        # With the vector extension.
-        image: pgvector/pgvector:pg17
+        # With the vector extension. The same major version as compose.yaml and as the tools of the runner, which the
+        # test of the copies uses.
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_PASSWORD: postgres
         ports:
@@ -84,3 +85,17 @@ jobs:
       - run: npm test
         env:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+
+  # The image, installed from nothing as the guide says: used, copied, destroyed, restored and used again.
+  containers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: docker build -t ai-agents:local .
+      - run: deploy/smoke.sh

@@ -1,0 +1,88 @@
+# Everything on one machine. How to use it, and what to change before it faces the internet: docs/deploy.md
+
+x-app: &app
+  build: .
+  image: ai-agents:${VERSION:-local}
+  restart: unless-stopped
+  environment: &environment
+    DATABASE_URL: postgres://ai_agents:${DATABASE_PASSWORD:?set DATABASE_PASSWORD}@db:5432/ai_agents
+    SERVER_SECRET: ${SERVER_SECRET:?set SERVER_SECRET, 32 random characters or more}
+    LOG_LEVEL: ${LOG_LEVEL:-info}
+    MODEL_PROVIDER: ${MODEL_PROVIDER:-mock}
+    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    PUBLIC_URL: ${PUBLIC_URL:-}
+    GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+    GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+    INTUIT_CLIENT_ID: ${INTUIT_CLIENT_ID:-}
+    INTUIT_CLIENT_SECRET: ${INTUIT_CLIENT_SECRET:-}
+    OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      # The program does not use the superuser: init-db.sh creates its own with this password.
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:?set DATABASE_PASSWORD}
+    volumes:
+      - db:/var/lib/postgresql/data
+      - ./deploy/init-db.sh:/docker-entrypoint-initdb.d/init-db.sh:ro
+    healthcheck:
+      # Over the network: during the first start it listens only inside, and is not ready yet.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "ai_agents", "-d", "ai_agents"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  migrate:
+    <<: *app
+    restart: "no"
+    command: ["node", "apps/server/src/admin.ts", "migrate"]
+    healthcheck:
+      disable: true
+    depends_on:
+      db:
+        condition: service_healthy
+
+  server:
+    <<: *app
+    environment:
+      <<: *environment
+      ROLE: server
+      # Behind the proxy of this file, which writes the address of each visitor.
+      TRUST_PROXY: "true"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    <<: *app
+    environment:
+      <<: *environment
+      ROLE: worker
+    # Time to end the answers that are being written.
+    stop_grace_period: 45s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # The door: the panel, the widget and the API, over HTTPS when SITE_ADDRESS is a domain.
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    command: ["caddy", "reverse-proxy", "--from", "${SITE_ADDRESS:-http://:80}", "--to", "server:3000"]
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+      - "${HTTPS_PORT:-8443}:443"
+    volumes:
+      - certificates:/data
+    depends_on:
+      server:
+        condition: service_healthy
+
+volumes:
+  db:
+  certificates:

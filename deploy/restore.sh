@@ -1,0 +1,37 @@
+#!/bin/sh
+# Puts a copy into an empty database: deploy/restore.sh backups/monday.dump
+#
+# With compose, the database must have just been created: docker compose up -d --wait db
+# For a database somewhere else, set ADMIN_URL to it (empty, with the extension "vector" created) and OWNER to the
+# user that the program connects with.
+set -eu
+file=${1:?which file}
+owner=${OWNER:-ai_agents}
+test -r "$file" || { echo "Cannot read $file" >&2; exit 1; }
+
+# The roles belong to the whole server of Postgres, not to the database, so a copy does not bring them.
+roles="
+do \$\$
+declare v_role text;
+begin
+  foreach v_role in array array['ai_agents_app', 'ai_agents_worker'] loop
+    if not exists (select 1 from pg_roles where rolname = v_role) then
+      execute format('create role %I nologin', v_role);
+    end if;
+    execute format('grant %I to %I %s', v_role, '$owner',
+      case when current_setting('server_version_num')::int >= 160000 then 'with inherit false, set true' else '' end);
+  end loop;
+end
+\$\$;"
+
+# As the owner, so that everything is theirs as before. In one transaction: all of it or nothing.
+restore="--role=$owner --no-owner --no-comments --exit-on-error --single-transaction"
+
+if [ -n "${ADMIN_URL:-}" ]; then
+  psql -v ON_ERROR_STOP=1 --quiet --dbname "$ADMIN_URL" --command "$roles"
+  pg_restore $restore --dbname "$ADMIN_URL" "$file"
+else
+  docker compose exec -T db psql -v ON_ERROR_STOP=1 --quiet -U postgres -d ai_agents --command "$roles"
+  docker compose exec -T db pg_restore $restore -U postgres -d ai_agents <"$file"
+fi
+echo "Restored $file"

@@ -1,0 +1,13 @@
+.git
+.github
+**/node_modules
+**/dist
+**/test
+docs
+trabajo
+.env
+.env.*
+*.log
+.data
+backups
+coverage
