@@ -1,5 +1,5 @@
 /* Where approved documents go: files in CSV and JSON. Each one is written by its key, so repeating it is harmless. */
-import { mkdir, rename, writeFile } from "node:fs/promises";
+import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { AppError, type DocumentSink, type ProcessedDocument } from "@ai-agents/contracts";
 import type { DocumentType } from "./definition.ts";
@@ -78,12 +78,18 @@ export function fileSink(folder: string, format: "csv" | "json", definitions: re
       const segments = idempotencyKey.split("/").map(safeName);
       const file = `${segments.pop() ?? ""}.${format}`;
       const directory = join(folder, ...segments);
-      await mkdir(directory, { recursive: true });
       const path = join(directory, file);
       // Its own half-written file, so two sends of one document at the same time do not take it from each other.
       const part = `${path}.${process.pid}.${++writes}.part`;
-      await writeFile(part, format === "csv" ? toCsv([document], definitions) : toJson([document], definitions), "utf8");
-      await rename(part, path);
+      try {
+        await mkdir(directory, { recursive: true });
+        await writeFile(part, format === "csv" ? toCsv([document], definitions) : toJson([document], definitions), "utf8");
+        await rename(part, path);
+      } catch (cause) {
+        // With a full disk, each try would leave one more half file.
+        await rm(part, { force: true }).catch(() => undefined);
+        throw new AppError("unavailable", "The file could not be written", { cause });
+      }
       return { externalId: [...segments, file].join("/") };
     },
   };
