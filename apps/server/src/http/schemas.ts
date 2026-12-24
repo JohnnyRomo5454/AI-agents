@@ -35,6 +35,12 @@ const scope = z.enum(["read", "write", "approve"]);
 export const apiKeys = object({ keys: z.array(object({ id: text, name: text, scopes: z.array(scope), createdAt: when, revokedAt: when.nullable() })) });
 export const newApiKey = object({ id: text, key: text });
 
+export const accountList = object({
+  connections: z.array(object({ provider: text, status: z.enum(["active", "expired", "disconnected"]), problem: text.optional(), since: when.optional() })),
+});
+export const connectionStart = object({ url: text });
+export const connectionFinish = object({ provider: text });
+
 export const demoAccounts = object({ accounts: z.array(object({ business: text, businessName: text, email: text, password: text, role })) });
 
 export const overview = object({

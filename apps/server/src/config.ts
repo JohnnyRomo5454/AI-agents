@@ -27,6 +27,12 @@ export const configSchema = logConfigSchema.extend({
   ANTHROPIC_API_KEY: z.string().optional(),
   OPENAI_API_KEY: z.string().optional(),
   GEMINI_API_KEY: z.string().optional(),
+  /** To let a business connect its Google or QuickBooks: the app registered with each one, and where the panel is. */
+  PUBLIC_URL: z.url().optional(),
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
+  INTUIT_CLIENT_ID: z.string().optional(),
+  INTUIT_CLIENT_SECRET: z.string().optional(),
   /** Where `npm run build:widget` leaves it. */
   WIDGET_FILE: z.string().default(fileURLToPath(new URL("../../widget/dist/widget.js", import.meta.url))),
   /** Where `npm run build --workspace @ai-agents/panel` leaves it. */
@@ -45,6 +51,14 @@ export function readConfig(env: Readonly<Record<string, string | undefined>> = p
     if (config.MODEL_PROVIDER.includes(name) && config[variable] === undefined) {
       throw new AppError("invalid_input", `Configuration: ${variable} is missing. MODEL_PROVIDER asks for ${name}`);
     }
+  }
+  const pairs = [
+    ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"],
+    ["INTUIT_CLIENT_ID", "INTUIT_CLIENT_SECRET"],
+  ] as const;
+  for (const [id, secret] of pairs) {
+    if ((config[id] === undefined) !== (config[secret] === undefined)) throw new AppError("invalid_input", `Configuration: ${id} and ${secret} go together`);
+    if (config[id] !== undefined && config.PUBLIC_URL === undefined) throw new AppError("invalid_input", `Configuration: PUBLIC_URL is missing. ${id} needs it to bring the person back`);
   }
   if (config.DATABASE_URL === undefined) {
     if (config.ROLE !== "all") throw new AppError("invalid_input", "Configuration: DATABASE_URL is missing. Separate server and worker processes share a database");

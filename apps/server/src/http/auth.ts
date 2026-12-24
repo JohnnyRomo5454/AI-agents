@@ -25,7 +25,7 @@ export const SESSION_COOKIE = "session";
 
 export const apiKeyFor = (tenantId: TenantId, id: string, secret: string): string => `ak.${withTenant(tenantId, id, secret)}`;
 
-async function fromApiKey(runtime: Runtime, credential: string): Promise<Principal> {
+export async function fromApiKey(runtime: Runtime, credential: string): Promise<Principal> {
   const wrong = new AppError("unauthorized", "The API key is not valid");
   const parsed = credential.startsWith("ak.") ? splitTenant(credential.slice(3), 2) : undefined;
   if (parsed === undefined) throw wrong;

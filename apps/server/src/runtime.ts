@@ -1,5 +1,6 @@
 import { AppError, type AgentBlueprint, type Channel, type ChannelName, type Clock, type Conversation, type Guards, type TenantId, type Tool } from "@ai-agents/contracts";
 import type { AgentEngine, ToolRegistry } from "@ai-agents/agent-engine";
+import type { Connections } from "@ai-agents/connectors";
 import type { DocumentProcess, DocumentReview } from "@ai-agents/documents";
 import { TelegramChannel, WebChannel, WhatsAppChannel } from "@ai-agents/channels";
 import type { Knowledge } from "@ai-agents/knowledge";
@@ -29,6 +30,8 @@ export interface Runtime {
   /** Undefined when this server does not read documents. */
   documents?: Documents;
   knowledge: Knowledge;
+  /** Undefined when this server has no app registered with any provider. */
+  connections?: Connections;
   /** Every tool that an assistant of this server can have. */
   toolList: readonly Tool[];
   /** An engine that remembers nothing, to try a draft with these tools. */

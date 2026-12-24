@@ -2,10 +2,11 @@
 import type { Clock, DocumentSink, EmbeddingProvider, ModelProvider, TenantId, Tool } from "@ai-agents/contracts";
 import { AgentEngine, MemoryApprovals, MemoryLedger, ToolRegistry, type EngineOptions } from "@ai-agents/agent-engine";
 import { createGuards } from "@ai-agents/guards";
+import { Connections, type Fetch, type OAuthProvider } from "@ai-agents/connectors";
 import { simulated } from "./http/agents.ts";
 import { DocumentProcess, DocumentReview, type DocumentPolicy, type DocumentType } from "@ai-agents/documents";
 import { createSearchTool, Knowledge, topicOf, type Tunings } from "@ai-agents/knowledge";
-import type { Alerts, IdGenerator, Logger, ModelPrices } from "@ai-agents/core";
+import { createSealer, sleep, type Alerts, type IdGenerator, type Logger, type ModelPrices } from "@ai-agents/core";
 import { PostgresJobWorker, PostgresStorage, type Database } from "@ai-agents/storage";
 import { evaluate, type Suite } from "./evaluations.ts";
 import { noteSpending } from "./flow/budget.ts";
@@ -31,8 +32,17 @@ export interface DocumentParts {
   sinks?: (tenantId: TenantId) => readonly DocumentSink[];
 }
 
+/** The accounts that a business can connect. */
+export interface ConnectionParts {
+  providers: readonly OAuthProvider[];
+  /** Registered in the app of each provider: the page of the panel that takes the answer. */
+  redirectUri: string;
+  fetch?: Fetch;
+}
+
 export interface RuntimeParts {
   documents?: DocumentParts;
+  connections?: ConnectionParts;
   db: Database;
   model: ModelProvider;
   /** Name, in `prices`, of the model that will probably answer. */
@@ -149,8 +159,22 @@ export function assemble(parts: RuntimeParts): Assembly {
       trace: { record: async () => undefined },
       ...(parts.engineOptions === undefined ? {} : { options: parts.engineOptions }),
     });
+  const token = parts.token ?? randomToken;
+  const connections =
+    parts.connections === undefined || parts.connections.providers.length === 0
+      ? undefined
+      : new Connections({
+          ...parts.connections,
+          store: storage.connections,
+          coordinator: storage.coordinator,
+          sealer: createSealer(parts.serverSecret, "connection-tokens"),
+          clock,
+          token,
+          sleep: (ms) => sleep(ms),
+        });
   const runtime: Runtime = {
     ...(documents === undefined ? {} : { documents }),
+    ...(connections === undefined ? {} : { connections }),
     knowledge,
     toolList,
     draftEngine,
@@ -166,7 +190,7 @@ export function assemble(parts: RuntimeParts): Assembly {
     guards,
     clock,
     ids,
-    token: parts.token ?? randomToken,
+    token,
     logger,
     alerts: parts.alerts,
     settings: { ...DEFAULT_SETTINGS, ...settings },

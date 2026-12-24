@@ -12,7 +12,7 @@ const sources: McpSources = {
   searchKnowledge: async (tenantId, query) => ({ answerable: true, passages: [{ title: `Prices of ${tenantId}`, text: query }] }),
   listConversations: async (tenantId, { limit }) => {
     if (limit === 13) throw new AppError("unavailable", "the database at 10.0.0.5 is down");
-    return { items: [{ id: `conversation-of-${tenantId}`, channel: "web", status: "ai", createdAt: "2026-03-16T10:00:00.000Z", updatedAt: "2026-03-16T10:00:00.000Z" }] };
+    return { items: [{ id: `conversation-of-${tenantId}`, channel: "web", status: "ai", language: "en", createdAt: "2026-03-16T10:00:00.000Z", lastMessageAt: "2026-03-16T10:00:00.000Z" }] };
   },
   getDocument: async (tenantId, id) => (id === `doc-of-${tenantId}` ? document(id) : null),
 };

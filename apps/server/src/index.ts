@@ -1,7 +1,7 @@
 /** Public entry: other packages can import only what is exported here. */
 export { readConfig, type Config } from "./config.ts";
 export { connectChannel, type NewConnection } from "./connect-channel.ts";
-export { assemble, type Assembly, type DocumentParts, type RuntimeParts, type ToolHelp } from "./create.ts";
+export { assemble, type Assembly, type ConnectionParts, type DocumentParts, type RuntimeParts, type ToolHelp } from "./create.ts";
 export { createApp, type AppOptions } from "./http/app.ts";
 export { brightHome } from "./demo/bright-home.ts";
 export { seedDemo, type Demo, type DemoBusiness } from "./demo/seed.ts";

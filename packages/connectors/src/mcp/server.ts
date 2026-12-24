@@ -15,10 +15,10 @@ export interface ConversationSummary {
   id: string;
   channel: string;
   status: string;
-  language?: string;
+  language: string;
   customerName?: string;
   createdAt: string;
-  updatedAt: string;
+  lastMessageAt: string;
 }
 
 /** Where the answers come from. Every method sees only what belongs to the tenant that it receives. */
@@ -65,7 +65,7 @@ export function mcpHandler({ sources, authenticate, allowedOrigins = [], logger,
     server.registerTool(
       "list_conversations",
       {
-        description: "The conversations of the business, the latest first.",
+        description: "The conversations of the business, a page at a time.",
         inputSchema: z.object({ limit: z.int().min(1).max(MAX_PAGE).default(20), cursor: z.string().max(500).optional() }),
         annotations: readOnly,
       },

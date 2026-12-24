@@ -823,6 +823,43 @@ export interface Api {
     body: never;
     answer: void;
   };
+  "GET /v1/panel/connections": {
+    query: never;
+    body: never;
+    answer: {
+      connections: {
+        provider: string;
+        status: "active" | "expired" | "disconnected";
+        problem?: string;
+        since?: string;
+      }[];
+    };
+  };
+  "POST /v1/panel/connections/start": {
+    query: never;
+    body: {
+      provider: string;
+    };
+    answer: {
+      url: string;
+    };
+  };
+  "POST /v1/panel/connections/finish": {
+    query: never;
+    body: {
+      state: string;
+      code: string;
+      account?: string;
+    };
+    answer: {
+      provider: string;
+    };
+  };
+  "DELETE /v1/panel/connections/{provider}": {
+    query: never;
+    body: never;
+    answer: void;
+  };
   "POST /v1/documents": {
     query: never;
     body: {

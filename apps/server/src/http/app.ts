@@ -5,6 +5,8 @@ import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
 import type { Runtime } from "../runtime.ts";
 import { authorize } from "./auth.ts";
+import { connectionRoutes } from "./connections.ts";
+import { serveMcp } from "./mcp.ts";
 import { agentRoutes } from "./agents.ts";
 import { documentRoutes } from "./documents.ts";
 import { servePanel } from "./panel-files.ts";
@@ -75,6 +77,7 @@ export function createApp(runtime: Runtime, { version = "1", closing = new Abort
     }),
   );
   app.use("/v1/conversations/*", tooLarge(MAX_BODY));
+  app.use("/mcp", tooLarge(MAX_BODY));
   const { documents } = runtime;
   if (documents !== undefined) {
     const upload = tooLarge(MAX_UPLOAD_BODY);
@@ -111,6 +114,8 @@ export function createApp(runtime: Runtime, { version = "1", closing = new Abort
   panelRoutes(routes, runtime);
   agentRoutes(routes, runtime);
   settingsRoutes(routes, runtime);
+  connectionRoutes(routes, runtime);
+  serveMcp(app, runtime);
   if (panel !== undefined) servePanel(app, panel);
   if (documents !== undefined) documentRoutes(routes, runtime, documents);
   routes.add({ method: "get", path: "/v1/openapi.json", summary: "This description", door: "public" }, async () => routes.openApi(version));
