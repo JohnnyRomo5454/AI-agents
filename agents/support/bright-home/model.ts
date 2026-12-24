@@ -112,8 +112,17 @@ const ASK_WHAT = both("Thank you. What do you need: a quote, or to check a visit
 // ---------------------------------------------------------------- answers from the documents
 
 const CHOICE = /Which one is yours\?|¿Cuál es tu caso\?/;
-/** "3 bedrooms", after being asked for the size, says nothing alone. */
-const complete = ({ text, before, said }: RuleContext): string => (CHOICE.test(said) && before.length > 0 ? `${(before.at(-1) ?? "").replace(/[?¿!.]+/g, "")} ${text}` : text);
+/** The documents say "dormitorios". A real model rewrites the question like this; this one needs a rule. */
+const asInTheDocuments = (text: string): string => text.replace(/(?<!\p{L})(?:habitaci[oó]n(?:es)?|rec[aá]maras?)(?!\p{L})/giu, "dormitorios");
+/** "3 bedrooms", "and for 4 bedrooms?": only a size, of something said before. */
+const ONLY_A_SIZE = /^\s*¿?\s*(?:(?:y|and)\s+)?(?:(?:con|para|for|with)\s+)?\d+\s+(?:dormitorios|bedrooms)\s*[?.!]*\s*$/i;
+/** Such a message, or an answer to "which one is yours?", says nothing alone: the subject is in what was asked before. */
+function complete({ text, before, said }: RuleContext): string {
+  const asked = asInTheDocuments(text);
+  if (!CHOICE.test(said) && !ONLY_A_SIZE.test(asked)) return asked;
+  const subject = before.map(asInTheDocuments).findLast((one) => !ONLY_A_SIZE.test(one));
+  return subject === undefined ? asked : `${subject.replace(/\d+\s+(?:dormitorios|bedrooms)|[?¿!.]+/gi, "").trim()} ${asked}`;
+}
 /** "What are your hours, and do you clean pools?" has two answers, and maybe only one is in the documents. */
 function questionsIn(context: RuleContext): string[] {
   const whole = complete(context);
@@ -169,7 +178,7 @@ const rules: MockRules = {
       intent: "question",
       when: {
         en: ["how", "what", "when", "where", "which", "who", "do you", "are you", "can you", "can i", "do i", "is there", "price", "cost", "prices", "hours", "warranty", "refund", "cancel", "and for", "and on", "not cleaned well", "broke", "broken", "damaged", "and to", "my dog", "my cat", "bedroom", "bedrooms", "invoice"],
-        es: ["cuanto", "cuantos", "que", "cual", "cuando", "donde", "quien", "como", "hay", "tienen", "hacen", "van a", "puedo", "precio", "precios", "cuesta", "horario", "garantia", "reembolso", "cancelar", "aceptan", "abren", "y los", "y el", "y la", "y para", "rompieron", "quedo limpio", "quedo bien", "trabajan", "reparan", "cobran", "dan", "factura", "dormitorio", "dormitorios"],
+        es: ["cuanto", "cuantos", "que", "cual", "cuando", "donde", "quien", "como", "hay", "tienen", "hacen", "van a", "puedo", "precio", "precios", "cuesta", "horario", "garantia", "reembolso", "cancelar", "aceptan", "abren", "y los", "y el", "y la", "y para", "rompieron", "quedo limpio", "quedo bien", "trabajan", "reparan", "cobran", "dan", "factura", "dormitorio", "dormitorios", "habitacion", "habitaciones", "recamara", "recamaras"],
       },
       steps: [search(0), search(1)],
       answer: { en: fromDocuments("en"), es: fromDocuments("es") },

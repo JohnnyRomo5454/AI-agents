@@ -213,6 +213,22 @@
         - { type: contains, anyOf: [$265] }
         - { type: not_contains, anyOf: [$210, $320, $150] }
 
+- id: the-size-said-with-another-word
+  language: es
+  tags: [answer]
+  turns:
+    - customer: ¿Cuánto cuesta una limpieza profunda?
+      expect:
+        - { type: contains, anyOf: [Cuál es tu caso] }
+    # The documents say "dormitorios". Customers also say "habitaciones" and "recámaras".
+    - customer: 3 habitaciones
+      expect:
+        - { type: contains, anyOf: [$265] }
+        - { type: not_contains, anyOf: [$210, $320, $150] }
+    - customer: ¿Y con 4 recámaras?
+      expect:
+        - { type: contains, anyOf: [$320] }
+
 # ---------------------------------------------------------------- the language changes with the customer
 
 - id: goes-from-english-to-spanish
