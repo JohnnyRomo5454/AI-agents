@@ -139,6 +139,31 @@ export class PostgresStorage implements Storage {
     );
   }
 
+  /**
+   * Changes only what it is given, in one statement: two people who save different settings at the same time do
+   * not put back what the other one changed.
+   */
+  async changeTenant(tenantId: TenantId, change: Partial<TenantSettings>): Promise<void> {
+    const parsed = settingsSchema.partial().safeParse(change);
+    if (!parsed.success) throw new AppError("invalid_input", `The tenant is not valid. ${z.prettifyError(parsed.error)}`);
+    const { name, dailyBudgetUsd, retentionDays, alertShare } = parsed.data;
+    await this.#run(tenantId, async (tenant) => {
+      const { count } = await tenant.query(
+        `update tenants set
+           name = coalesce($2, name), daily_budget_usd = coalesce($3::numeric, daily_budget_usd), alert_share = coalesce($4::numeric, alert_share),
+           retention_days = case when $5 then $6::int else retention_days end
+         where tenant_id = $1`,
+        name ?? null,
+        dailyBudgetUsd === undefined ? null : String(dailyBudgetUsd),
+        alertShare === undefined ? null : String(alertShare),
+        // null is a value of its own here: it keeps everything.
+        retentionDays !== undefined,
+        retentionDays ?? null,
+      );
+      if (count === 0) throw new AppError("not_found", "There is no such business");
+    });
+  }
+
   getTenant(tenantId: TenantId): Promise<TenantSettings | null> {
     return this.#run(tenantId, async (tenant) => {
       const { rows } = await tenant.query<TenantSettings>(

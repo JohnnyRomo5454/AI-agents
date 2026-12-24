@@ -47,16 +47,14 @@ export function settingsRoutes(routes: Routes, runtime: Runtime): void {
 
   routes.add({ method: "post", path: "/v1/panel/settings", summary: "Changes the name of the business and how long data is kept", door: "staff", body: businessBody, answer: answers.ok }, async (context, { body }) => {
     const { tenantId, actor } = await authorize(runtime, context, "admin");
-    const { dailyBudgetUsd, alertShare } = await settingsOf(tenantId);
-    await storage.saveTenant(tenantId, { ...body, dailyBudgetUsd, alertShare });
+    await storage.changeTenant(tenantId, body);
     runtime.logger.info("The settings of the business changed", { tenantId, actor, retentionDays: body.retentionDays });
     return { ok: true };
   });
 
   routes.add({ method: "post", path: "/v1/panel/budget", summary: "Sets the daily cap and from how much to warn", door: "staff", body: budgetBody, answer: answers.ok }, async (context, { body }) => {
     const { tenantId, actor } = await authorize(runtime, context, "admin");
-    const { name, retentionDays } = await settingsOf(tenantId);
-    await storage.saveTenant(tenantId, { name, retentionDays, ...body });
+    await storage.changeTenant(tenantId, body);
     runtime.logger.info("The daily budget changed", { tenantId, actor, dailyBudgetUsd: body.dailyBudgetUsd });
     return { ok: true };
   });
