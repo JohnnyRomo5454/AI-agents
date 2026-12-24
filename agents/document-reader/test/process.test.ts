@@ -1,5 +1,5 @@
 /* From a file to a document that is trusted or that waits for a person. */
-import { AppError, type DocumentSink, type ModelProvider } from "@ai-agents/contracts";
+import { AppError, HoldForReview, type DocumentSink, type ModelProvider } from "@ai-agents/contracts";
 import { Alerts, sleep } from "@ai-agents/core";
 import { CLASSIFY, defineDocument, EXTRACT, type Extraction } from "@ai-agents/documents";
 import { MockModel } from "@ai-agents/models";
@@ -190,6 +190,30 @@ describe("the same thing twice", () => {
     await w.review.retry(w.tenantId, approved.id, "user:ana");
     await w.drain();
     expect(await w.get(approved.id)).toMatchObject({ status: "exported", warnings: [] });
+  });
+});
+
+describe("a destination that needs a person", () => {
+  it("takes the document back to review, and approving it again sends only what was missing", async () => {
+    let isKnown = false;
+    let filed = 0;
+    const archive: DocumentSink = { name: "archive", export: async (_, key) => ({ externalId: `${key}#${++filed}` }) };
+    const accounting: DocumentSink = {
+      name: "accounting",
+      export: async (_, key) => {
+        if (!isKnown) throw new HoldForReview('"Acme Supplies LLC" is not a supplier in the accounting system');
+        return { externalId: key };
+      },
+    };
+    const w = await world({ sinks: () => [archive, accounting] });
+    const held = await w.process(pdfOf());
+    expect(held).toMatchObject({ status: "needs_review", warnings: ['"Acme Supplies LLC" is not a supplier in the accounting system'], exports: { archive: expect.any(String) as string } });
+
+    isKnown = true;
+    await w.review.approve(w.tenantId, held.id, { by: "user:ana", revision: held.revision ?? 0 });
+    await w.drain();
+    expect(await w.get(held.id)).toMatchObject({ status: "exported", exports: { accounting: `${w.tenantId}/${held.id}` } });
+    expect(filed).toBe(1);
   });
 });
 

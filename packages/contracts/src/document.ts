@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { Page, PageRequest, TenantId, Timestamp } from "./common.ts";
+import { AppError, type Page, type PageRequest, type TenantId, type Timestamp } from "./common.ts";
 import type { FilePart } from "./model.ts";
 import type { NewJob } from "./storage.ts";
 
@@ -125,4 +125,15 @@ export interface DocumentSink {
   readonly name: string;
   /** Must be safe to repeat with the same key. */
   export(document: ProcessedDocument, idempotencyKey: string): Promise<{ externalId: string }>;
+}
+
+/**
+ * A `DocumentSink` throws this when only a person can sort it out, such as an accounting system that does not know
+ * the supplier: the document goes back to review with the message, instead of failing or being sent wrong.
+ */
+export class HoldForReview extends AppError {
+  constructor(message: string) {
+    super("conflict", message);
+    this.name = "HoldForReview";
+  }
 }

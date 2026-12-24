@@ -4,6 +4,7 @@
  */
 import {
   AppError,
+  HoldForReview,
   type Clock,
   type CostEntry,
   type DocumentPart,
@@ -128,7 +129,7 @@ export class DocumentProcess {
     if (step === "extract") return this.#extract(tenantId, record, work, signal, isLast);
     if (step === "check") return this.#check(tenantId, record, work);
     if (step === "decide") return Promise.resolve(this.#decide(tenantId, record));
-    return this.#export(tenantId, record);
+    return this.#export(tenantId, record, work.rev);
   }
 
   async #read(tenantId: TenantId, { fileId }: DocumentRecord, signal: AbortSignal): Promise<Outcome> {
@@ -239,13 +240,19 @@ export class DocumentProcess {
   }
 
   /** Safe to repeat: every sink gets the same key each time, so a process that dies here does not send twice. */
-  async #export(tenantId: TenantId, { document }: DocumentRecord): Promise<Outcome> {
+  async #export(tenantId: TenantId, { document }: DocumentRecord, rev: number): Promise<Outcome> {
     const sinks = this.deps.sinks(tenantId);
     // With nowhere to send it, it stays approved: "exported" would not be true.
     if (document.status !== "approved" || sinks.length === 0) return { next: "done" };
     const exports: Record<string, string> = { ...document.exports };
     for (const sink of sinks) {
-      exports[sink.name] ??= (await sink.export(document, `${tenantId}/${document.id}`)).externalId;
+      try {
+        exports[sink.name] ??= (await sink.export(document, `${tenantId}/${document.id}`)).externalId;
+      } catch (error) {
+        if (!(error instanceof HoldForReview)) throw error;
+        // Back to a person, with what was already sent remembered. A new revision, so that approving it again sends it again.
+        return { document: { status: "needs_review", exports, warnings: [...(document.warnings ?? []), error.message] }, work: { rev: rev + 1 }, next: "done" };
+      }
     }
     return { document: { status: "exported", exports }, next: "done" };
   }
