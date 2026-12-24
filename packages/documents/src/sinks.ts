@@ -71,6 +71,7 @@ const safeName = (name: string): string => {
 
 /** Writes `<folder>/<business>/<document>.csv` or `.json`. The whole file or nothing. */
 export function fileSink(folder: string, format: "csv" | "json", definitions: readonly DocumentType[] = []): DocumentSink {
+  let writes = 0;
   return {
     name: format,
     export: async (document, idempotencyKey) => {
@@ -79,8 +80,10 @@ export function fileSink(folder: string, format: "csv" | "json", definitions: re
       const directory = join(folder, ...segments);
       await mkdir(directory, { recursive: true });
       const path = join(directory, file);
-      await writeFile(`${path}.part`, format === "csv" ? toCsv([document], definitions) : toJson([document], definitions), "utf8");
-      await rename(`${path}.part`, path);
+      // Its own half-written file, so two sends of one document at the same time do not take it from each other.
+      const part = `${path}.${process.pid}.${++writes}.part`;
+      await writeFile(part, format === "csv" ? toCsv([document], definitions) : toJson([document], definitions), "utf8");
+      await rename(part, path);
       return { externalId: [...segments, file].join("/") };
     },
   };

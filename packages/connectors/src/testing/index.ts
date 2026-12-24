@@ -1,5 +1,5 @@
 /**
- * Contract tests for a calendar, the one in memory included, and stand-ins for the systems outside:
+ * Contract tests for a calendar, a CRM and the accounts, and stand-ins for the systems outside:
  *
  *   describe("MyCalendar", () => {
  *     it.each(calendarContract)("$name", ({ check }) => check(createMyCalendar));
@@ -7,6 +7,7 @@
  */
 export * from "./calendar-contract.ts";
 export * from "./connections-contract.ts";
+export * from "./crm-contract.ts";
 export * from "./fake-cal.ts";
 export * from "./fake-google-calendar.ts";
 export * from "./fake-http.ts";

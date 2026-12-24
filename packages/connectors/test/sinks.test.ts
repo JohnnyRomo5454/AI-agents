@@ -1,6 +1,7 @@
 import { AppError, HoldForReview, type ProcessedDocument, type TenantId } from "@ai-agents/contracts";
 import { ManualClock } from "@ai-agents/core";
 import { toPlain, toRows } from "@ai-agents/documents";
+import { documentSinkContract, type SinkUnderTest } from "@ai-agents/documents/testing";
 import { describe, expect, it } from "vitest";
 import { MemoryCoordinator } from "../src/coordinator.ts";
 import type { Fetch } from "../src/http/request.ts";
@@ -168,4 +169,27 @@ describe("the webhook of documents", () => {
     expect(() => verifyWebhook({ body: `${first?.body ?? ""} `, header: (name) => first?.headers[name], secret: "an-invented-secret", clock })).toThrow(AppError);
     expect(JSON.parse(first?.body ?? "{}")).toMatchObject({ event: "document.approved", business: "one", document: { values: { total: 138.56 } } });
   });
+});
+
+const CONTRACT: Record<string, () => SinkUnderTest> = {
+  "Google Sheets": () => {
+    const server = fakeSheets("sheet-1", "token");
+    const sink = googleSheetsSink({ ...shared(), spreadsheetId: "sheet-1", sheet: "Bills", rows: (document) => toRows([document]), fetch: server.fetch });
+    return { sink, copies: async () => Math.max(0, server.grid("Bills").length - 1) };
+  },
+  "QuickBooks Online": () => {
+    const server = fakeQuickBooks("realm-1", "token", ["Acme Supplies LLC"]);
+    const sink = quickBooksSink({ ...shared(), company: async () => "realm-1", expenseAccountId: "7", environment: "sandbox", fetch: server.fetch });
+    return { sink, copies: async () => server.bills.length };
+  },
+  // The receiver of a webhook keeps one of each delivery id.
+  "the signed webhook": () => {
+    const server = fakeServer(() => ({ status: 200 }));
+    const sink = webhookSink({ tenantId, url: "https://hooks.bright-home.test/documents", secret: "an-invented-secret", clock: new ManualClock("2026-03-16T10:00:00.000Z"), fetch: server.fetch, plain: (document) => toPlain(document) });
+    return { sink, copies: async () => new Set(server.requests.map(({ headers }) => headers["x-webhook-id"])).size };
+  },
+};
+
+describe.each(Object.entries(CONTRACT))("%s as a destination", (_, create) => {
+  it.each(documentSinkContract)("$name", ({ check }) => check(create()));
 });

@@ -154,3 +154,5 @@ export const documentStoreContract: readonly StoreCase[] = [
     },
   },
 ];
+
+export * from "./sink-contract.ts";

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { globSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { guardedFetch, WebhookCrm, sendWebhook } from "@ai-agents/connectors";
+import { crmContract } from "@ai-agents/connectors/testing";
 import type { TenantId } from "@ai-agents/contracts";
 import { Alerts, createLogger, ManualClock, MockAlertChannel, sequentialIds } from "@ai-agents/core";
 import { MockEmbeddings } from "@ai-agents/models";
@@ -117,6 +118,13 @@ describe("the bridge", () => {
   it("says that a lead with no way to answer is not taken", async () => {
     const { crm } = await connected();
     await expect(crm.createLead(tenant, { message: "Hello", source: "web", conversationId: "c1" }, "k")).rejects.toMatchObject({ code: "invalid_input" });
+  });
+});
+
+describe("the CRM reached by webhook", () => {
+  it.each(crmContract)("$name", async ({ check }) => {
+    const { bridge, crm } = await connected();
+    await check({ crm, tenantId: tenant, leads: async () => (await leadsOf(bridge)).length, notes: async (leadId) => (await bridge.crm.listNotes({ type: "lead", id: leadId })).map(({ body }) => body) });
   });
 });
 
