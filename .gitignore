@@ -7,3 +7,8 @@ coverage/
 *.log
 .data/
 backups/
+
+# Working notes
+/CLAUDE.md
+/trabajo/
+/venta/
