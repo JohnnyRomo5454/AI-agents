@@ -2,9 +2,17 @@
 import { fileURLToPath } from "node:url";
 import { AppError } from "@ai-agents/contracts";
 import { loadConfig, logConfigSchema } from "@ai-agents/core";
+import { API_KEY_VARIABLES, PROVIDER_NAMES } from "@ai-agents/models";
 import { z } from "zod";
 
 const flag = z.enum(["true", "false"]).transform((value) => value === "true");
+
+/** One name, or several to try in order, as `claude,openai`. */
+const providers = z
+  .string()
+  .default("mock")
+  .transform((value) => value.split(",").map((name) => name.trim()))
+  .pipe(z.array(z.enum(["mock", ...PROVIDER_NAMES])));
 
 export const configSchema = logConfigSchema.extend({
   DATABASE_URL: z.string().optional(),
@@ -14,6 +22,11 @@ export const configSchema = logConfigSchema.extend({
   SERVER_SECRET: z.string().min(32).optional(),
   TRUST_PROXY: flag.default(false),
   SECURE_COOKIES: flag.optional(),
+  /** The language model. Embeddings stay with the fake one: a real one needs its own measured search numbers. */
+  MODEL_PROVIDER: providers,
+  ANTHROPIC_API_KEY: z.string().optional(),
+  OPENAI_API_KEY: z.string().optional(),
+  GEMINI_API_KEY: z.string().optional(),
   /** Where `npm run build:widget` leaves it. */
   WIDGET_FILE: z.string().default(fileURLToPath(new URL("../../widget/dist/widget.js", import.meta.url))),
   /** Where `npm run build --workspace @ai-agents/panel` leaves it. */
@@ -24,6 +37,15 @@ export type Config = z.output<typeof configSchema>;
 
 export function readConfig(env: Readonly<Record<string, string | undefined>> = process.env): Config {
   const config = loadConfig(configSchema, env);
+  if (config.MODEL_PROVIDER.includes("mock") && config.MODEL_PROVIDER.length > 1) {
+    throw new AppError("invalid_input", "Configuration: MODEL_PROVIDER cannot mix the fake model with a real one");
+  }
+  for (const name of PROVIDER_NAMES) {
+    const variable = API_KEY_VARIABLES[name] as "ANTHROPIC_API_KEY" | "OPENAI_API_KEY" | "GEMINI_API_KEY";
+    if (config.MODEL_PROVIDER.includes(name) && config[variable] === undefined) {
+      throw new AppError("invalid_input", `Configuration: ${variable} is missing. MODEL_PROVIDER asks for ${name}`);
+    }
+  }
   if (config.DATABASE_URL === undefined) {
     if (config.ROLE !== "all") throw new AppError("invalid_input", "Configuration: DATABASE_URL is missing. Separate server and worker processes share a database");
   } else if (config.SERVER_SECRET === undefined) {

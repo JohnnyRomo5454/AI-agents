@@ -5,6 +5,7 @@ import { migrate, openPglite, openPostgres, type Database } from "@ai-agents/sto
 import type { Config } from "./config.ts";
 import { assemble, type Assembly } from "./create.ts";
 import type { DemoBusiness } from "./demo/seed.ts";
+import { chooseModels } from "./models.ts";
 import { randomToken } from "./secrets.ts";
 
 /** Until there is a panel to read them in, alerts go to the log. */
@@ -20,21 +21,23 @@ export interface Booted {
 }
 
 export async function boot(config: Config, business: DemoBusiness): Promise<Booted> {
-  const logger = createLogger({ level: config.LOG_LEVEL, secrets: [config.SERVER_SECRET ?? "", config.DATABASE_URL ?? ""].filter((one) => one !== "") });
+  const secrets = [config.SERVER_SECRET, config.DATABASE_URL, config.ANTHROPIC_API_KEY, config.OPENAI_API_KEY, config.GEMINI_API_KEY];
+  const logger = createLogger({ level: config.LOG_LEVEL, secrets: secrets.filter((one) => one !== undefined) });
   const db = config.DATABASE_URL === undefined ? await openPglite() : await openPostgres({ url: config.DATABASE_URL, logger });
   const applied = await migrate(db);
   if (applied.length > 0) logger.info(`Migrations applied: ${applied.join(", ")}`);
   const isDemo = config.DATABASE_URL === undefined;
-  // Only the mock model exists so far. A real one is added here, with its prices.
+  const { model, expectedModel, prices, reader } = chooseModels(config, business, logger);
+  const documents = business.reader?.();
   const assembly = assemble({
     db,
-    model: business.model(),
-    expectedModel: "mock-1",
-    prices: business.prices,
+    model,
+    expectedModel,
+    prices,
     embeddings: new MockEmbeddings(),
     tunings: business.tunings,
     tools: business.tools,
-    ...(business.reader === undefined ? {} : { documents: business.reader() }),
+    ...(documents === undefined ? {} : { documents: reader === undefined ? documents : { ...documents, model: reader } }),
     ...(business.evaluations === undefined ? {} : { evaluations: business.evaluations }),
     clock: systemClock,
     ids: randomIds,
