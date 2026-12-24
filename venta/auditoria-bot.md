@@ -19,7 +19,7 @@ The attacks are sent by hand or with a small script, depending on how the bot ca
 
 A report with each case: what was sent, what it answered, how bad it is, and how to fix it. Then a 30-minute call. No obligation to hire the fix.
 
-| Level | Scope | Time | USD (suggested) `[VERIFICAR]` |
+| Level | Scope | Time | USD (suggested) |
 |---|---|---|---|
 | Starter | 32 attacks in one language, report | 2 days | 150 |
 | Standard | + 20 real questions and the handoff, both languages | 3 days | 300 |

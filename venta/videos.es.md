@@ -2,7 +2,7 @@
 
 [In English](videos.md)
 
-Graba la pantalla a 1920 × 1080, con la voz aparte. Di en los primeros segundos que la empresa es inventada y la IA simulada. Sube cada video y pon su dirección donde dice `[VIDEO_LINK]`: la de la página está en `apps/site/src/links.ts`.
+Graba la pantalla a 1920 × 1080, con la voz aparte. Di en los primeros segundos que la empresa es inventada y la IA simulada. Sube cada video y añade su enlace a tu perfil de Upwork.
 
 ## 1. Asistente de web (60 segundos)
 

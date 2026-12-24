@@ -2,7 +2,7 @@
 
 [En español](videos.es.md)
 
-Record the screen at 1920 × 1080, with the voice apart. Say in the first seconds that the company is invented and the AI is simulated. Upload each video and put its address where it says `[VIDEO_LINK]`: the one of the page is in `apps/site/src/links.ts`.
+Record the screen at 1920 × 1080, with the voice apart. Say in the first seconds that the company is invented and the AI is simulated. Upload each video and add its link to your Upwork profile.
 
 ## 1. Website assistant (60 seconds)
 

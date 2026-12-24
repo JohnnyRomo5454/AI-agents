@@ -6,6 +6,8 @@
 
 > 🇪🇸 Tres asistentes de IA para un negocio: uno atiende la web, otro contesta el teléfono y otro pasa documentos a datos. Cuando no saben, lo dicen y llaman a una persona.
 
+**[Call the live demo](https://johnnyromo5454.github.io/agents/)** ([en español](https://johnnyromo5454.github.io/agents/#es)). Call an invented business, write to it, or give it an invoice with a mistake. That page follows a small set of fixed rules in your browser: it shows how the agents behave, and does not run the code below.
+
 [![The chat on the website of an invented cleaning company gives a price, and shows the page of the document where it is](docs/images/support-desktop.png)](agents/support/README.md)
 
 | Assistant | What it does for you | How far it has been tried |
@@ -24,7 +26,6 @@ You need Node.js 22.18 or newer.
 git clone https://github.com/JohnnyRomo5454/AI-agents.git
 cd AI-agents
 npm ci
-npm run demo:site           # the page of this portfolio, with a chat you can try, on http://localhost:3004
 npm run demo:all            # one day: a question, a call that books, an invoice to approve, and all of it in the panel
 ```
 
@@ -108,7 +109,6 @@ Every number comes from a command of this repository or from a saved measure. Th
 | Invented documents, and how many were approved with something wrong | 40, and 0 | `npm run documents:score` |
 | Simulated customers writing at once on one machine, and messages lost | 500, and 0 | [The measure](docs/load.md) |
 | Size of the chat that goes on a website | Under 40 KB compressed | `npm run build:widget` |
-| Speed and accessibility of the portfolio page | 100 in Lighthouse | [The measure](docs/lighthouse.md) |
 
 And on every change [CI](.github/workflows/ci.yml) runs the types, the linter, the tests, the demos, a real browser, a real Postgres and the containers.
 
@@ -127,13 +127,13 @@ npm run new:agent <name>           # an agent that already works, to change it
 npm run new:package <name>         # a new package with the right structure
 ```
 
-TypeScript runs directly on Node, with no build step. Only what goes to a browser is built: `npm run build:widget`, `npm run build:panel` and `npm run build:site`.
+TypeScript runs directly on Node, with no build step. Only what goes to a browser is built: `npm run build:widget` and `npm run build:panel`.
 
 ## Hire me
 
 I build assistants like these for your business, connected to your documents, your calendar and your CRM.
 
-**Contact me on Upwork:** [UPWORK_LINK] · **Video:** [VIDEO_LINK]
+**[Contact me](https://johnnyromo5454.github.io/#hire)**
 
 ---
 

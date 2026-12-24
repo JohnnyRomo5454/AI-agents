@@ -64,7 +64,7 @@ If nobody takes a conversation that waits, after 10 minutes the team is alerted 
 
 ## Connect a real WhatsApp number
 
-> The adapter is tested with invented deliveries. It was **not** tried with a real account, and the pages of Meta could not be opened while building it. `[VERIFICAR]` each step against [the documentation](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/create-webhook-endpoint). The only model so far is the mock one.
+> The adapter is tested with invented deliveries. It was **not** tried with a real account, and the pages of Meta could not be opened while building it. Check each step against [the documentation](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/create-webhook-endpoint). The only model so far is the mock one.
 
 1. In [Meta for Developers](https://developers.facebook.com), create an app with the WhatsApp product.
 2. Get the **phone number ID**, the **app secret** and a **permanent access token**.

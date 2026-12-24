@@ -4,6 +4,8 @@
 
 Four pieces for a portfolio. All of them are **my own demonstration projects**, with invented companies and data, and a fake AI model. No client has used them yet: say so in each piece.
 
+**Live demo:** https://johnnyromo5454.github.io/agents/ (call, chat and invoice). It follows fixed rules in the browser to show the behavior, and does not run the code of this repository.
+
 ## 1. Website and messaging assistant
 
 **Title:** AI chat that answers from your own documents, with the source

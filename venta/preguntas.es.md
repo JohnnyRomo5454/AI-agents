@@ -32,13 +32,16 @@
 Tiene la orden de contestar solo con tus documentos y con lo que devuelve una herramienta, y el código revisa sus citas y cifras antes de que nadie las lea. Cuando no hay respuesta, lo dice y ofrece una persona. Ningún sistema es perfecto: antes del primer cliente corremos tus preguntas reales contra el modelo real y leemos juntos las respuestas.
 
 **«¿De quién son los datos?»**
-Tuyos. Corre en un servidor que tú eliges, en tu base de datos, y puede borrar todo lo de una persona. El texto de cada conversación sí va al proveedor de IA que elijas: lee sus condiciones de datos antes de decidir `[VERIFICAR]` en la página del proveedor.
+Tuyos. Corre en un servidor que tú eliges, en tu base de datos, y puede borrar todo lo de una persona. El texto de cada conversación sí va al proveedor de IA que elijas: antes de decidir leemos juntos sus condiciones de datos.
 
 **«¿Cuánto cuesta al mes?»**
 El modelo de IA, un servidor y, para el teléfono, la plataforma de voz y el número. Los pagas directamente. Como estimación, 1,000 conversaciones de chat con Claude son unos $108 al mes de modelo, con tamaños supuestos; las tuyas las medimos la primera semana. Un límite diario frena el gasto.
 
 **«¿Los clientes sabrán que es una IA?»**
 Sí. Lo dice, y pedir una persona funciona en cualquier momento.
+
+**«¿Puedo probarlo?»**
+[Sí, en tu navegador](https://johnnyromo5454.github.io/agents/#es): llama a un negocio inventado, escríbele o dale una factura. Esa demo sigue reglas fijas para enseñar el comportamiento; el código de verdad está [en este repositorio](../README.md).
 
 **«¿Ya lo has hecho para otros negocios?»**
 Todavía ningún cliente real. Son mis proyectos de demostración: puedes correrlos, leer las pruebas y ver lo que no hacen.

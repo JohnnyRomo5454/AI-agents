@@ -10,9 +10,9 @@ The engine asks every language model for the same thing through [one contract](.
 |---|---|---|---|
 | Model that answers customers (`smart`) | `claude-opus-5-6` | `gpt-6.2-sol` | `gemini-3.8-flash` |
 | Model for small jobs (`fast`) | `claude-haiku-5-5` | `gpt-6-luna` | `gemini-3.5-flash-lite` |
-| Embeddings | none of its own `[VERIFICAR]` | `text-embedding-3-small` | `gemini-embedding-2` |
-| Largest image / PDF / request | 10 / 32 / 128 MB | 20 / 50 / 50 MB `[VERIFICAR]` | 20 / 20 / 20 MB `[VERIFICAR]` |
-| Checked against | the official documentation | the types of the official package `[VERIFICAR]` | the types of the official package `[VERIFICAR]` |
+| Embeddings | none of its own (to confirm) | `text-embedding-3-small` | `gemini-embedding-2` |
+| Largest image / PDF / request | 10 / 32 / 128 MB | 20 / 50 / 50 MB (to confirm) | 20 / 20 / 20 MB (to confirm) |
+| Checked against | the official documentation | only the types of the official package | only the types of the official package |
 
 Names and settings are in [`models.json`](../packages/models/models.json), and prices in [`prices.json`](../packages/models/prices.json), with their date and their source. The prices of OpenAI and Gemini could not be checked in their own pages. Change the files, not the code: a model without a price is refused, because its spending could not be limited.
 
@@ -39,7 +39,7 @@ What differs between them stays inside each adapter: the shape of the schemas, t
 
 ## Embeddings
 
-The server still searches with the mock embeddings. A real embedding model has its own scale of similarity, so the thresholds of the search have to be measured again and every document indexed again. The two adapters exist and pass the [same checks](../packages/models/src/testing/embedding-contract.ts). Claude offers no embedding model of its own `[VERIFICAR]`: a business that answers with Claude searches with OpenAI or Gemini.
+The server still searches with the mock embeddings. A real embedding model has its own scale of similarity, so the thresholds of the search have to be measured again and every document indexed again. The two adapters exist and pass the [same checks](../packages/models/src/testing/embedding-contract.ts). Claude offers no embedding model of its own (to confirm): a business that answers with Claude searches with OpenAI or Gemini.
 
 ## What a client costs in a month
 

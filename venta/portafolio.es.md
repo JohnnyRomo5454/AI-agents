@@ -4,6 +4,8 @@
 
 Cuatro piezas para el portafolio. Todas son **proyectos propios de demostración**, con empresas y datos inventados y un modelo de IA falso. Ningún cliente las ha usado todavía: dilo en cada pieza.
 
+**Demo en vivo:** https://johnnyromo5454.github.io/agents/#es (llamada, chat y factura). Sigue reglas fijas en el navegador para enseñar el comportamiento y no corre el código de este repositorio.
+
 ## 1. Asistente de web y mensajería
 
 **Título:** Chat con IA que contesta con tus documentos y enseña la fuente

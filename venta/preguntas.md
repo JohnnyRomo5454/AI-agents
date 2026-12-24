@@ -32,13 +32,16 @@
 It is told to answer only from your documents and from what a tool returns, and code checks its citations and figures before anybody reads them. When there is no answer it says so and offers a person. No system is perfect: before the first customer, we run your real questions against the real model and read the answers together.
 
 **"Whose data is it?"**
-Yours. It runs on a server you choose, in your database, and it can delete everything about one person. The text of each conversation does go to the AI provider you choose: read its data terms before deciding `[VERIFICAR]` with the provider's page.
+Yours. It runs on a server you choose, in your database, and it can delete everything about one person. The text of each conversation does go to the AI provider you choose: we read its data terms together before deciding.
 
 **"What does it cost a month?"**
 The AI model, a server, and, for the phone, the voice platform and number. You pay them directly. As an estimate, 1,000 chat conversations with Claude come to about $108 a month in model use, on assumed sizes; we measure yours in the first week. A daily limit stops the spending.
 
 **"Will customers know it is an AI?"**
 Yes. It says so, and asking for a person works at any moment.
+
+**"Can I try it?"**
+[Yes, in your browser](https://johnnyromo5454.github.io/agents/): call an invented business, write to it or give it an invoice. That demo follows fixed rules to show the behavior; the real code is [in this repository](../README.md).
 
 **"Have you done this for other businesses?"**
 No real client yet. These are my demonstration projects: you can run them, read the tests and see what they do not do.

@@ -2,7 +2,7 @@
 
 [En español](servicios.es.md)
 
-Prices and times are **suggested starting points, not market data**: compare them with similar offers before publishing `[VERIFICAR]`.
+Prices and times are **suggested starting points, not market data**: compare them with similar offers before publishing.
 
 **In every package:** English or Spanish (or both), a demo with invented data first, a run of the test cases with the real AI model before the first customer, a short guide, and 14 days of fixes.
 
@@ -49,9 +49,9 @@ The connection to the voice platform (Retell or Vapi) is **not finished**: the f
 | Who | For what | How much |
 |---|---|---|
 | AI provider | Each conversation and document | See below. Measure with the client's own traffic: the panel adds up the cost, and a daily limit stops it |
-| Server and Postgres | Running it | `[VERIFICAR]` the price of the chosen host. [One machine held 500 simulated conversations at once](../docs/load.md) |
-| Voice platform and phone number | Minutes and the line | `[VERIFICAR]` the price page of the provider. The minutes are not counted by the panel |
-| WhatsApp (Meta) | Messages | `[VERIFICAR]` Meta's price page |
+| Server and Postgres | Running it | It depends on the host chosen: we look up its price before starting. [One machine held 500 simulated conversations at once](../docs/load.md) |
+| Voice platform and phone number | Minutes and the line | The provider's price of the day, looked up before starting. The minutes are not counted by the panel |
+| WhatsApp (Meta) | Messages | Meta's price of the day, looked up before starting |
 | Google, QuickBooks | The client's own subscriptions | What the client already pays |
 
 **AI model, as an estimate.** [The worked example](../docs/providers.md#what-a-client-costs-in-a-month) with Claude gives about **$108 a month for 1,000 conversations** of 6 calls each, so about $32 for 300. Other providers in that table come out lower, with prices that could not be checked in their own pages. The sizes are assumptions, not measures of a real model.

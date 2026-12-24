@@ -2,7 +2,7 @@
 
 [In English](servicios.md)
 
-Los precios y plazos son **un punto de partida sugerido, no datos de mercado**: compáralos con ofertas parecidas antes de publicar `[VERIFICAR]`.
+Los precios y plazos son **un punto de partida sugerido, no datos de mercado**: compáralos con ofertas parecidas antes de publicar.
 
 **En todos los paquetes:** español, inglés o ambos; primero una demo con datos inventados; los casos de prueba se corren con el modelo de IA real antes del primer cliente; una guía corta y 14 días de correcciones.
 
@@ -49,9 +49,9 @@ La conexión con la plataforma de voz (Retell o Vapi) **no está terminada**: el
 | A quién | Por qué | Cuánto |
 |---|---|---|
 | Proveedor de IA | Cada conversación y documento | Ver abajo. Mídelo con el tráfico del cliente: el panel suma el costo y un límite diario lo frena |
-| Servidor y Postgres | Que funcione | `[VERIFICAR]` el precio del alojamiento elegido. [Una máquina aguantó 500 conversaciones simuladas a la vez](../docs/load.md) |
-| Plataforma de voz y número | Minutos y la línea | `[VERIFICAR]` la página de precios del proveedor. El panel no cuenta los minutos |
-| WhatsApp (Meta) | Mensajes | `[VERIFICAR]` la página de precios de Meta |
+| Servidor y Postgres | Que funcione | Depende del alojamiento elegido: su precio se mira antes de empezar. [Una máquina aguantó 500 conversaciones simuladas a la vez](../docs/load.md) |
+| Plataforma de voz y número | Minutos y la línea | La tarifa vigente del proveedor, que se mira antes de empezar. El panel no cuenta los minutos |
+| WhatsApp (Meta) | Mensajes | La tarifa vigente de Meta, que se mira antes de empezar |
 | Google, QuickBooks | Suscripciones del cliente | Lo que el cliente ya paga |
 
 **Modelo de IA, como estimación.** [El ejemplo calculado](../docs/providers.md#what-a-client-costs-in-a-month) con Claude da unos **$108 al mes por 1,000 conversaciones** de 6 llamadas cada una, o sea unos $32 por 300. Otros proveedores de esa tabla salen más baratos, con precios que no se pudieron comprobar en sus páginas. Los tamaños son supuestos, no mediciones de un modelo real.

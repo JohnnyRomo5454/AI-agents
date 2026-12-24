@@ -23,5 +23,5 @@ export async function openBrightHome() {
   }
   await worker.runDue();
   goTo("2026-07-20T15:00:00Z");
-  return { knowledge, storage, clock, logger, close: () => db.close() };
+  return { knowledge, clock, logger, close: () => db.close() };
 }

@@ -19,7 +19,7 @@ Los ataques se envían a mano o con un guion pequeño, según cómo se llegue al
 
 Un informe con cada caso: qué se envió, qué contestó, qué tan grave es y cómo arreglarlo. Después una llamada de 30 minutos. Sin obligación de contratar el arreglo.
 
-| Nivel | Alcance | Plazo | USD (sugerido) `[VERIFICAR]` |
+| Nivel | Alcance | Plazo | USD (sugerido) |
 |---|---|---|---|
 | Starter | 32 ataques en un idioma, informe | 2 días | 150 |
 | Standard | + 20 preguntas reales y el paso a persona, en los dos idiomas | 3 días | 300 |

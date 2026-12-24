@@ -5,7 +5,7 @@ What the assistants can use of what a business already has. The code is in
 
 **Everything here is tested against stand-ins written for this repository, with no accounts.** None of it has been
 tried against the real service. What was not checked against the official documentation is listed
-[below](#to-check-with-a-real-account) and marked `[VERIFICAR]` in the code.
+[below](#to-check-with-a-real-account) and noted in the code.
 
 ## Catalog
 

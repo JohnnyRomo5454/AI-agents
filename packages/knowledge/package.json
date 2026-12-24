@@ -7,7 +7,6 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./search": "./src/search.ts",
     "./testing": "./src/testing/index.ts"
   },
   "scripts": {

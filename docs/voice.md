@@ -62,7 +62,7 @@ npm run demo:receptionist
 
 | | Retell | Vapi |
 |---|---|---|
-| Signature | `X-Retell-Signature`, HMAC-SHA256 of the body and the date | HMAC-SHA256 of the date and the body, or the older shared secret `[VERIFICAR]` |
+| Signature | `X-Retell-Signature`, HMAC-SHA256 of the body and the date | HMAC-SHA256 of the date and the body, or the older shared secret (to confirm) |
 | An old date | Refused after 5 minutes | Refused after 5 minutes |
 | Passing a call | One transfer tool for each person, with the number fixed | A transfer tool with the list of numbers |
 | The model picks a number that is not in the list | It cannot | It cannot |
@@ -73,7 +73,7 @@ npm run voice:export -- --platform retell   # or vapi
 
 It writes the configuration of the Bright Home receptionist: instructions, greeting, tools and the people that a call can be passed to. Fill the `REPLACE_WITH_` values and give `--url` the address of your server. [Tests](../agents/receptionist/test/voice-config.test.ts).
 
-Check these with a real account before a customer calls, because the documentation that could be read does not settle them. Each one is marked `[VERIFICAR]`:
+Check these with a real account before a customer calls, because the documentation that could be read does not settle them:
 
 - That each request of a tool brings the transcript, and that it has only what was heard after an interruption. Without the transcript the code cannot check a yes, so it books nothing.
 - That Retell names each request, or sends the same body when it tries again.

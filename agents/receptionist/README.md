@@ -62,7 +62,7 @@ The simulator gives the same events that a platform gives: words, times, interru
 
 Three things to check with the provider before choosing it:
 
-1. **That each request of a tool brings the transcript.** Without it the code cannot check a yes, so it books nothing. `[VERIFICAR]`: the documentation that we could read does not confirm it.
+1. **That each request of a tool brings the transcript.** Without it the code cannot check a yes, so it books nothing. The documentation that we could read does not confirm it.
 2. **Who has the model.** With the model of the platform, the actions are checked before they happen, but the words are only checked after the call: what nothing supports is a warning in the record. With our engine as the model ([Retell](https://docs.retellai.com/integrate-llm/overview), [Vapi](https://docs.vapi.ai/customization/custom-llm/using-your-server)), each sentence is checked before it is said. The evals run that way.
 3. **Emergencies.** With the model of the platform, the code sees an emergency when the model asks for a tool. If the model answers alone, nobody sees it until the end.
 
