@@ -23,9 +23,8 @@ const list = (items: readonly string[]): string => items.map((item) => `- ${item
  * The only place where instructions are written. Everything here comes from the code or the blueprint:
  * text of a customer, a document or a tool never enters. What changes goes last, to keep the rest cached.
  */
-export function buildSystemPrompt(blueprint: AgentBlueprint, now: Date): string {
+export function buildSystemPrompt(blueprint: AgentBlueprint, now?: Date): string {
   const { name, purpose, instructions, tone, languages, handoff } = blueprint;
-  const today = new Intl.DateTimeFormat("en-US", { dateStyle: "full", timeZone: "UTC" }).format(now);
   const sections = [
     RULES,
     `# Your job\nName: ${name}\n${purpose}`,
@@ -33,7 +32,8 @@ export function buildSystemPrompt(blueprint: AgentBlueprint, now: Date): string 
     `# Tone\n${tone}`,
     `# Languages\nAnswer in the language of the customer, if it is one of these: ${languages.map((language) => LANGUAGE_NAMES[language]).join(", ")}. Otherwise use ${LANGUAGE_NAMES[languages[0] ?? "en"]}.`,
     handoff.sensitiveTopics.length > 0 ? `# Sensitive topics: always for a person\n${list(handoff.sensitiveTopics)}` : "",
-    `# Today\n${today} (UTC)`,
+    // Without a date for instructions that are written once, as the ones of a voice platform.
+    now === undefined ? "" : `# Today\n${new Intl.DateTimeFormat("en-US", { dateStyle: "full", timeZone: "UTC" }).format(now)} (UTC)`,
   ];
   return sections.filter((section) => section !== "").join("\n\n");
 }

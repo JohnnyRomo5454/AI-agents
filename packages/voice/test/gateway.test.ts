@@ -4,6 +4,13 @@ import { ASKED, BOOK, bookings, createWorld, phone, QUESTION, YES } from "./help
 const told = [...ASKED, QUESTION];
 
 describe("a yes by phone", () => {
+  it("answers with the name that was asked for, also when something else ran", async () => {
+    const call = phone(createWorld());
+    await call.start();
+    expect(await call.ask(BOOK, ASKED)).toMatchObject({ tool: "book" });
+    expect(await call.ask({ tool: "find_times", input: {} }, [...ASKED, QUESTION, "caller: Wait, I smell gas in my kitchen"])).toMatchObject({ tool: "find_times", data: { status: "emergency" } });
+  });
+
   it("asks aloud, in words, and books after the yes", async () => {
     const world = createWorld();
     const call = phone(world);

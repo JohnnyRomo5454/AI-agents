@@ -47,6 +47,8 @@ export interface TranscriptTurn {
 
 export interface VoiceToolReply {
   toolCallId: string;
+  /** The name of the tool that was asked for. Some platforms want it back with the answer. */
+  tool?: string;
   /** Read aloud or used by the voice model: short, no lists, no URLs. */
   speech: string;
   /** For the voice model, never to be read aloud: the exact values that its next request needs. */

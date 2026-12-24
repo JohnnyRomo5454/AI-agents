@@ -109,7 +109,8 @@ export class VoiceGateway {
 
   async handle(event: VoiceEvent): Promise<VoiceToolReply | undefined> {
     const { tenantId, store } = this.#deps;
-    if (event.type === "tool_requested") return this.#answer(event);
+    // The name that was asked for, which can differ from what ran: an emergency, or an answer that was late.
+    if (event.type === "tool_requested") return { ...(await this.#answer(event)), tool: event.tool };
     if (event.type === "call_started") {
       const call = await this.#open(event.callId, event.from, event.to, event.at);
       // It arrived after the end: what was written down did not know the number that called.
