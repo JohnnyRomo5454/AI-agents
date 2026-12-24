@@ -59,6 +59,8 @@ export async function cleanTenant(run: <T>(work: (tenant: Tenant) => Promise<T>)
   };
 
   const jobs = await remove("jobs", "id", "status in ('done', 'dead') and finished_at", before(Math.min(JOB_DAYS, days ?? JOB_DAYS)));
+  // As long as the jobs: after that nothing asks whether it was done.
+  await remove("done_keys", "key", "at", before(JOB_DAYS));
   if (days === null) return { conversations: 0, documents: 0, jobs };
   const conversations = await remove("conversations", "id", "last_message_at", before(days));
   const documents = await remove("documents", "id", "conversation_id is null and created_at", before(days));

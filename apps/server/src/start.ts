@@ -1,15 +1,19 @@
 /** Runs the server, the worker or both, and stops them without cutting anything in the middle. */
 import { serve, type ServerType } from "@hono/node-server";
-import type { PostgresJobWorker } from "@ai-agents/storage";
+import { toAppError, sleep, type Logger } from "@ai-agents/core";
+import type { PostgresJobWorker, PostgresStorage } from "@ai-agents/storage";
 import { boot } from "./boot.ts";
 import type { Config } from "./config.ts";
 import { brightHome } from "./demo/bright-home.ts";
 import { seedDemo, type Demo, type DemoBusiness } from "./demo/seed.ts";
 import { createApp } from "./http/app.ts";
+import { healthApp } from "./http/health.ts";
 
 export interface Running {
   /** Where the server listens. Undefined when this process is only a worker. */
   url?: string;
+  /** Where a process with only the worker answers whether it is well. */
+  healthUrl?: string;
   /** Only when there is no database: what was created to try it. */
   demo?: Demo;
   stop: () => Promise<void>;
@@ -17,6 +21,21 @@ export interface Running {
 
 /** Open requests have this long to end. */
 const CLOSE_MS = 10_000;
+/** How often what is too old is deleted. */
+const CLEAN_MS = 6 * 60 * 60_000;
+
+/** Keeps the promise of how long data is kept. Several workers can do it at once. */
+async function cleanRegularly(storage: PostgresStorage, logger: Logger, stopping: AbortSignal): Promise<void> {
+  while (!stopping.aborted) {
+    try {
+      const cleaned = await storage.cleanUp();
+      if (cleaned.conversations + cleaned.documents + cleaned.jobs > 0) logger.info("Old data was deleted", { ...cleaned });
+    } catch (error) {
+      logger.error("Old data could not be deleted", { error: toAppError(error) });
+    }
+    await sleep(CLEAN_MS, stopping).catch(() => undefined);
+  }
+}
 
 async function close(server: ServerType): Promise<void> {
   const closed = new Promise<void>((resolve) => server.close(() => resolve()));
@@ -46,20 +65,26 @@ export async function start(config: Config, { origins = [], widget, panel, busin
   let demo: Demo | undefined;
 
   if (config.ROLE !== "server") {
-    worker = assembly.createWorker();
+    worker = assembly.createWorker({ concurrency: config.WORKER_CONCURRENCY });
     documentWorker = assembly.createDocumentWorker();
   }
-  if (config.ROLE !== "worker") {
-    const app = createApp(assembly.runtime, { closing: closing.signal, ...(widget === undefined ? {} : { widget }), ...(panel === undefined ? {} : { panel }) });
-    const port = await new Promise<number>((resolve, reject) => {
-      server = serve({ fetch: app.fetch, port: config.PORT }, (info) => resolve(info.port));
+  const listen = async (app: { fetch: (request: Request) => Response | Promise<Response> }, port: number): Promise<string> => {
+    const listening = await new Promise<number>((resolve, reject) => {
+      server = serve({ fetch: app.fetch, port }, (info) => resolve(info.port));
       server.once("error", reject);
     });
-    url = `http://localhost:${port}`;
+    return `http://localhost:${listening}`;
+  };
+  let healthUrl: string | undefined;
+  if (config.ROLE !== "worker") {
+    url = await listen(createApp(assembly.runtime, { closing: closing.signal, ...(widget === undefined ? {} : { widget }), ...(panel === undefined ? {} : { panel }) }), config.PORT);
+  } else if (config.HEALTH_PORT !== undefined) {
+    healthUrl = await listen(healthApp(assembly.runtime.storage), config.HEALTH_PORT);
   }
   if (config.DATABASE_URL === undefined && worker !== undefined && url !== undefined) demo = await seedDemo(assembly, worker, [url, ...origins], business);
   worker?.start();
   documentWorker?.start();
+  const cleaning = worker === undefined ? undefined : cleanRegularly(assembly.runtime.storage, logger, closing.signal);
 
   let stopped: Promise<void> | undefined;
   const stop = async (): Promise<void> => {
@@ -67,8 +92,8 @@ export async function start(config: Config, { origins = [], widget, panel, busin
     closing.abort();
     // New requests are refused first, then the jobs end, and the database closes last.
     if (server !== undefined) await close(server);
-    await Promise.all([worker?.stop(), documentWorker?.stop()]);
+    await Promise.all([worker?.stop(), documentWorker?.stop(), cleaning]);
     await db.close();
   };
-  return { ...(url === undefined ? {} : { url }), ...(demo === undefined ? {} : { demo }), stop: () => (stopped ??= stop()) };
+  return { ...(url === undefined ? {} : { url }), ...(healthUrl === undefined ? {} : { healthUrl }), ...(demo === undefined ? {} : { demo }), stop: () => (stopped ??= stop()) };
 }

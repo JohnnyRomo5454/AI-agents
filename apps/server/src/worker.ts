@@ -13,7 +13,7 @@ function isLastAttempt({ attempt, maxAttempts = 1 }: Job, error: unknown, signal
   return attempt >= maxAttempts || isPermanent(error);
 }
 
-export function createWorker(runtime: Runtime, options: { pollMs?: number; retryDelayMs?: number; random?: () => number } = {}): PostgresJobWorker {
+export function createWorker(runtime: Runtime, options: { concurrency?: number; pollMs?: number; retryDelayMs?: number; random?: () => number } = {}): PostgresJobWorker {
   const { storage, clock, logger, alerts } = runtime;
   const worker = new PostgresJobWorker({ storage, clock, logger, alerts, pollMs: 200, ...options });
   worker.on(ANSWER, async (job, signal) => {

@@ -9,6 +9,7 @@ import { connectionRoutes } from "./connections.ts";
 import { serveMcp } from "./mcp.ts";
 import { agentRoutes } from "./agents.ts";
 import { documentRoutes } from "./documents.ts";
+import { healthRoutes } from "./health.ts";
 import { servePanel } from "./panel-files.ts";
 import { panelRoutes } from "./panel.ts";
 import { settingsRoutes } from "./settings.ts";
@@ -102,11 +103,7 @@ export function createApp(runtime: Runtime, { version = "1", closing = new Abort
   });
 
   const routes = new Routes(app, checkAnswers);
-  routes.add({ method: "get", path: "/health", summary: "The process is alive", door: "public" }, async () => ({ ok: true }));
-  routes.add({ method: "get", path: "/ready", summary: "It can work: the database answers and is up to date", door: "public" }, async (context) => {
-    const ready = await runtime.storage.isReady().catch(() => false);
-    return context.json({ ready }, ready ? 200 : 503);
-  });
+  healthRoutes(routes, runtime.storage);
   if (widget !== undefined) serveWidget(app, widget);
   widgetRoutes(routes, runtime, closing);
   webhookRoutes(routes, runtime);

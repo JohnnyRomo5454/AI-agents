@@ -16,6 +16,12 @@ const providers = z
 
 export const configSchema = logConfigSchema.extend({
   DATABASE_URL: z.string().optional(),
+  /** Connections to the database of each process. All of them together must fit in `max_connections` of Postgres. */
+  DATABASE_POOL: z.coerce.number().int().min(1).max(200).default(10),
+  /** Messages that each worker answers at once. Most of that time is spent waiting for the model. */
+  WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(500).default(20),
+  /** Where a process with only the worker answers /health and /ready. The server already has them on PORT. */
+  HEALTH_PORT: z.coerce.number().int().min(0).max(65_535).optional(),
   /** Without a database there is only one process, so this can only be `all`. */
   ROLE: z.enum(["all", "server", "worker"]).default("all"),
   PORT: z.coerce.number().int().min(0).max(65_535).default(3000),
@@ -41,7 +47,38 @@ export const configSchema = logConfigSchema.extend({
 
 export type Config = z.output<typeof configSchema>;
 
+/** How many letters are missing, left over, changed or swapped with the next one. */
+function distance(a: string, b: string): number {
+  const rows = [Array.from({ length: b.length + 1 }, (_, i) => i)];
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) {
+      const above = rows[i - 1] ?? [];
+      let best = Math.min((above[j] ?? 0) + 1, (row[j - 1] ?? 0) + 1, (above[j - 1] ?? 0) + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) best = Math.min(best, (rows[i - 2]?.[j - 2] ?? 0) + 1);
+      row.push(best);
+    }
+    rows.push(row);
+  }
+  return rows[a.length]?.[b.length] ?? 0;
+}
+
+/**
+ * A variable with its name written wrong is a variable left out, and a program that starts without it does something
+ * else than what was asked. Only names close to one of ours that is missing: the system has many of its own.
+ */
+function refuseMisspelled(env: Readonly<Record<string, string | undefined>>): void {
+  const known = Object.keys(configSchema.shape);
+  const missing = known.filter((name) => name.length >= 6 && (env[name]?.trim() ?? "") === "");
+  for (const name of Object.keys(env)) {
+    if (known.includes(name)) continue;
+    const wanted = missing.find((one) => distance(name.toUpperCase(), one) <= (one.length >= 12 ? 2 : 1));
+    if (wanted !== undefined) throw new AppError("invalid_input", `Configuration: ${name} is not a variable of this program. Is it ${wanted}, written wrong?`);
+  }
+}
+
 export function readConfig(env: Readonly<Record<string, string | undefined>> = process.env): Config {
+  refuseMisspelled(env);
   const config = loadConfig(configSchema, env);
   if (config.MODEL_PROVIDER.includes("mock") && config.MODEL_PROVIDER.length > 1) {
     throw new AppError("invalid_input", "Configuration: MODEL_PROVIDER cannot mix the fake model with a real one");

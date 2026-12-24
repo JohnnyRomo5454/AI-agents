@@ -31,7 +31,7 @@ export interface Booted {
 export async function boot(config: Config, business: DemoBusiness): Promise<Booted> {
   const secrets = [config.SERVER_SECRET, config.DATABASE_URL, config.ANTHROPIC_API_KEY, config.OPENAI_API_KEY, config.GEMINI_API_KEY, config.GOOGLE_CLIENT_SECRET, config.INTUIT_CLIENT_SECRET];
   const logger = createLogger({ level: config.LOG_LEVEL, secrets: secrets.filter((one) => one !== undefined) });
-  const db = config.DATABASE_URL === undefined ? await openPglite() : await openPostgres({ url: config.DATABASE_URL, logger });
+  const db = config.DATABASE_URL === undefined ? await openPglite() : await openPostgres({ url: config.DATABASE_URL, logger, max: config.DATABASE_POOL });
   const applied = await migrate(db);
   if (applied.length > 0) logger.info(`Migrations applied: ${applied.join(", ")}`);
   const isDemo = config.DATABASE_URL === undefined;
