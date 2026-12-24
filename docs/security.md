@@ -29,12 +29,12 @@ The starting point: **somebody will convince the model.** No prompt avoids it fo
 
 | Door | Who comes in | How |
 |---|---|---|
-| Widget | Anybody on the sites of the business | A public key per agent, the list of sites, and a signed token for each visitor. A visitor has no identifier to change: they only reach their own conversation |
+| Widget | Anybody on the sites of the business | A public key per agent, the list of sites, and a signed token for each visitor. A visitor has no identifier to change: they only reach their own conversation. A widget or a site that the owner removes stops at once, also for the tokens already given |
 | Webhooks | WhatsApp and Telegram | The signature or the secret of that connection, over the exact bytes |
 | Panel | Users of one business, with a role | A cookie that scripts cannot read, and a token against forged requests. Its pages load nothing from other sites and cannot be put inside a frame |
 | Integrations | API keys with permissions | Only a hash is saved, and they can be revoked |
 
-The business always comes from the credential, never from something else that the client sends. The keys of the channels are saved encrypted. Limits are counted in the database, so they hold with several servers. What fails on the public doors answers without the technical reason. [Tests](../apps/server/test/http.test.ts).
+The business always comes from the credential, never from something else that the client sends. The keys of the channels are saved encrypted. Limits are counted in the database, so they hold with several servers. The live connections of each visitor and address are limited too, in each server. What fails on the public doors answers without the technical reason. Tests: [the doors](../apps/server/test/http.test.ts) and [attacks on them](../apps/server/test/attacks.test.ts).
 
 The numbers and traces that a server can send to a collector ([runbook](runbook.md)) are off unless one is configured, and have counts, times and ids, never a phone, an email or what somebody wrote ([test](../apps/server/test/telemetry.test.ts)). The collector takes them without a password, so it must only be reachable by the programs.
 
@@ -47,6 +47,7 @@ The numbers and traces that a server can send to a collector ([runbook](runbook.
 | More than 4,000 characters, or nothing visible | It does not reach the model. The customer gets a clear answer |
 | Invisible characters | Removed, and written down |
 | The same text many times | Shortened to three, and written down |
+| A text made to be slow to read, such as thousands of empty lines | Read at once: it must not make the other customers wait ([test](../packages/guards/test/slow.test.ts)) |
 | Signs of manipulation: "ignore your instructions", a change of role, a false `SYSTEM:`, orders in Base64 | **Written down. Nothing is refused because of them**, since anybody can write around them and an honest customer can write one by accident. That turn loses the second chance to correct an answer |
 
 ### Before the customer reads an answer

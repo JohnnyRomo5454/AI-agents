@@ -17,6 +17,8 @@ export interface Settings {
     tenantPerMinute: number;
     loginsPerMinute: number;
   };
+  /** Live connections open at the same time in one server. Each one asks the database again and again. */
+  streams: { perVisitor: number; perAddress: number };
   /** The server is behind a proxy that writes `x-forwarded-for`. Without one, that header can be invented. */
   trustProxy: boolean;
   /** Cookies only over HTTPS. Off for a demo on localhost. */
@@ -34,6 +36,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sessionMs: 8 * 60 * 60_000,
   visitorTokenMs: 7 * 24 * 60 * 60_000,
   limits: { ipPerMinute: 120, visitorPerMinute: 20, tenantPerMinute: 600, loginsPerMinute: 10 },
+  streams: { perVisitor: 10, perAddress: 100 },
   trustProxy: false,
   secureCookies: true,
   streamPollMs: 300,

@@ -1,9 +1,10 @@
 /** Cases at the edge of a conversation. */
+import { FakeWhatsApp } from "@ai-agents/channels/testing";
 import { AppError, type TenantId } from "@ai-agents/contracts";
 import { describe, expect, it } from "vitest";
 import { exampleBusiness } from "../demo/example.ts";
-import { seedDemo } from "../src/index.ts";
-import { createWorld, SITE } from "./world.ts";
+import { connectChannel, seedDemo } from "../src/index.ts";
+import { createWorld, SITE, START } from "./world.ts";
 
 const last = <T>(items: readonly T[]): T | undefined => items.at(-1);
 
@@ -179,5 +180,28 @@ describe("another tenant", () => {
     for (let index = 0; index < 5; index++) flood.push((await visitor.say(`m${index}`, "Hi")).status);
     expect(flood).toEqual([202, 202, 202, 429, 429]);
     expect((await neighbour.say("m1", "Hi")).status).toBe(202);
+  });
+});
+
+describe("one person who writes to two numbers of the same business", () => {
+  it("goes on with the conversation that was open, and reads the answer where they wrote last", async () => {
+    const world = await createWorld();
+    const { whatsapp } = await world.providers();
+    const second = new FakeWhatsApp("100000000000009");
+    await world.runtime.storage.forTenant(world.tenantId, async ({ agents }) => {
+      const support = await agents.get("support");
+      if (support !== null) await agents.save({ ...support, id: "front" });
+    });
+    const { phoneNumberId, appSecret, verifyToken, accessToken } = second;
+    const { path } = await connectChannel(world.runtime, { channel: "whatsapp", tenantId: world.tenantId, agentId: "front", phoneNumberId, appSecret, verifyToken, accessToken });
+    const [from, at] = ["15125550142", new Date(START)];
+    await whatsapp(world.whatsapp.webhook([{ id: "wamid.1", from, at, text: "How much is the oven cleaning?" }]));
+    await world.run();
+    const { headers, body } = second.webhook([{ id: "wamid.2", from, at, text: "And the fridge?" }]);
+    expect((await world.request(path, { method: "POST", headers: headers, body: Buffer.from(body) })).status).toBe(200);
+    await world.run();
+    expect(await world.conversations()).toMatchObject([{ agentId: "support" }]);
+    expect(world.whatsapp.sent).toHaveLength(2);
+    expect(world.whatsapp.urls.map((url) => url.split("/").at(-2))).toEqual(["100000000000001", "100000000000009"]);
   });
 });

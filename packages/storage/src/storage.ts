@@ -41,6 +41,9 @@ export interface StorageOptions {
 
 const tenantIdSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/);
 
+/** For what is counted before knowing which business is asked. No business can have this id. */
+export const PLATFORM = "platform" as TenantId;
+
 const settingsSchema = z.object({
   name: z.string().trim().min(1).max(200),
   /** What its agents can spend per UTC day. */
@@ -171,6 +174,7 @@ export class PostgresStorage implements Storage {
 
   /** Creates the tenant, or changes its settings. */
   async saveTenant(tenantId: TenantId, settings: TenantSettings): Promise<void> {
+    if (tenantId === PLATFORM) throw new AppError("invalid_input", `"${PLATFORM}" is a reserved id: choose another one`);
     const parsed = settingsSchema.safeParse(settings);
     if (!parsed.success) throw new AppError("invalid_input", `The tenant is not valid. ${z.prettifyError(parsed.error)}`);
     const { name, dailyBudgetUsd, retentionDays, alertShare } = parsed.data;
@@ -228,8 +232,7 @@ export class PostgresStorage implements Storage {
   async cleanUp(): Promise<Cleaned> {
     const total: Cleaned = { conversations: 0, documents: 0, jobs: 0 };
     const tenants = await this.forWorker((sql) => sql.query<{ tenant_id: string }>("select tenant_id from tenants order by tenant_id"));
-    for (const { tenant_id } of tenants.rows) {
-      const tenantId = tenant_id as TenantId;
+    for (const tenantId of [...tenants.rows.map((row) => row.tenant_id as TenantId), PLATFORM]) {
       try {
         const cleaned = await cleanTenant((work) => this.#run(tenantId, work));
         total.conversations += cleaned.conversations;

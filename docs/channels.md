@@ -17,6 +17,10 @@ A channel is how a customer writes: the website, WhatsApp or Telegram. Its adapt
 
 **WhatsApp after 24 hours.** Free text is not allowed, so the message stays for a person and the team gets an alert. Sending approved templates is not built.
 
+**When the channel was disconnected.** The answer is kept, marked as not sent, and the team is told.
+
+**One conversation per person and channel.** Somebody who writes to two WhatsApp numbers of the same business goes on with the conversation that was open, and with its agent.
+
 **When the answer itself fails.** If something of ours breaks, it is tried 3 times. After the last one a person is called and the customer is told, so nobody waits for an answer that will not come.
 
 **A confirmation and something else.** "Yes" followed at once by another message does what was confirmed, and the other message gets its own answer. When a person takes the conversation, what the agent was waiting to confirm is dropped: a later "yes" answers the person.

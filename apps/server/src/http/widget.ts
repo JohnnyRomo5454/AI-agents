@@ -6,7 +6,8 @@ import { z } from "zod";
 import { receive } from "../flow/receive.ts";
 import { toWeb, type Runtime } from "../runtime.ts";
 import { splitTenant, withTenant } from "../secrets.ts";
-import { limit, limitAddress } from "./limits.ts";
+import { addressOf, limit, limitAddress } from "./limits.ts";
+import { OpenStreams } from "./streams.ts";
 import type { AppContext, Routes } from "./routes.ts";
 
 export const widgetKey = (tenantId: TenantId, id: string): string => `wk.${withTenant(tenantId, id)}`;
@@ -24,8 +25,14 @@ const HEARTBEAT_MS = 15_000;
 export function widgetRoutes(routes: Routes, runtime: Runtime, closing: AbortSignal): void {
   const { storage, clock, serverSecret, settings } = runtime;
 
+  const streams = new OpenStreams();
+
+  /** The owner can remove a widget, or one of its sites, long before the tokens that it gave run out. */
+  const isStillAllowed = ({ tenantId, agentId, origin }: VisitorClaims): Promise<boolean> =>
+    storage.forServer(tenantId, async (_, server) => (await server.widgetKeys.list()).some((key) => key.agentId === agentId && key.allowedOrigins.includes(origin)));
+
   /** A token is good only on the site where it was given. The browser says which site is asking. */
-  function visitor(context: AppContext, fromAddress?: string): VisitorClaims & { token: string } {
+  async function visitor(context: AppContext, fromAddress?: string): Promise<VisitorClaims & { token: string }> {
     const token = /^Bearer (\S+)$/.exec(context.req.header("authorization") ?? "")?.[1] ?? fromAddress;
     if (token === undefined) throw new AppError("unauthorized", "There is no visitor token");
     const claims = readVisitorToken(token, serverSecret, clock.now());
@@ -33,6 +40,7 @@ export function widgetRoutes(routes: Routes, runtime: Runtime, closing: AbortSig
     if (origin !== undefined && origin !== claims.origin) throw new AppError("forbidden", "This token is of another site");
     if (origin !== undefined) context.header("access-control-allow-origin", origin);
     context.header("vary", "origin");
+    if (!(await isStillAllowed(claims))) throw new AppError("unauthorized", "The widget of this token was removed");
     return { ...claims, token };
   }
 
@@ -73,7 +81,7 @@ export function widgetRoutes(routes: Routes, runtime: Runtime, closing: AbortSig
   routes.add(
     { method: "post", path: "/v1/widget/messages", summary: "Sends a message of the visitor", door: "visitor", body: messageBody, status: 202 },
     async (context, { raw }) => {
-      const { tenantId, agentId, visitorId, token } = visitor(context);
+      const { tenantId, agentId, visitorId, token } = await visitor(context);
       await limitAddress(runtime, context, "widget", settings.limits.ipPerMinute);
       await limit(runtime, tenantId, `visitor:${visitorId}`, settings.limits.visitorPerMinute);
       await limit(runtime, tenantId, "messages", settings.limits.tenantPerMinute);
@@ -87,7 +95,7 @@ export function widgetRoutes(routes: Routes, runtime: Runtime, closing: AbortSig
   );
 
   routes.add({ method: "get", path: "/v1/widget/conversation", summary: "What the visitor has said and received", door: "visitor" }, async (context) => {
-    const { tenantId, visitorId, agentId } = visitor(context);
+    const { tenantId, visitorId, agentId } = await visitor(context);
     await limitAddress(runtime, context, "widget", settings.limits.ipPerMinute);
     return storage.forServer(tenantId, async (store, server) => {
       // Read first: what happens meanwhile comes again as an event, and is not lost.
@@ -108,30 +116,41 @@ export function widgetRoutes(routes: Routes, runtime: Runtime, closing: AbortSig
     { method: "get", path: "/v1/widget/events", summary: "Live events (SSE). Send Last-Event-ID to receive what was missed", door: "visitor", query: eventsQuery },
     async (context, { query }) => {
       // `EventSource` cannot send headers, so the token may come in the address.
-      const { tenantId, visitorId, agentId, expiresAt } = visitor(context, query.token);
+      const claims = await visitor(context, query.token);
+      const { tenantId, visitorId, agentId, expiresAt } = claims;
       await limitAddress(runtime, context, "widget", settings.limits.ipPerMinute);
       const last = Number(context.req.header("last-event-id") ?? query.after ?? 0);
       let after = Number.isSafeInteger(last) && last > 0 ? last : 0;
 
+      const done = streams.open([
+        { key: `visitor:${tenantId}:${visitorId}`, max: settings.streams.perVisitor },
+        { key: `address:${addressOf(runtime, context)}`, max: settings.streams.perAddress },
+      ]);
+
       // Some proxies keep an answer until it ends, and this one does not end.
       context.header("x-accel-buffering", "no");
       return streamSSE(context, async (stream) => {
-        let open = true;
-        stream.onAbort(() => void (open = false));
-        let quietMs = 0;
-        while (open && !closing.aborted && clock.now().getTime() < expiresAt * 1000) {
-          const events = await storage.forServer(tenantId, (_, server) => server.events.after(visitorId, agentId, after, 100));
-          for (const { seq, type, data } of events) {
-            await stream.writeSSE({ id: String(seq), event: type, data: JSON.stringify(data) });
-            after = seq;
+        try {
+          let open = true;
+          stream.onAbort(() => void (open = false));
+          let quietMs = 0;
+          while (open && !closing.aborted && clock.now().getTime() < expiresAt * 1000) {
+            const events = await storage.forServer(tenantId, (_, server) => server.events.after(visitorId, agentId, after, 100));
+            for (const { seq, type, data } of events) {
+              await stream.writeSSE({ id: String(seq), event: type, data: JSON.stringify(data) });
+              after = seq;
+            }
+            if (events.length > 0) continue;
+            await stream.sleep(settings.streamPollMs);
+            quietMs += settings.streamPollMs;
+            if (quietMs >= HEARTBEAT_MS) {
+              if (!(await isStillAllowed(claims))) return;
+              await stream.write(": ping\n\n");
+              quietMs = 0;
+            }
           }
-          if (events.length > 0) continue;
-          await stream.sleep(settings.streamPollMs);
-          quietMs += settings.streamPollMs;
-          if (quietMs >= HEARTBEAT_MS) {
-            await stream.write(": ping\n\n");
-            quietMs = 0;
-          }
+        } finally {
+          done();
         }
       });
     },

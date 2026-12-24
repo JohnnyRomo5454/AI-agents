@@ -6,7 +6,7 @@ import { closeConversation, decideByStaff, giveBack, replyAsStaff, takeOver } fr
 import type { Runtime } from "../runtime.ts";
 import { checkPassword, hashPassword, sha256, withTenant } from "../secrets.ts";
 import { apiKeyFor, authorize, SESSION_COOKIE } from "./auth.ts";
-import { limit, limitAddress } from "./limits.ts";
+import { limitAddress, limitLogin } from "./limits.ts";
 import type { AppContext, Routes } from "./routes.ts";
 import * as answers from "./schemas.ts";
 
@@ -27,7 +27,7 @@ export function teamRoutes(routes: Routes, runtime: Runtime): void {
     if (context.req.header("content-type")?.startsWith("application/json") !== true) throw new AppError("invalid_input", "Send the body as application/json");
     await limitAddress(runtime, context, "login", settings.limits.loginsPerMinute);
     const tenantId = body.business as TenantId;
-    await limit(runtime, tenantId, `login:${body.email.toLowerCase()}`, settings.limits.loginsPerMinute);
+    await limitLogin(runtime, body.business, body.email);
     const user = await storage.forServer(tenantId, (_, server) => server.users.byEmail(body.email));
     const matches = await checkPassword(body.password, user?.passwordHash ?? (await nobody));
     if (user === null || !matches) throw new AppError("unauthorized", "The business, the email or the password is wrong");

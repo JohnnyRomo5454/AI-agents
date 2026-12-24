@@ -1,5 +1,5 @@
 import type { Instruments } from "./telemetry/instruments.ts";
-import { AppError, type AgentBlueprint, type Channel, type ChannelName, type Clock, type Conversation, type Guards, type TenantId, type Tool } from "@ai-agents/contracts";
+import type { AgentBlueprint, Channel, ChannelName, Clock, Conversation, Guards, TenantId, Tool } from "@ai-agents/contracts";
 import type { AgentEngine, ToolRegistry } from "@ai-agents/agent-engine";
 import type { Connections } from "@ai-agents/connectors";
 import type { DocumentProcess, DocumentReview } from "@ai-agents/documents";
@@ -83,8 +83,8 @@ export function connectionChannel(runtime: Runtime, connection: ChannelConnectio
   });
 }
 
-/** The channel that a conversation is answered through. What the web sends becomes a live event. */
-export async function channelOf(runtime: Runtime, server: ServerStore, conversation: Conversation): Promise<Channel> {
+/** The channel that a conversation is answered through. What the web sends becomes a live event. Null when the business disconnected it. */
+export async function channelOf(runtime: Runtime, server: ServerStore, conversation: Conversation): Promise<Channel | null> {
   if (conversation.channel === "web") {
     return new WebChannel({
       secret: runtime.serverSecret,
@@ -94,8 +94,7 @@ export async function channelOf(runtime: Runtime, server: ServerStore, conversat
   }
   const connectionId = await server.routes.get(conversation.id);
   const connection = connectionId === null ? null : await server.connections.get(connectionId);
-  if (connection === null) throw new AppError("not_found", `The conversation has no ${conversation.channel} connection to answer by`);
-  return connectionChannel(runtime, connection);
+  return connection === null ? null : connectionChannel(runtime, connection);
 }
 
 /** A message as the widget receives it, live or when the page is loaded again. */

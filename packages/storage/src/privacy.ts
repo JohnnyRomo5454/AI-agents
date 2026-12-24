@@ -34,6 +34,8 @@ const DAY_MS = 24 * 60 * 60_000;
 const BATCH = 500;
 /** Ended jobs are only useful for a while, also for tenants that keep everything. */
 export const JOB_DAYS = 30;
+/** Longer than any window that is counted. */
+const COUNTER_DAYS = 2;
 
 export type Cleaned = Record<"conversations" | "documents" | "jobs", number>;
 
@@ -61,6 +63,8 @@ export async function cleanTenant(run: <T>(work: (tenant: Tenant) => Promise<T>)
   const jobs = await remove("jobs", "id", "status in ('done', 'dead') and finished_at", before(Math.min(JOB_DAYS, days ?? JOB_DAYS)));
   // As long as the jobs: after that nothing asks whether it was done.
   await remove("done_keys", "key", "at", before(JOB_DAYS));
+  // A counter is cleaned when the same visitor comes back, and many never do.
+  await remove("rate_counters", "key", "window_start", before(COUNTER_DAYS));
   if (days === null) return { conversations: 0, documents: 0, jobs };
   const conversations = await remove("conversations", "id", "last_message_at", before(days));
   const documents = await remove("documents", "id", "conversation_id is null and created_at", before(days));
