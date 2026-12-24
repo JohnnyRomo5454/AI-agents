@@ -8,6 +8,6 @@ export { CLASSIFY, EXTRACT, type Extraction } from "./model.ts";
 export type { DocumentPolicy } from "./policy.ts";
 export { DocumentProcess, type DocumentProcessDeps, type Received } from "./process.ts";
 export { DocumentReview, type Approval, type Correction } from "./review.ts";
-export { fileSink, toCsv, toJson } from "./sinks.ts";
+export { fileSink, toCsv, toJson, toPlain, toRows } from "./sinks.ts";
 export { jobType, STEPS, type Step } from "./state.ts";
 export * from "./values.ts";

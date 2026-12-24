@@ -12,3 +12,6 @@ export { sendWebhook, verifyWebhook, type WebhookOptions, type WebhookTarget } f
 export { Connections, type ConnectionsOptions, type ConnectionView } from "./oauth/connections.ts";
 export { googleProvider, quickbooksProvider, type OAuthApp, type OAuthProvider } from "./oauth/providers.ts";
 export { MemoryConnectionStore } from "./oauth/memory-store.ts";
+export { columnName, googleSheetsSink, KEY_COLUMN, type SheetsSinkOptions } from "./sinks/google-sheets.ts";
+export { quickBooksSink, type QuickBooksSinkOptions } from "./sinks/quickbooks.ts";
+export { webhookSink, type WebhookSinkOptions } from "./sinks/webhook.ts";

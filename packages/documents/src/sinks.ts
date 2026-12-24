@@ -28,7 +28,7 @@ function inOrder({ type, fields }: ProcessedDocument, definitions: readonly Docu
 }
 
 /** One row for each line of a list, with the rest of the document repeated, as a spreadsheet wants it. */
-export function toCsv(documents: readonly ProcessedDocument[], definitions: readonly DocumentType[] = []): string {
+export function toRows(documents: readonly ProcessedDocument[], definitions: readonly DocumentType[] = []): { columns: string[]; rows: Record<string, unknown>[] } {
   const columns = new Set<string>();
   const rows = documents.flatMap((document) => {
     const single: Record<string, unknown> = { document: document.id, file: document.fileName, type: document.type, status: document.status };
@@ -43,17 +43,23 @@ export function toCsv(documents: readonly ProcessedDocument[], definitions: read
     for (const row of own.length === 0 ? [single] : own) for (const column of Object.keys(row)) columns.add(column);
     return own.length === 0 ? [single] : own;
   });
-  const header = [...columns];
-  return [header.map(cell).join(","), ...rows.map((row) => header.map((column) => cell(row[column])).join(","))].join("\r\n") + "\r\n";
+  return { columns: [...columns], rows };
+}
+
+export function toCsv(documents: readonly ProcessedDocument[], definitions: readonly DocumentType[] = []): string {
+  const { columns, rows } = toRows(documents, definitions);
+  return [columns.map(cell).join(","), ...rows.map((row) => columns.map((column) => cell(row[column])).join(","))].join("\r\n") + "\r\n";
+}
+
+/** A document as another system wants it: the values alone, without where each one was read. */
+export function toPlain(document: ProcessedDocument, definitions: readonly DocumentType[] = []): Record<string, unknown> {
+  const { id, fileName, type, status, derived, decision, createdAt } = document;
+  const values = Object.fromEntries(inOrder(document, definitions).map(([name, { value }]) => [name, value]));
+  return { id, fileName, type, status, createdAt, values, ...(derived === undefined ? {} : { derived }), approvedBy: decision?.by ?? "rules" };
 }
 
 export function toJson(documents: readonly ProcessedDocument[], definitions: readonly DocumentType[] = []): string {
-  const plain = documents.map((document) => {
-    const { id, fileName, type, status, derived, decision, createdAt } = document;
-    const values = Object.fromEntries(inOrder(document, definitions).map(([name, { value }]) => [name, value]));
-    return { id, fileName, type, status, createdAt, values, ...(derived === undefined ? {} : { derived }), approvedBy: decision?.by ?? "rules" };
-  });
-  return `${JSON.stringify(plain, null, 2)}\n`;
+  return `${JSON.stringify(documents.map((document) => toPlain(document, definitions)), null, 2)}\n`;
 }
 
 /** A part of the key, as a name that stays inside its folder. */

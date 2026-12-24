@@ -11,3 +11,5 @@ export * from "./fake-cal.ts";
 export * from "./fake-google-calendar.ts";
 export * from "./fake-http.ts";
 export * from "./fake-oauth.ts";
+export * from "./fake-quickbooks.ts";
+export * from "./fake-sheets.ts";
