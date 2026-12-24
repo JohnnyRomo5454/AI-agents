@@ -2,7 +2,7 @@
 
 [Leer en español](README.es.md)
 
-Answers the calls of a business, books in its calendar, and leaves each call written for the team. It is the part of the business: the audio belongs to a platform such as Retell or Vapi, and [that connection is not built yet](#what-is-missing-to-put-it-on-a-real-phone).
+Answers the calls of a business, books in its calendar, and leaves each call written for the team. It is the part of the business: the audio belongs to a platform such as Retell or Vapi, and [that connection is not finished](#what-is-missing-to-put-it-on-a-real-phone).
 
 ![A page plays a call: on the left what is said, on the right the calendar with the new visit and what the code allowed](../../docs/images/receptionist-booking.png)
 
@@ -50,10 +50,11 @@ The simulator gives the same events that a platform gives: words, times, interru
 
 | Missing | Depends on |
 |---|---|
-| The adapter of Retell or Vapi, and the route of the server that receives its calls | This repository. It is the next step of the voice, and it must pass the [contract tests](../../packages/voice/test/contracts.test.ts) |
+| The route of the server that receives the calls | This repository. The [adapters of Retell and Vapi](../../docs/voice.md#retell-and-vapi) are written and pass their [contract tests](../../packages/voice/test/platforms.test.ts) with requests built by hand |
+| A first call with the real platform | An account of Retell or Vapi |
 | Storing the calls | Done and tested in [Postgres](../../packages/storage/src/calls.ts). The demo keeps them in memory |
 | A real calendar | An adapter of `CalendarPort`, with [its tests](../../packages/connectors/src/testing) already written |
-| A real model, and evals with it | An adapter, and the money of the tests |
+| Evals with a real model | A key and the money of the tests. The [adapters](../../docs/providers.md) are written |
 | A phone number, and passing calls to it | The provider and the phone company |
 | How long it takes to answer, how it hears with noise or an accent, and how the voice sounds | **Almost only the provider.** The code here answers a request in 2.5 seconds at most, or asks the caller to wait |
 | Knowing when somebody interrupts, and which words they heard | **Only the provider.** If it does not say it, the code cannot know that a question was cut |
@@ -93,10 +94,10 @@ In the page, "Voice on" reads the call with the voices of your browser. They are
 
 ## Setup
 
-What it will need in production, when the adapters exist:
+What it will need in production:
 
 1. A server with Node and a Postgres: [how to run it](../../docs/channels.md#run-it).
-2. An account of Retell or Vapi, with a number. The agent is exported from its blueprint: instructions, greeting and tools.
+2. An account of Retell or Vapi, with a number. The agent is exported from its blueprint with `npm run voice:export`: instructions, greeting and tools.
 3. Your calendar and your CRM, connected.
 4. The same evals with the real model, and twenty calls of people of your team, before the first customer.
 

@@ -2,7 +2,7 @@
 
 How a call becomes a booking, and why nothing is booked that the caller did not accept. The code is in [`packages/voice`](../packages/voice), and the agent that uses it is [the receptionist](../agents/receptionist/README.md).
 
-The platform (Retell or Vapi) has the audio, the turns and the phone line. Here is what the business decides: what the caller may do, what is really done, and what is written down. There is no adapter of a real platform yet, only a simulator and the [tests that any adapter must pass](../packages/voice/test/contracts.test.ts).
+The platform (Retell or Vapi) has the audio, the turns and the phone line. Here is what the business decides: what the caller may do, what is really done, and what is written down. There is a simulator, and an adapter for [each of the two](#retell-and-vapi) that has not talked to the real service yet.
 
 ## Two ways to connect a model
 
@@ -56,22 +56,37 @@ The record is written by code from the actions that ran, and not from what the m
 npm run demo:receptionist
 ```
 
-## How to add a platform
+## Retell and Vapi
 
-Write a [`VoicePlatform`](../packages/contracts/src/voice.ts): it verifies, turns its webhooks into three events, and gives back the answers in its format. Then run `voicePlatformContract` against it. What we know, from searching the documentation, because its pages could not be opened while building this:
+[`RetellVoice`](../packages/voice/src/platforms/retell.ts) and [`VapiVoice`](../packages/voice/src/platforms/vapi.ts) pass the same [contract](../packages/voice/src/testing/platform-contract.ts) as the fake platform. Their requests are [built by hand](../packages/voice/test/fixtures), from the official packages and from what could be read of the documentation.
 
 | | Retell | Vapi |
 |---|---|---|
-| Requests of tools | [Custom functions](https://docs.retellai.com/build/single-multi-prompt/custom-function). They can be tried again if the assistant is configured so | [`tool-calls`](https://docs.vapi.ai/server-url/events), with one answer for each `toolCallId` |
-| The model can be ours | [Yes](https://docs.retellai.com/integrate-llm/overview) | [Yes](https://docs.vapi.ai/customization/custom-llm/using-your-server) |
-| The request brings the transcript | `[VERIFICAR]` | `[VERIFICAR]` |
-| The transcript has only what was heard after an interruption | `[VERIFICAR]` | `[VERIFICAR]` |
+| Signature | `X-Retell-Signature`, HMAC-SHA256 of the body and the date | HMAC-SHA256 of the date and the body, or the older shared secret `[VERIFICAR]` |
+| An old date | Refused after 5 minutes | Refused after 5 minutes |
+| Passing a call | One transfer tool for each person, with the number fixed | A transfer tool with the list of numbers |
+| The model picks a number that is not in the list | It cannot | It cannot |
 
-The two last lines decide whether a yes can be checked. If the transcript does not come, the code books nothing: it does not trust the model instead.
+```bash
+npm run voice:export -- --platform retell   # or vapi
+```
+
+It writes the configuration of the Bright Home receptionist: instructions, greeting, tools and the people that a call can be passed to. Fill the `REPLACE_WITH_` values and give `--url` the address of your server. [Tests](../agents/receptionist/test/voice-config.test.ts).
+
+Check these with a real account before a customer calls, because the documentation that could be read does not settle them. Each one is marked `[VERIFICAR]`:
+
+- That each request of a tool brings the transcript, and that it has only what was heard after an interruption. Without the transcript the code cannot check a yes, so it books nothing.
+- That Retell names each request, or sends the same body when it tries again.
+- That the tool that Vapi adds to hang up does not take the name of the receptionist's `end_call`.
+
+## How to add a platform
+
+Write a [`VoicePlatform`](../packages/contracts/src/voice.ts): it verifies, turns its webhooks into three events, and gives back the answers in its format. Then run `voicePlatformContract` against it.
 
 ## What is not done
 
-- The adapters, and the route of the server that receives them.
+- The route of the server that receives the calls of a platform.
+- A call with the real Retell or Vapi.
 - The cost of the minutes. The daily budget does not count it.
 - Calls that go out. [Why](decisions/README.md).
 - The model of the platform can say something false before anybody checks it. The record warns afterwards.

@@ -2,7 +2,7 @@
 
 [Read in English](README.md)
 
-Contesta las llamadas de un negocio, agenda en su calendario y deja cada llamada escrita para el equipo. Es la parte del negocio: el audio es de una plataforma como Retell o Vapi, y [esa conexión todavía no está hecha](#qué-falta-para-ponerla-en-un-teléfono-real).
+Contesta las llamadas de un negocio, agenda en su calendario y deja cada llamada escrita para el equipo. Es la parte del negocio: el audio es de una plataforma como Retell o Vapi, y [esa conexión todavía no está terminada](#qué-falta-para-ponerla-en-un-teléfono-real).
 
 ![Una llamada a la que alguien le quita la hora: el calendario tiene las dos visitas](../../docs/images/receptionist-taken.png)
 
@@ -39,7 +39,8 @@ Quien repara una caldera no puede contestar el teléfono. La llamada va al buzó
 
 | Falta | Depende de |
 |---|---|
-| La conexión con Retell o Vapi, y la entrada del servidor para sus llamadas | Este repositorio |
+| La entrada del servidor para las llamadas. Los [adaptadores de Retell y Vapi](../../docs/voice.md#retell-and-vapi) ya están escritos y probados con peticiones hechas a mano | Este repositorio |
+| Una primera llamada con la plataforma real | Una cuenta de Retell o Vapi |
 | Un calendario, un modelo y un número de teléfono reales | Una conexión por cada uno, y las cuentas del negocio |
 | Cuánto tarda en contestar, cómo oye con ruido o con acento, y cómo suena la voz | **Casi solo del proveedor** |
 | Saber cuándo interrumpen y qué palabras se llegaron a oír | **Solo del proveedor** |

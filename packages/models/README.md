@@ -1,6 +1,6 @@
 # models
 
-Language and embedding models behind one contract. Today it has the mock ones, which need no account, key or network. Claude, OpenAI and Gemini are planned 🔜.
+Language and embedding models behind one contract. The mock ones need no account, key or network. There are also adapters for Claude, OpenAI and Gemini, tested with recorded streams and not yet run against the real services: see [providers](../../docs/providers.md).
 
 ## MockModel
 

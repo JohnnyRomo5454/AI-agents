@@ -20,7 +20,7 @@ Three AI agents on one engine, designed to answer from the documents of a busine
 
 **[The panel](apps/panel/README.md)** is where the business sees what the agents did, takes over a conversation, approves an action, reviews a document and publishes a change to an assistant.
 
-🚧 **In construction.** The first agent works from the website to the database, the second one with calls that are simulated, and the third one with invented documents. There is no real model connected yet, and no sign-up for a new business.
+🚧 **In construction.** The first agent works from the website to the database, the second one with calls that are simulated, and the third one with invented documents. Claude, OpenAI, Gemini, Retell and Vapi have their adapters, [not yet run against the real services](docs/providers.md), and there is no sign-up for a new business.
 
 ## Try it (no accounts, no keys)
 
@@ -100,6 +100,7 @@ The mock model follows rules. It proves that the code around it works, not how w
 | [Knowledge](docs/knowledge.md) | How documents are read and searched, how to add a format, and how to adjust it for a client |
 | [Data model](docs/data-model.md) | The tables, how clients are kept apart, the job queue, and how data is deleted |
 | [Models](packages/models/README.md) | The mock model, its limits, and how to add a provider |
+| [Providers](docs/providers.md) | Claude, OpenAI and Gemini compared, how to change one, and what a month costs |
 | [Security of the agents](docs/security.md) | What is protected, from whom, how, and what is not covered |
 | [Evaluations](docs/evals.md) | How to write a case in 5 minutes, and how CI notices that an agent got worse |
 | [Reporting a problem](SECURITY.md) | How to do it in private |
