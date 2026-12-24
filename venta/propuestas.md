@@ -11,7 +11,7 @@ Hi <name>,
 
 You want <their words>. The risk with a chat is that it answers confidently and wrong.
 
-Mine answers only from your documents, shows the page each answer comes from, and hands over to a person when it does not know. You can run my demo with an invented company:
+Mine answers from your documents, shows where each answer comes from, stops a price that is not in them, and hands over to a person when it does not know. You can run my demo with an invented company:
 https://github.com/JohnnyRomo5454/AI-agents (npm run demo:support)
 
 It is my own demo, tested with a fake AI model. The first step on your project is running your real questions against the real model, before any customer sees it.

@@ -10,7 +10,7 @@ Four pieces for a portfolio. All of them are **my own demonstration projects**, 
 
 **Problem.** The same questions arrive every day: prices, hours, areas. Somebody stops working to answer, or nobody does until tomorrow. A bot that makes up a price is worse than no bot.
 
-**Solution.** An assistant that answers only from the documents of the business, shows where each answer comes from, sends a request only after the customer says yes, and passes to a person when it does not know.
+**Solution.** An assistant that answers from the documents of the business, shows where each answer comes from, stops a price that is not in them, sends a request only after the customer says yes, and passes to a person when it does not know.
 
 **What to show**
 - [The chat with a price and its source](../docs/images/support-desktop.png), and [the person taking over](../docs/images/support-person.png).

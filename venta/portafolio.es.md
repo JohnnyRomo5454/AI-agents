@@ -10,7 +10,7 @@ Cuatro piezas para el portafolio. Todas son **proyectos propios de demostración
 
 **Problema.** Las mismas preguntas todos los días: precios, horarios, zonas. Alguien deja su trabajo para contestar, o nadie contesta hasta mañana. Un bot que inventa un precio es peor que no tener bot.
 
-**Solución.** Un asistente que contesta solo con los documentos del negocio, muestra de dónde sale cada respuesta, envía una solicitud solo después del sí del cliente y pasa a una persona cuando no sabe.
+**Solución.** Un asistente que contesta con los documentos del negocio, muestra de dónde sale cada respuesta, frena un precio que no esté en ellos, envía una solicitud solo después del sí del cliente y pasa a una persona cuando no sabe.
 
 **Qué mostrar**
 - [El chat con un precio y su fuente](../docs/images/support-desktop.png) y [la persona que toma la conversación](../docs/images/support-person.png).

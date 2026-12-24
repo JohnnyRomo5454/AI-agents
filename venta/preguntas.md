@@ -29,7 +29,7 @@
 ## Answers
 
 **"And if it makes things up?"**
-It can only answer from your documents and from what a tool returns, and code checks its citations and figures before anybody reads them. When there is no answer it says so and offers a person. No system is perfect: before the first customer, we run your real questions against the real model and read the answers together.
+It is told to answer only from your documents and from what a tool returns, and code checks its citations and figures before anybody reads them. When there is no answer it says so and offers a person. No system is perfect: before the first customer, we run your real questions against the real model and read the answers together.
 
 **"Whose data is it?"**
 Yours. It runs on a server you choose, in your database, and it can delete everything about one person. The text of each conversation does go to the AI provider you choose: read its data terms before deciding `[VERIFICAR]` with the provider's page.

@@ -11,7 +11,7 @@ Hola <nombre>:
 
 Buscas <sus palabras>. El riesgo de un chat es que conteste muy seguro y mal.
 
-El mío contesta solo con tus documentos, enseña la página de donde sale cada respuesta y pasa a una persona cuando no sabe. Puedes correr mi demo con una empresa inventada:
+El mío contesta con tus documentos, enseña de dónde sale cada respuesta, frena un precio que no esté en ellos y pasa a una persona cuando no sabe. Puedes correr mi demo con una empresa inventada:
 https://github.com/JohnnyRomo5454/AI-agents (npm run demo:support)
 
 Es una demo propia, probada con un modelo de IA falso. El primer paso de tu proyecto es correr tus preguntas reales contra el modelo real, antes de que lo vea ningún cliente.

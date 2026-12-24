@@ -29,7 +29,7 @@
 ## Respuestas
 
 **«¿Y si inventa?»**
-Solo puede contestar con tus documentos y con lo que devuelve una herramienta, y el código revisa sus citas y cifras antes de que nadie las lea. Cuando no hay respuesta, lo dice y ofrece una persona. Ningún sistema es perfecto: antes del primer cliente corremos tus preguntas reales contra el modelo real y leemos juntos las respuestas.
+Tiene la orden de contestar solo con tus documentos y con lo que devuelve una herramienta, y el código revisa sus citas y cifras antes de que nadie las lea. Cuando no hay respuesta, lo dice y ofrece una persona. Ningún sistema es perfecto: antes del primer cliente corremos tus preguntas reales contra el modelo real y leemos juntos las respuestas.
 
 **«¿De quién son los datos?»**
 Tuyos. Corre en un servidor que tú eliges, en tu base de datos, y puede borrar todo lo de una persona. El texto de cada conversación sí va al proveedor de IA que elijas: lee sus condiciones de datos antes de decidir `[VERIFICAR]` en la página del proveedor.
