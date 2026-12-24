@@ -7,14 +7,17 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./testing": "./src/testing/index.ts"
+    "./testing": "./src/testing/index.ts",
+    "./mcp": "./src/mcp/server.ts"
   },
   "dependencies": {
     "@ai-agents/contracts": "*",
     "@ai-agents/core": "*",
+    "@modelcontextprotocol/server": "^2.6.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@ai-agents/documents": "*"
+    "@ai-agents/documents": "*",
+    "@modelcontextprotocol/client": "^2.6.0"
   }
 }
