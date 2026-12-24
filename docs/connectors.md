@@ -44,7 +44,7 @@ Then the owner of each business opens **Settings → Accounts** in the panel and
 
 What the server does with that access:
 
-- The answer of the provider is only taken from the owner who started it, once, with `state`, and with PKCE where the
+- The answer of the provider is only taken from an owner of the business that started it, once, with `state`, and with PKCE where the
   provider takes it.
 - Tokens are stored encrypted with a key derived from `SERVER_SECRET`, one row per business, under row-level security.
 - Several processes renew one token once: they take turns in the database.

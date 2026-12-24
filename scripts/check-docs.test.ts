@@ -38,6 +38,9 @@ describe("the check finds", () => {
     ["a script that is not there", "```bash\nnpm ci && npm run missing\n```", /no script missing/],
     ["a script of a workspace that is not there", "Run `npm run missing --workspace @x/app`.", /no script missing in @x\/app/],
     ["a workspace that is not there", "```bash\nnpm start --workspace @x/none\n```", /no script start in @x\/none/],
+    ["a script of a workspace that is not there, written with =", "Run `npm run missing --workspace=@x/app`.", /no script missing in @x\/app/],
+    ["a command in the steps of a list", "1. Then\n\n   ```bash\n   npm run missing\n   ```", /no script missing/],
+    ["an address that nothing can open", "[a](docs/100%.md)", /not of an address/],
     ["a program that is not there", "```sh\nPORT=1 node apps/app/no.ts # the server\n```", /there is no apps\/app\/no\.ts/],
   ])("%s", (_, markdown, problem) => {
     const root = repository({ "README.md": markdown, "docs/yes.md": "# Yes\n", "apps/app/package.json": appPackage });
@@ -49,7 +52,7 @@ describe("the check finds", () => {
       "# A title: with `code`, and ¿signs?",
       "# A title: with `code`, and ¿signs?",
       "[a](#a-title-with-code-and-signs-1) [b](docs/yes.md#yes) [c](https://example.test/x) [d](mailto:a@example.test) [e]([A_LINK])",
-      "```bash\nnpm run check\nnpm run demo --workspace @x/app -- my-folder\nnode apps/app/main.ts\ncurl https://example.test\n```",
+      "```bash\nnpm run check\nnpm run demo --workspace @x/app -- my-folder\nnpm run demo --workspace=@x/app\nnpm run demo -w @x/app\nnode apps/app/main.ts\ncurl https://example.test\n```",
       "```bash\nnpm run new:agent front-desk\nnpm run check\nnpm run demo --workspace @ai-agents/front-desk\n```",
       "```ts\nconst a = '[x](nowhere.md)'; // npm run nothing\n```",
     ].join("\n\n");

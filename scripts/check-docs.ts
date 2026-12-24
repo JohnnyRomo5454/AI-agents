@@ -20,11 +20,14 @@ export function documentsOf(root: string, folder = root): string[] {
   });
 }
 
+/** Without the blocks of code, the ones inside a list included. */
+const withoutBlocks = (markdown: string): string => markdown.replace(/^[ \t]*```[\s\S]*?^[ \t]*```/gm, "");
+
 /** The addresses that GitHub gives to the titles of a document. */
 export function anchorsOf(markdown: string): Set<string> {
   const seen = new Map<string, number>();
   const anchors = new Set<string>();
-  for (const [, title = ""] of markdown.replace(/^```[\s\S]*?^```/gm, "").matchAll(/^#{1,6}\s+(.+?)\s*$/gm)) {
+  for (const [, title = ""] of withoutBlocks(markdown).matchAll(/^#{1,6}\s+(.+?)\s*$/gm)) {
     const slug = title
       .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
       .toLowerCase()
@@ -38,12 +41,13 @@ export function anchorsOf(markdown: string): Set<string> {
 }
 
 function linkProblems(root: string, file: string, markdown: string): string[] {
-  const prose = markdown.replace(/^```[\s\S]*?^```/gm, "").replace(/`[^`\n]*`/g, "code");
+  const prose = withoutBlocks(markdown).replace(/`[^`\n]*`/g, "code");
   const targets = [...prose.matchAll(/\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g), ...prose.matchAll(/(?:href|src)="([^"]+)"/g), ...prose.matchAll(/^ {0,3}\[[^\]]+\]:\s*<?([^\s>]+)/gm)].map(([, target = ""]) => target);
   return targets.flatMap((target) => {
     const own = ITSELF.exec(target);
     if (own === null && /^(?:[a-z]+:|\[)/i.test(target)) return [];
     const [path = "", anchor] = own === null ? target.split("#") : [own[1] ?? "", own[2]?.slice(1)];
+    if (/%(?![\da-f]{2})/i.test(path)) return [`link to ${target}: a % that is not of an address`];
     const to = path === "" ? file : resolve(own === null ? dirname(file) : root, decodeURIComponent(path));
     if (!existsSync(to)) return [`link to ${target}: there is no such file`];
     if (anchor === undefined || !to.endsWith(".md") || statSync(to).isDirectory()) return [];
@@ -76,8 +80,8 @@ function scriptsOf(root: string): Scripts {
 
 /** The commands of the blocks of code, and the ones written inside a sentence. */
 function commandsOf(markdown: string): string[] {
-  const blocks = [...markdown.matchAll(/^```(?:bash|sh|shell|console)?\n([\s\S]*?)^```/gm)].flatMap(([, block = ""]) => block.replace(/\\\n/g, " ").split("\n"));
-  const inline = [...markdown.replace(/^```[\s\S]*?^```/gm, "").matchAll(/`((?:npm|node) [^`\n]+)`/g)].map(([, command = ""]) => command);
+  const blocks = [...markdown.matchAll(/^[ \t]*```(?:bash|sh|shell|console)?\r?\n([\s\S]*?)^[ \t]*```/gm)].flatMap(([, block = ""]) => block.replace(/\\\n/g, " ").split("\n"));
+  const inline = [...withoutBlocks(markdown).matchAll(/`((?:npm|node) [^`\n]+)`/g)].map(([, command = ""]) => command);
   return [...blocks, ...inline].flatMap((line) => line.replace(/(^|\s)#.*$/, "").split(/&&|;|\|/)).map((command) => command.trim());
 }
 
@@ -85,7 +89,7 @@ function commandProblems(root: string, file: string, markdown: string, scripts: 
   // What the document creates with its first command does not exist before it.
   const created = new Set([...markdown.matchAll(/npm run new:(?:agent|package) ([a-z0-9-]+)/g)].map(([, name = ""]) => `@ai-agents/${name}`));
   return commandsOf(markdown).flatMap((command) => {
-    const words = command.split(/\s+/).filter((word) => !/^[A-Z_]+=/.test(word));
+    const words = command.replace(/ (?:--workspace=|-w[ =])/, " --workspace ").split(/\s+/).filter((word) => !/^[A-Z_]+=/.test(word));
     const [program, ...rest] = words;
     if (program === "npm" && ["run", "start", "test"].includes(rest[0] ?? "")) {
       const script = rest[0] === "run" ? (rest[1] ?? "") : (rest[0] ?? "");
