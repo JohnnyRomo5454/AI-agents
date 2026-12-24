@@ -48,7 +48,7 @@ Each line is proved by a test or by a [conversation of the evals](evals).
 | Your documents | A collection of the [knowledge base](../../docs/knowledge.md). What is internal goes to another one, which this agent cannot read |
 | Name, tone, own rules and greeting | [`createSupportBlueprint`](blueprint.ts), as in [the example](bright-home/index.ts) |
 | Your orders or visits | An [`OrderPort`](../../packages/contracts/src/business.ts): one function that finds an order by its code |
-| Your CRM | A [`CrmPort`](../../packages/contracts/src/business.ts). The one of [AI-automation](https://github.com/JohnnyRomo5454/AI-automation) is planned |
+| Your CRM | A [`CrmPort`](../../packages/contracts/src/business.ts). One sends each lead to [AI-automation](https://github.com/JohnnyRomo5454/AI-automation) by a [signed webhook](../../docs/connectors.md) |
 | Color, logo, position, language | Attributes of [the line of the widget](../../apps/widget/README.md) |
 | Ten or twenty real questions, with their right answer | [`evals/`](evals): they say if a change made it worse |
 
@@ -68,7 +68,7 @@ Try "How much is a deep cleaning?", "When is my visit JOB-1042?" (its email is `
 ## Setup
 
 1. A server with Node and a Postgres: [how to run it](../../docs/channels.md#run-it).
-2. The business, its agent and its documents. There is no screen for this yet: it is done with code, as [the demo does](../../apps/server/src/demo/seed.ts).
+2. The business and its first owner, with [one command](../../docs/deploy.md). Its documents are uploaded in [the panel](../../apps/panel/README.md).
 3. A key for the widget, with the list of sites that can use it.
 4. One line in the website:
 
@@ -76,7 +76,7 @@ Try "How much is a deep cleaning?", "When is my visit JOB-1042?" (its email is `
 <script src="https://chat.your-business.test/widget.js" data-key="wk...." defer></script>
 ```
 
-Today there is only the mock model, and the orders and the CRM of the demo are in memory. A real model is [one adapter](../../packages/models/README.md).
+The demos use the mock model, with orders and a CRM in memory. The adapters for Claude, OpenAI and Gemini [are written and have not been run against the real services](../../docs/providers.md).
 
 ## Costs
 

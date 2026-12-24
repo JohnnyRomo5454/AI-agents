@@ -46,7 +46,7 @@ Each line is proved by a test: of [the process](test/process.test.ts), of [the r
 | Puts CSV cells that a spreadsheet would run as a formula behind a quote | Change negative numbers: they stay numbers |
 | Gives the data of a contract: parties, dates, renewal, amount, notice | Give legal advice |
 
-**Not yet:** it has not read with a real model, and **no real scan**. The pictures of the tests are invented and the mock reads them from a mark inside the file, so they prove what happens with a reading, not how well a picture is read. There is no screen to review: it is done through the API. Sending to QuickBooks or Google Sheets is not done either.
+**Not yet:** it has not read with a real model, and **no real scan**. The pictures of the tests are invented and the mock reads them from a mark inside the file, so they prove what happens with a reading, not how well a picture is read. Review is done in [the panel](../../apps/panel/README.md) or through the API. Sending to QuickBooks and Google Sheets is written and tested against stand-ins, [never against the real services](../../docs/connectors.md).
 
 ## How it is measured
 
@@ -92,7 +92,7 @@ curl -X POST https://chat.your-business.test/v1/documents \
   -d '{"files":[{"name":"invoice.pdf","content":"'"$(base64 -w0 invoice.pdf)"'"}]}'
 ```
 
-Today there is only the mock model. A real one is [one adapter](../../packages/models/README.md), and it has to accept PDF pages and pictures.
+The demos use the mock model. The adapters for Claude, OpenAI and Gemini [are written and have not been run against the real services](../../docs/providers.md).
 
 ## Costs
 

@@ -46,7 +46,7 @@ Cada línea está demostrada por un test: [del proceso](test/process.test.ts), [
 | Pone una comilla delante de las celdas del CSV que una hoja de cálculo ejecutaría como fórmula | Cambiar los números negativos: siguen siendo números |
 | Entrega los datos de un contrato: partes, fechas, renovación, monto, aviso | Dar asesoría legal |
 
-**Todavía no:** no ha leído con un modelo real, ni **ningún escaneo real**. Las imágenes de los tests son inventadas y el modelo falso las lee de una marca dentro del archivo: demuestran qué pasa con una lectura, no qué tan bien se lee una imagen. No hay pantalla de revisión: se hace por la API. Enviar a QuickBooks o Google Sheets tampoco está hecho.
+**Todavía no:** no ha leído con un modelo real, ni **ningún escaneo real**. Las imágenes de los tests son inventadas y el modelo falso las lee de una marca dentro del archivo: demuestran qué pasa con una lectura, no qué tan bien se lee una imagen. La revisión se hace en [el panel](../../apps/panel/README.md) o por la API. El envío a QuickBooks y Google Sheets está escrito y probado con sustitutos, [nunca contra los servicios reales](../../docs/connectors.md).
 
 ## Cómo se mide
 
@@ -92,7 +92,7 @@ curl -X POST https://chat.your-business.test/v1/documents \
   -d '{"files":[{"name":"invoice.pdf","content":"'"$(base64 -w0 invoice.pdf)"'"}]}'
 ```
 
-Hoy solo existe el modelo falso. Uno real es [un adaptador](../../packages/models/README.md), y tiene que aceptar páginas PDF e imágenes.
+Las demos usan el modelo falso. Los adaptadores de Claude, OpenAI y Gemini [están escritos y no se han corrido contra los servicios reales](../../docs/providers.md).
 
 ## Costos
 
