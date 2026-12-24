@@ -1,67 +1,62 @@
-# Reporte: cola 11, modelos y plataformas de voz reales
+# Reporte: cola 12, conexiones
 
-**Resultado:** terminada. **Ningún adaptador se ha probado contra el servicio real:** no hay llaves. Se probaron con respuestas construidas a mano desde la documentación o los paquetes oficiales, y cada fixture dice de dónde salió.
+**Resultado:** terminada. **Ninguna conexión se ha probado contra el servicio real:** no hay cuentas. Se probaron contra imitaciones construidas a mano, y cada una dice de dónde salió.
+
+## AVISO: CAMBIOS DE CONTRATOS
+Los dos solo **añaden**, y cada uno va en su commit con sus usos.
+1. **`CONNECTIONS.TS` (NUEVO):** `Connection`, `PendingConnection`, `ConnectionStore` Y `Coordinator` (TURNOS Y MARCAS ENTRE PROCESOS). Migración `0009_connections.sql`.
+2. **`DOCUMENT.TS`:** `HoldForReview`. UN DESTINO DE DOCUMENTOS PUEDE PEDIR UNA PERSONA; EL DOCUMENTO VUELVE A REVISIÓN.
 
 ## Qué se hizo
-- **Revisión de la cola 10:** veredicto CORREGIR. Un problema (guardar los ajustes y el tope diario a la vez perdía uno de los dos), arreglado y con test. Detalle en `trabajo/revisiones/cola-10.md`.
-- **Modelos:** Claude (SDK oficial), OpenAI (Responses API) y Gemini, con texto en vivo, herramientas, salida con esquema, imágenes y PDF, caché, cortes y rechazos. Nombres en `packages/models/models.json` y precios con fecha y enlace en `prices.json`.
-- **Respaldo:** `FallbackModel` pasa al siguiente proveedor solo si el primero no dijo nada, y deja descansar al que falla.
-- **Vectores:** OpenAI y Gemini.
-- **Servidor:** `MODEL_PROVIDER=claude,openai` elige proveedor y respaldo. Sin decir nada sigue el modelo falso.
-- **Motor:** espera lo que pide el proveedor antes de reintentar (hasta 15 s; si pide más, no insiste).
-- **Voz:** `RetellVoice` y `VapiVoice`, con firma, fecha vieja rechazada y transferencias solo a números configurados. `npm run voice:export -- --platform retell|vapi`.
-- **Prueba con llave:** `npm run smoke -- --provider claude`, con tope de gasto. Sin llave no hace nada y se niega a correr en CI.
-- **`docs/providers.md`**, `docs/voice.md`, READMEs, `.env.example` y 4 decisiones nuevas (55 a 58).
+- **Revisión de la cola 11:** veredicto CORREGIR. Un problema (faltaban precios de modelos de Claude que pueden contestar en lugar del pedido), arreglado y con test. Detalle en `trabajo/revisiones/cola-11.md`.
+- **AI-automation:** `WebhookCrm` manda el lead firmado. Ese repo no tiene servidor HTTP, así que hay un puente en `examples/crm-bridge/` con una copia de `lead-capture` fija en el commit `cc8c012` (con hashes). El otro repo no se tocó.
+- **Calendarios:** Google Calendar y Cal.com.
+- **Destinos de documentos:** Google Sheets, QuickBooks (factura sin pagar; proveedor desconocido, a revisión) y webhook firmado, con un flujo de n8n en `examples/n8n/`.
+- **OAuth:** un módulo, con `state`, PKCE, renovación por turnos en la base y tokens cifrados. En el panel: **Ajustes → Cuentas** y un aviso en todas las pantallas si una vence.
+- **MCP:** en `/mcp`, solo lectura, con las llaves de API del panel.
+- **Direcciones escritas por un negocio:** solo `https` público, también tras redirecciones.
+- `npm run demo:connected`, `docs/connectors.md`, 8 decisiones nuevas (59 a 66) y las variables nuevas en `.env.example`.
 
 ## Criterios de aceptación
 | Criterio | Cómo se comprobó |
 |---|---|
-| Todos pasan los mismos contract tests que el mock | Claude, OpenAI, Gemini y el respaldo pasan `modelProviderContract`; los vectores `embeddingProviderContract`; Retell y Vapi `voicePlatformContract` |
-| Cada fixture dice de dónde salió | Enlace oficial (Claude) o `[VERIFICAR]` (el resto), en `packages/models/test/fixtures` y `packages/voice/test/fixtures` |
-| `docs/providers.md` | Escrito. El ejemplo de costo mensual se comprueba contra los precios en `providers-doc.test.ts` |
+| Todo con fixtures y sin cuentas; origen dicho | Imitaciones en `packages/connectors/src/testing`, cada una con su origen y `[VERIFICAR]` |
+| `npm run demo:connected` | `examples/connected/test/demo.test.ts`: el chat deja un lead calificado, la llamada una visita en el calendario y la factura sus filas en la hoja |
 | Casos de la lista con test | Tabla de abajo |
-| `npm run check` en verde y demos anteriores | 2164 tests en verde (2171 sobre Postgres 16 real), 45 de navegador, `npm run demo` bien |
+| `npm run check` y demos anteriores | 2343 tests (2350 sobre Postgres 16 real), 46 de navegador, `npm run demo` bien |
 
 | Caso | Test |
 |---|---|
-| Argumentos partidos en trozos, acentos y emojis cortados | `claude.test.ts`, `openai.test.ts` |
-| Dos llamadas en paralelo intercaladas | `openai.test.ts` |
-| 429 con y sin tiempo de espera, 529, corte a mitad, respuesta vacía | `claude.test.ts`, `gemini.test.ts` y el contrato |
-| Firma correcta con fecha vieja | `packages/voice/test/platforms.test.ts` |
+| Dos procesos renuevan el mismo token | `packages/connectors/test/oauth.test.ts` |
+| El sistema externo contesta tarde | `calendars.test.ts`, `sinks.test.ts`, `oauth.test.ts` |
+| El cliente revoca el acceso | `oauth.test.ts`, `apps/server/test/connected.test.ts` y el navegador |
+| Webhook a una dirección interna, también tras redirección | `packages/connectors/test/guarded.test.ts` |
+| Llave MCP de un negocio pidiendo el documento de otro | `mcp.test.ts`, `connected.test.ts` |
+| Calendarios con los contract tests de la cola 08 | `calendars.test.ts` |
+
+Además hay contract tests nuevos para el CRM y los destinos de documentos.
 
 ## Qué falló y se arregló
-- El motor reintentaba sin mirar el tiempo que pedía el proveedor.
-- La exportación a Retell daba dos herramientas con el nombre `end_call`. La nativa ahora es `hang_up`.
-- Con Vapi faltaba devolver el nombre de la herramienta en cada respuesta.
+- Dos envíos simultáneos de un documento a una carpeta (código anterior) se quitaban el archivo a medias y uno fallaba. Lo encontró el contrato nuevo.
+- La prueba de navegador de las cuentas venció una vez por tiempo (30 s). No se repitió en las 6 corridas completas siguientes y no encontré la causa.
 
 ## Lo que NO está hecho
-- **El servidor no tiene ruta para recibir llamadas** de Retell ni de Vapi: están los adaptadores, falta conectarlos. La cola no lo pedía.
-- **Los vectores del servidor siguen siendo los falsos.** Uno real tiene otra escala: hay que medir de nuevo los umbrales e indexar otra vez.
-- El razonamiento de Claude no se reenvía en el siguiente paso de un turno (la API lo permite).
-- Los límites de la demo (costo por respuesta, `maxSteps`) no se han medido con un modelo real.
-
-## `[VERIFICAR]`
-`developers.openai.com` y `ai.google.dev` no abrieron desde este entorno. **Para comprobarlo hay que permitir esos dos sitios en la red de la sesión**, y conviene añadir `docs.retellai.com` y `docs.vapi.ai`, que no se intentaron abrir.
-
-- Precios y límites de tamaño de OpenAI y Gemini.
-- Las respuestas de OpenAI y Gemini de las fixtures (salen de los tipos de sus paquetes oficiales). En Gemini también la firma de relleno de las llamadas, `RetryInfo` y cómo se indica el propósito de un vector.
-- Que Claude no tiene vectores propios.
-- Retell: el cuerpo de las funciones y de los webhooks, y cómo identifica cada petición. La firma sí se comprobó en su SDK oficial.
-- Vapi: el envoltorio `message`, cómo firma una credencial HMAC y que su herramienta de colgar no choque con `end_call`.
-- Retell y Vapi: que cada petición traiga la transcripción. Sin ella no se reserva nada.
-
-## Avisos
-- **CAMBIARON LOS CONTRATOS**, en dos commits propios:
-  - `model.ts`: `ToolCall.signature`, `TokenUsage.cacheWriteTokens`, `TokenRates`, `ModelPrice.cacheWrite` y `longPrompt`.
-  - `voice.ts`: `VoiceToolReply.tool`.
-- **Claude:** `claude-opus-5-6` pide 30 días de retención de datos en la cuenta. Tiene activado el respaldo del lado del servidor: si sus controles rechazan una petición, contesta otro modelo de Claude y se cobra a su precio.
-- **Cola 12:** con un modelo real, comprobar primero con `npm run smoke`.
-- **Cola 13:** falta la ruta de voz en el servidor y las llaves de voz en la configuración.
-- **Cola 14:** los README no pueden decir que funciona con un proveedor real hasta que pase la prueba con llave.
+- **Qué calendario, hoja o CRM usa cada negocio se escribe en código**, como sus herramientas. En el panel solo se conectan las cuentas: no se elige la hoja ni la cuenta de gastos.
+- MCP se probó con el cliente oficial, no con Claude.
+- El flujo de n8n no se importó en un n8n real; se ejecutó solo el código de su nodo.
+- Cal.com usa llave de API, que no se guarda desde el panel.
 
 ## Dependencias nuevas
-| Paquete | Licencia | Para qué, y por qué no a mano |
-|---|---|---|
-| `@anthropic-ai/sdk` | Apache-2.0 | El SDK oficial, mantenido por Anthropic: sigue los cambios de la API y sus errores. Trae `@opentelemetry/api`, `standardwebhooks` y `json-schema-to-ts` |
+- `@modelcontextprotocol/server` 2.6.0 (Apache-2.0, SDK oficial; trae `core`, `zod` y `@opentelemetry/api`). Escribir el protocolo a mano, con sus dos épocas, no conviene.
+- `@modelcontextprotocol/client` 2.6.0, solo para los tests. El SDK anterior (`sdk` 1.x) no habla la revisión vigente.
 
-`zod` ya estaba en el repo; ahora también lo usa `packages/models`. OpenAI, Gemini, Retell y Vapi van sin SDK: son pocas peticiones.
+## `[VERIFICAR]`
+No se abrieron las páginas oficiales de estos servicios. En la cola 11 la red bloqueó `developers.openai.com` y `ai.google.dev` y se indicó no seguir probando sitios; aquí se usaron los paquetes oficiales de npm y búsquedas. **Para comprobarlo hay que permitir en la red de la sesión** `developers.google.com`, `cal.com`, `developer.intuit.com`, `docs.n8n.io` y `modelcontextprotocol.io`.
+
+La lista de puntos está al final de `docs/connectors.md`.
+
+## Avisos para la cola 13
+- Variables nuevas: `PUBLIC_URL`, `GOOGLE_CLIENT_ID/SECRET`, `INTUIT_CLIENT_ID/SECRET`.
+- Cambiar `SERVER_SECRET` obliga a conectar las cuentas de nuevo.
+- La tabla `done_keys` no se limpia nunca; conviene sumarla a la retención.
+- `/mcp` no tiene límite de peticiones por llave; conviene en las pruebas de aguante.
