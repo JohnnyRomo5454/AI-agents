@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { maskContacts, maskEmail, maskPhone, withoutContacts } from "../src/index.ts";
+import { maskContacts, maskEmail, maskPhone } from "../src/index.ts";
 
-describe("withoutContacts", () => {
+describe("finding contacts in a text", () => {
   it("hides emails and phones, and leaves other numbers", () => {
     expect(
-      withoutContacts("Write to me@example.test or (512) 555-0199. Budget 12,000 on 2026-01-15, 1200 Oak St, 1234567.89"),
-    ).toBe("Write to [email] or [phone]. Budget 12,000 on 2026-01-15, 1200 Oak St, 1234567.89");
+      maskContacts("Write to me@example.test or (512) 555-0199. Budget 12,000 on 2026-01-15, 1200 Oak St, 1234567.89"),
+    ).toBe("Write to m***@example.test or ***0199. Budget 12,000 on 2026-01-15, 1200 Oak St, 1234567.89");
   });
 
   it.each(["+52 55 5555 0199", "5125550199", "512.555.0199", "555-0199", "+34 600 555 019"])("knows the phone %s", (phone) => {
-    expect(withoutContacts(`Llámame al ${phone}, por favor`)).toBe("Llámame al [phone], por favor");
+    expect(maskPhone(phone)).not.toBe(phone);
+    expect(maskContacts(`Llámame al ${phone}, por favor`)).toBe(`Llámame al ${maskPhone(phone)}, por favor`);
   });
 });
 

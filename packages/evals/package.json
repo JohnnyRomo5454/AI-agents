@@ -20,7 +20,6 @@
   "devDependencies": {
     "@ai-agents/agent-engine": "*",
     "@ai-agents/guards": "*",
-    "@ai-agents/models": "*",
-    "@ai-agents/storage": "*"
+    "@ai-agents/models": "*"
   }
 }

@@ -1,4 +1,4 @@
-/** Finds emails and phones inside free text: to hide them in logs and traces, or to keep them away from a model. */
+/** Finds emails and phones inside free text, to hide them in logs and traces. */
 
 /** Starts only where a word starts: trying from every letter of a long blob would take minutes. */
 const EMAIL = /(?<![^\s@,;:<>()[\]"'=&/\\])[^\s@,;:<>()[\]"'=&/\\]+(?:@|%40)[^\s@,;:<>()[\]"'=&/\\]+\.\p{L}{2,}/giu;
@@ -17,14 +17,6 @@ const DECIMAL_NUMBER = /^\d+\.\d{1,2}$/;
 function isPhone(found: string): boolean {
   if (LOCAL_PHONE.test(found)) return true;
   return found.replace(/\D/g, "").length >= MIN_DIGITS && !DECIMAL_NUMBER.test(found);
-}
-
-function replaceContacts(text: string, replace: { email: (found: string) => string; phone: (found: string) => string }): string {
-  return text
-    .replace(EMAIL, replace.email)
-    .replace(PHONE, (found, uuid: string | undefined, date: string | undefined) =>
-      uuid !== undefined || date !== undefined || !isPhone(found) ? found : replace.phone(found),
-    );
 }
 
 /** The phones of a text, and where each one starts. */
@@ -47,8 +39,7 @@ export function maskPhone(phone: string): string {
   return digits.length < 7 ? "***" : `***${digits.slice(-4)}`;
 }
 
-export const maskContacts = (text: string): string => replaceContacts(text, { email: maskEmail, phone: maskPhone });
-
-/** The model does not need the contact data that people type to do its job. */
-export const withoutContacts = (text: string): string =>
-  replaceContacts(text, { email: () => "[email]", phone: () => "[phone]" });
+export const maskContacts = (text: string): string =>
+  text
+    .replace(EMAIL, maskEmail)
+    .replace(PHONE, (found, uuid: string | undefined, date: string | undefined) => (uuid !== undefined || date !== undefined || !isPhone(found) ? found : maskPhone(found)));

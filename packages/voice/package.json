@@ -16,7 +16,6 @@
   },
   "devDependencies": {
     "@ai-agents/agent-engine": "*",
-    "@ai-agents/connectors": "*",
     "@ai-agents/guards": "*"
   }
 }

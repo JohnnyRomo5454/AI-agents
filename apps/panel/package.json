@@ -29,7 +29,6 @@
     "@ai-agents/connectors": "*",
     "@ai-agents/core": "*",
     "@ai-agents/document-reader": "*",
-    "@ai-agents/knowledge": "*",
     "@ai-agents/models": "*",
     "@ai-agents/receptionist": "*",
     "@ai-agents/server": "*",

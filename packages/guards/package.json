@@ -11,10 +11,5 @@
   "dependencies": {
     "@ai-agents/contracts": "*",
     "@ai-agents/core": "*"
-  },
-  "devDependencies": {
-    "@ai-agents/agent-engine": "*",
-    "@ai-agents/models": "*",
-    "zod": "^4.6.7"
   }
 }
