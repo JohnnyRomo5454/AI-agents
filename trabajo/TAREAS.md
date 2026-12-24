@@ -18,7 +18,7 @@ Mensaje para cada cola:
 | [08](colas/COLA-08.md) | Agente 2: recepcionista telefónica | Opus 5.6 | Alto | ✅ |
 | [09](colas/COLA-09.md) | Agente 3: lector de documentos | Sonnet 5.6 | Alto | ✅ |
 | [10](colas/COLA-10.md) | Panel de administración | Sonnet 5.6 | Alto | ✅ |
-| [11](colas/COLA-11.md) | Modelos y plataformas de voz reales | Sonnet 5.6 | Alto | ⬜ |
+| [11](colas/COLA-11.md) | Modelos y plataformas de voz reales | Sonnet 5.6 | Alto | 🔄 |
 | [12](colas/COLA-12.md) | Conexiones: AI-automation, calendarios, hojas, contabilidad y MCP | Sonnet 5.6 | Alto | ⬜ |
 | [13](colas/COLA-13.md) | Puesta en producción y pruebas de aguante | Sonnet 5.6 | Alto | ⬜ |
 | [14](colas/COLA-14.md) | Portafolio y material de venta | Sonnet 5.6 | Alto | ⬜ |
