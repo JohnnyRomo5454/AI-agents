@@ -13,7 +13,7 @@ import { noteSpending } from "./flow/budget.ts";
 import type { Runtime } from "./runtime.ts";
 import { randomToken, sha256, type TokenSource } from "./secrets.ts";
 import { DEFAULT_SETTINGS, type Settings } from "./settings.ts";
-import { createWorker } from "./worker.ts";
+import { createSendWorker, createWorker } from "./worker.ts";
 
 /** What the server gives to the tools of an agent. */
 export interface ToolHelp {
@@ -71,6 +71,8 @@ export interface Assembly {
   knowledge: Knowledge;
   /** A worker that answers messages, sends them and indexes documents. */
   createWorker: (options?: Parameters<typeof createWorker>[1]) => PostgresJobWorker;
+  /** Only sends what is written, so that nothing that answers or reads makes it wait. */
+  createSendWorker: (options?: Parameters<typeof createSendWorker>[1]) => PostgresJobWorker;
   /** Reads documents, apart from the other worker: a pile of them never makes a person wait for an answer. */
   createDocumentWorker: (options?: Parameters<typeof createWorker>[1]) => PostgresJobWorker | undefined;
 }
@@ -206,6 +208,7 @@ export function assemble(parts: RuntimeParts): Assembly {
       knowledge.handleJobs(worker);
       return worker;
     },
+    createSendWorker: (options) => createSendWorker(runtime, options),
     createDocumentWorker: (options) => {
       if (documents === undefined) return undefined;
       const worker = new PostgresJobWorker({ storage, clock, logger, alerts: parts.alerts, pollMs: 200, concurrency: DOCUMENTS_AT_ONCE, ...options });

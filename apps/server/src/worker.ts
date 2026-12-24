@@ -13,6 +13,20 @@ function isLastAttempt({ attempt, maxAttempts = 1 }: Job, error: unknown, signal
   return attempt >= maxAttempts || isPermanent(error);
 }
 
+/** Messages sent at once by each process. */
+const SENDS_AT_ONCE = 10;
+
+/**
+ * Only sends what is already written. Apart from the others: in their line it would wait behind every question of
+ * the business that nobody answered yet, although it was answered and paid for.
+ */
+export function createSendWorker(runtime: Runtime, options: { concurrency?: number; pollMs?: number } = {}): PostgresJobWorker {
+  const { storage, clock, logger, alerts } = runtime;
+  const worker = new PostgresJobWorker({ storage, clock, logger, alerts, pollMs: 100, concurrency: SENDS_AT_ONCE, ...options });
+  worker.on(SEND, (job) => sendMessage(runtime, job));
+  return worker;
+}
+
 export function createWorker(runtime: Runtime, options: { concurrency?: number; pollMs?: number; retryDelayMs?: number; random?: () => number } = {}): PostgresJobWorker {
   const { storage, clock, logger, alerts } = runtime;
   const worker = new PostgresJobWorker({ storage, clock, logger, alerts, pollMs: 200, ...options });

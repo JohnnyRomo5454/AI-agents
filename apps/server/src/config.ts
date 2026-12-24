@@ -19,7 +19,7 @@ export const configSchema = logConfigSchema.extend({
   /** Connections to the database of each process. All of them together must fit in `max_connections` of Postgres. */
   DATABASE_POOL: z.coerce.number().int().min(1).max(200).default(10),
   /** Messages that each worker answers at once. Most of that time is spent waiting for the model. */
-  WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(500).default(20),
+  WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(500).default(50),
   /** Where a process with only the worker answers /health and /ready. The server already has them on PORT. */
   HEALTH_PORT: z.coerce.number().int().min(0).max(65_535).optional(),
   /** Without a database there is only one process, so this can only be `all`. */

@@ -95,3 +95,29 @@ describe("a worker on its own", () => {
     }
   }, 60_000);
 });
+
+describe("an answer that is written", () => {
+  it("leaves at once, also with other customers of the business still waiting for theirs", async () => {
+    const world = await createWorld();
+    const [first, second, third] = [await world.visitor(), await world.visitor(), await world.visitor()];
+    await first.say("m1", "Hello");
+    await second.say("m1", "Good morning");
+    await third.say("m1", "Good afternoon");
+    let release = (): void => undefined;
+    const slow = new Promise<void>((resolve) => (release = resolve));
+    let calls = 0;
+    // The model answers the first customer, and takes long with the others.
+    world.model.before = async () => {
+      if (++calls > 1) await slow;
+    };
+    world.clock.advance(world.runtime.settings.debounceMs);
+    const answering = world.worker.runDue();
+    await expect.poll(() => calls, { timeout: 20_000 }).toBe(2);
+
+    const sender = world.assembly.createSendWorker();
+    await sender.runDue();
+    expect((await first.conversation()).messages.map(({ author }) => author)).toEqual(["customer", "agent"]);
+    release();
+    await answering;
+  });
+});

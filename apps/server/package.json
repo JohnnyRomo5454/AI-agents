@@ -11,7 +11,8 @@
   "scripts": {
     "dev": "node src/main.ts",
     "demo": "node demo/channels.ts",
-    "demo:channels": "node demo/channels.ts"
+    "demo:channels": "node demo/channels.ts",
+    "load": "node demo/load/run.ts"
   },
   "dependencies": {
     "@ai-agents/agent-engine": "*",
@@ -32,6 +33,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@modelcontextprotocol/client": "^2.6.0"
+    "@modelcontextprotocol/client": "^2.6.0",
+    "pg": "^8.23.1"
   }
 }
