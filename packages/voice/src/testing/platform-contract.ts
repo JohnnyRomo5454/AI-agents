@@ -41,7 +41,10 @@ export const voicePlatformContract: readonly PlatformCase[] = [
       const { platform, signed } = create();
       const request = signed(events["the end of a call"] as VoiceEvent);
       await fails(() => platform.verify({ ...request, headers: {} }), "unauthorized");
-      const body = Buffer.from(Buffer.from(request.body).toString("utf8").replace("caller", "CALLER"));
+      // Every platform names the call in its body.
+      const original = Buffer.from(request.body).toString("utf8");
+      const body = Buffer.from(original.replace("c1", "c2"));
+      assert.notEqual(body.toString("utf8"), original);
       await fails(() => platform.verify({ ...request, body }), "unauthorized");
     },
   },

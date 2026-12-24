@@ -1,0 +1,192 @@
+/**
+ * Retell. Sources, read on 2026-12-24:
+ * - Signature: verified against `lib/webhook_auth.js` of the official package https://www.npmjs.com/package/retell-sdk/v/6.2.31
+ * - Call object and configuration: the types of the same package.
+ * - Bodies of a custom function and of the webhooks: [VERIFICAR] read from search results of
+ *   https://docs.retellai.com/build/single-multi-prompt/custom-function and https://docs.retellai.com/features/webhook-overview,
+ *   which could not be opened from where this was written.
+ */
+import { createHash } from "node:crypto";
+import type { Clock, RawRequest, TranscriptTurn, VoiceEvent, VoicePlatform, VoiceToolReply } from "@ai-agents/contracts";
+import { systemClock, verifyHmac } from "@ai-agents/core";
+import { z } from "zod";
+import { badSignature, exportedTools, headerOf, isoTime, parametersOf, readAs, readBody } from "./shared.ts";
+
+export interface RetellOptions {
+  /** The API key that Retell marks as the one of the webhooks. */
+  apiKey: string;
+  /**
+   * The people a call can be passed to, as the name of each transfer tool and its number.
+   * The model picks a name; the number is fixed here.
+   */
+  transfers?: Readonly<Record<string, string>>;
+  /** Of the exported agent. */
+  language?: readonly string[];
+  voiceId?: string;
+  clock?: Clock;
+}
+
+const SIGNATURE = /^v=(\d{1,16}),d=([0-9a-f]{64})$/;
+/** The one of the official package. */
+const TOLERANCE_MS = 5 * 60_000;
+const END_CALL = "end_call";
+
+const utterance = z.object({ role: z.string(), content: z.string().optional(), words: z.array(z.object({ start: z.number().optional() })).optional() });
+const invocation = z.object({ role: z.string(), name: z.string().optional(), arguments: z.string().optional(), tool_call_id: z.string().optional() });
+const callSchema = z.object({
+  call_id: z.string().min(1),
+  from_number: z.string().optional(),
+  to_number: z.string().optional(),
+  start_timestamp: z.number().optional(),
+  end_timestamp: z.number().optional(),
+  duration_ms: z.number().optional(),
+  recording_url: z.string().optional(),
+  disconnection_reason: z.string().optional(),
+  transcript_object: z.array(utterance).optional(),
+  transcript_with_tool_calls: z.array(invocation).optional(),
+});
+type Call = z.infer<typeof callSchema>;
+const webhook = z.object({ event: z.string(), call: callSchema });
+const customFunction = z.object({ name: z.string().min(1), args: z.record(z.string(), z.unknown()).default({}), call: callSchema });
+
+const transcriptOf = (call: Call): TranscriptTurn[] | undefined => {
+  if (call.transcript_object === undefined) return undefined;
+  const turns: TranscriptTurn[] = [];
+  for (const { role, content, words } of call.transcript_object) {
+    // `transfer_target` is the person who took the call: what they say is not of the caller.
+    if ((role !== "agent" && role !== "user") || content === undefined || content.trim() === "") continue;
+    turns.push({ speaker: role === "agent" ? "agent" : "caller", text: content, atSeconds: words?.[0]?.start ?? turns.at(-1)?.atSeconds ?? 0 });
+  }
+  return turns;
+};
+
+const sameArguments = (text: string | undefined, args: Record<string, unknown>): boolean => {
+  try {
+    return JSON.stringify(JSON.parse(text ?? "{}")) === JSON.stringify(args);
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * The id of the request. Retell lists it among what was said; when it does not, one is made from the call, the request
+ * and what had been said, which is the same when Retell sends the same body again.
+ */
+function toolCallIdOf(call: Call, name: string, args: Record<string, unknown>): string {
+  const said = call.transcript_with_tool_calls ?? [];
+  const answered = new Set(said.filter(({ role }) => role === "tool_call_result").map(({ tool_call_id }) => tool_call_id));
+  const listed = said.findLast((one) => one.role === "tool_call_invocation" && one.name === name && !answered.has(one.tool_call_id) && sameArguments(one.arguments, args));
+  if (listed?.tool_call_id !== undefined) return listed.tool_call_id;
+  const moment = JSON.stringify([call.call_id, name, args, call.transcript_object?.map(({ role, content }) => [role, content]) ?? []]);
+  return `retell_${createHash("sha256").update(moment).digest("hex").slice(0, 24)}`;
+}
+
+const ENDED_BY_CALLER = new Set(["user_hangup", "user_declined", "user_requested_dnc", "user_requested_callback"]);
+const ENDED_BY_TRANSFER = new Set(["call_transfer", "transfer_bridged"]);
+const ENDED_BY_AGENT = new Set(["agent_hangup", "inactivity", "max_duration_reached", "voicemail_reached", "ivr_reached", "manual_stopped", "call_take_over", "transfer_cancelled", "scam_detected"]);
+
+/** A reason that is not known counts as an error, so that somebody looks at the call. */
+const endedBy = (reason = ""): "caller" | "agent" | "transfer" | "error" =>
+  ENDED_BY_CALLER.has(reason) ? "caller" : ENDED_BY_TRANSFER.has(reason) ? "transfer" : ENDED_BY_AGENT.has(reason) ? "agent" : "error";
+
+export class RetellVoice implements VoicePlatform {
+  readonly name = "retell";
+  readonly #options: RetellOptions;
+
+  constructor(options: RetellOptions) {
+    this.#options = options;
+  }
+
+  async verify({ headers, body }: RawRequest): Promise<void> {
+    const [, timestamp, digest] = SIGNATURE.exec(headerOf(headers, "x-retell-signature")) ?? [];
+    if (timestamp === undefined || digest === undefined) throw badSignature("Retell");
+    const now = (this.#options.clock ?? systemClock).now().getTime();
+    if (Math.abs(now - Number(timestamp)) > TOLERANCE_MS) throw badSignature("Retell");
+    if (!verifyHmac({ payload: Buffer.concat([body, Buffer.from(timestamp)]), signature: digest, secret: this.#options.apiKey })) throw badSignature("Retell");
+  }
+
+  parse({ body }: RawRequest): VoiceEvent[] {
+    const read = readBody("Retell", body, z.record(z.string(), z.unknown()));
+    if (!("event" in read)) {
+      const { name, args, call } = readAs("Retell", read, customFunction);
+      const transcript = transcriptOf(call);
+      return [{ type: "tool_requested", callId: call.call_id, toolCallId: toolCallIdOf(call, name, args), tool: name, input: args, ...(transcript === undefined ? {} : { transcript }) }];
+    }
+
+    const { event, call } = readAs("Retell", read, webhook);
+    const { call_id: callId, start_timestamp: started, end_timestamp: ended } = call;
+    if (event === "call_started") {
+      const at = readAs("Retell", started, z.number());
+      return [{ type: "call_started", callId, from: call.from_number ?? "", to: call.to_number ?? "", at: isoTime(at) }];
+    }
+    if (event === "call_ended") {
+      const at = readAs("Retell", ended ?? started, z.number());
+      const milliseconds = call.duration_ms ?? at - (started ?? at);
+      return [
+        {
+          type: "call_ended",
+          callId,
+          at: isoTime(at),
+          endedBy: endedBy(call.disconnection_reason),
+          transcript: transcriptOf(call) ?? [],
+          durationSeconds: Math.max(0, Math.round(milliseconds / 1000)),
+          ...(call.recording_url === undefined ? {} : { recordingUrl: call.recording_url }),
+        },
+      ];
+    }
+    // `call_analyzed` and the others tell nothing that changes the record.
+    return [];
+  }
+
+  /** Retell asks for one function at a time, and its model reads the whole answer. */
+  formatToolReply(replies: readonly VoiceToolReply[]): unknown {
+    const [first, ...rest] = replies.map((reply) => this.#told(reply));
+    return rest.length === 0 ? (first ?? {}) : { results: [first, ...rest] };
+  }
+
+  #told({ toolCallId, speech, data, transferTo, endCall }: VoiceToolReply): Record<string, unknown> {
+    const told = { tool_call_id: toolCallId, result: speech, ...(data === undefined ? {} : { data }) };
+    if (transferTo !== undefined) {
+      const tool = Object.entries(this.#options.transfers ?? {}).find(([, number]) => number === transferTo)?.[0];
+      return { ...told, then: tool === undefined ? "You cannot pass this call. Take a message." : `Say the result, then use ${tool}.` };
+    }
+    return endCall === true ? { ...told, then: `Say the result, then use ${END_CALL}.` } : told;
+  }
+
+  /**
+   * The two bodies of the API: `create-retell-llm` first, and its `llm_id` goes into `create-agent`.
+   * https://docs.retellai.com/api-references/create-retell-llm [VERIFICAR]
+   */
+  exportAssistant({ systemPrompt, greeting, tools, webhookUrl }: Parameters<VoicePlatform["exportAssistant"]>[0]): unknown {
+    const functions = readAs("the export", tools, exportedTools).map(({ name, description, inputSchema }) => ({
+      type: "custom",
+      name,
+      description,
+      url: webhookUrl,
+      parameters: parametersOf(inputSchema),
+      args_at_root: false,
+    }));
+    const transfers = Object.entries(this.#options.transfers ?? {}).map(([name, number]) => ({
+      type: "transfer_call",
+      name,
+      description: "Pass the call to a person. Only when a tool result tells you to use this one.",
+      transfer_destination: { type: "predefined", number },
+      transfer_option: { type: "cold_transfer" },
+    }));
+    const language = this.#options.language ?? ["en-US"];
+    return {
+      llm: {
+        general_prompt: systemPrompt,
+        begin_message: greeting,
+        general_tools: [...functions, ...transfers, { type: "end_call", name: END_CALL, description: "Hang up. Only when a tool result tells you to, or after the caller says goodbye." }],
+      },
+      agent: {
+        response_engine: { type: "retell-llm", llm_id: "REPLACE_WITH_LLM_ID" },
+        voice_id: this.#options.voiceId ?? "REPLACE_WITH_VOICE_ID",
+        language: language.length === 1 ? language[0] : language,
+        webhook_url: webhookUrl,
+        webhook_events: ["call_started", "call_ended"],
+      },
+    };
+  }
+}
