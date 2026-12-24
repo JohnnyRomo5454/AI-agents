@@ -8,6 +8,8 @@ file=${1:?which file}
 mkdir -p "$(dirname "$file")"
 # Only the owner may read it: it has everything the customers wrote.
 umask 077
+# A copy that fails leaves nothing: half a copy is of no use, and fills the disk.
+trap 'rm -f "$file.part"' EXIT
 if [ -n "${ADMIN_URL:-}" ]; then
   pg_dump --format=custom --dbname "$ADMIN_URL" >"$file.part"
 else

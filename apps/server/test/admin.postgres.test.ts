@@ -36,6 +36,12 @@ describe("the commands of the administrator", () => {
       expect(run("retry-job", { TENANT_ID: tenantId, JOB_ID: id }).stdout).toContain("queued again");
       expect(run("dead-jobs", { TENANT_ID: tenantId }).stdout).toContain("No job failed for good.");
 
+      // A business written wrong must not look like one with nothing to fix.
+      const nobody = run("dead-jobs", { TENANT_ID: "juniper-dentl" });
+      expect([nobody.status, nobody.stdout]).toEqual([1, ""]);
+      expect(nobody.stderr).toContain("There is no business juniper-dentl");
+      expect(run("retry-job", { JOB_ID: id }).stderr).toContain("TENANT_ID");
+
       const wrong = run("drop-everything");
       expect(wrong.status).toBe(1);
       expect(wrong.stderr).toContain("The command is one of");

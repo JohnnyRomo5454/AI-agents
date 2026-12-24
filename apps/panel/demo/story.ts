@@ -26,9 +26,11 @@ interface Listed {
   items: { id: string; fileName: string }[];
 }
 
-export async function playDay(world: World, print: (line: string) => void): Promise<Day> {
+/** `today` is the day of the story. Without it, the real one. */
+export async function playDay(world: World, print: (line: string) => void, today?: Date): Promise<Day> {
   const { runtime } = world.assembly;
   const app = createApp(runtime);
+  if (today !== undefined) world.clock.set(today);
   const worker = world.assembly.createWorker();
   const documentWorker = world.assembly.createDocumentWorker();
 
@@ -51,7 +53,7 @@ export async function playDay(world: World, print: (line: string) => void): Prom
   world.clock.set(runtime.clock.now());
   world.clock.advance(runtime.settings.debounceMs);
   await worker.runDue();
-  world.clock.follow();
+  if (today === undefined) world.clock.follow();
   const chat = await send<{ messages: { author: string; text: string; citations?: { title: string }[] }[] }>("/v1/widget/conversation", visitor);
   const reply = chat.messages.findLast(({ author }) => author === "agent");
   const source = reply?.citations?.[0]?.title;

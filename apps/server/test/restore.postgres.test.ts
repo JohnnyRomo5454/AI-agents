@@ -3,7 +3,7 @@
  * (DATABASE_URL) and its tools, `pg_dump` and `psql`.
  */
 import { execFile } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -89,6 +89,14 @@ describe("a copy of the database", () => {
       // The isolation between businesses came back with the data: its own owner sees nothing without saying whose.
       expect(await query(urlOf(after, owner), "select count(*)::int as n from conversations")).toEqual([{ n: 0 }]);
       expect(await query(urlOf(after), "select count(*)::int as n from conversations")).toEqual([{ n: 1 }]);
+
+      // Restoring over a database that already has the business fails, and changes nothing.
+      await expect(run(join(root, "deploy/restore.sh"), [copy], { env: { ...process.env, ADMIN_URL: urlOf(after), OWNER: owner } })).rejects.toThrow(/already exists/);
+      expect(await query(urlOf(after), "select count(*)::int as n from conversations")).toEqual([{ n: 1 }]);
+
+      // A copy that could not be made leaves no file, neither whole nor half.
+      await expect(run(join(root, "deploy/backup.sh"), [join(folder, "other", "no.dump")], { env: { ...process.env, ADMIN_URL: urlOf("nobody_made_this_one") } })).rejects.toThrow();
+      expect(await readdir(join(folder, "other"))).toEqual([]);
     } finally {
       for (const name of names) await query(admin ?? "", `drop database if exists ${name} with (force)`);
       await query(admin ?? "", `drop role if exists ${owner}`);

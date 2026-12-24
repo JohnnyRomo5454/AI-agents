@@ -22,6 +22,11 @@ try {
   const { db, assembly } = await boot(config, brightHome);
   try {
     const tenantId = (process.env.TENANT_ID ?? "") as TenantId;
+    if (command === "dead-jobs" || command === "retry-job") {
+      if (tenantId === "") throw new AppError("invalid_input", "TENANT_ID is missing: the id of the business");
+      // A name written wrong would look like a business with nothing to fix.
+      if ((await assembly.runtime.storage.getTenant(tenantId)) === null) throw new AppError("not_found", `There is no business ${tenantId}`);
+    }
     if (command === "dead-jobs") {
       const { items } = await assembly.runtime.storage.forTenant(tenantId, (store) => store.jobs.listDead({}));
       if (items.length === 0) console.log("No job failed for good.");

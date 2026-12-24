@@ -32,6 +32,9 @@ export async function createBusiness({ runtime, knowledge }: Assembly, input: z.
   const { storage, token } = runtime;
 
   if ((await storage.getTenant(tenantId)) === null) await storage.saveTenant(tenantId, { name, dailyBudgetUsd, retentionDays: 90 });
+  // An id typed wrong can be the one of another business, and this would hand it to somebody else.
+  const isSomebodyElses = await storage.forServer(tenantId, async (_, { users }) => (await users.byEmail(ownerEmail)) === null && (await users.list()).length > 0);
+  if (isSomebodyElses) throw new AppError("conflict", `The business ${id} already exists, with other people. Choose another BUSINESS_ID, or add people from its panel`);
   // Before the assistant: it cannot be saved with a collection that does not exist.
   await knowledge.ingest(tenantId, { title: `About ${name}`, collection: "public", type: "markdown", content: new TextEncoder().encode(`# About ${name}\n\n${about}\n`) });
   const password = token().replace(/\W/g, "").slice(0, 16);

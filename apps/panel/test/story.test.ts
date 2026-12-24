@@ -7,7 +7,7 @@ describe("npm run demo:all", () => {
     const world = await openWorld({ serverSecret: "a-secret-of-the-server-only-for-these-tests", logLevel: "error", history: false });
     const lines: string[] = [];
     try {
-      const day = await playDay(world, (line) => lines.push(line));
+      const day = await playDay(world, (line) => lines.push(line), new Date("2026-07-20T15:00:00.000Z"));
 
       expect(day.answer).toEqual({ text: expect.stringContaining("$210") as string, source: "Services and prices 2026" });
       expect(day.booked).toMatchObject({ service: "Deep cleaning", customerName: "Laura Gomez" });

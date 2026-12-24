@@ -67,14 +67,15 @@ function distance(a: string, b: string): number {
 
 /**
  * A variable with its name written wrong is a variable left out, and a program that starts without it does something
- * else than what was asked. Only names close to one of ours that is missing: the system has many of its own.
+ * else than what was asked. Only names close to one of ours that is missing: the system has many of its own, and two
+ * letters of difference are only told apart in the long ones (DATABASE_PORT is not DATABASE_POOL written wrong).
  */
 function refuseMisspelled(env: Readonly<Record<string, string | undefined>>): void {
   const known = Object.keys(configSchema.shape);
   const missing = known.filter((name) => name.length >= 6 && (env[name]?.trim() ?? "") === "");
   for (const name of Object.keys(env)) {
     if (known.includes(name)) continue;
-    const wanted = missing.find((one) => distance(name.toUpperCase(), one) <= (one.length >= 12 ? 2 : 1));
+    const wanted = missing.find((one) => distance(name.toUpperCase(), one) <= (one.length >= 14 ? 2 : 1));
     if (wanted !== undefined) throw new AppError("invalid_input", `Configuration: ${name} is not a variable of this program. Is it ${wanted}, written wrong?`);
   }
 }
