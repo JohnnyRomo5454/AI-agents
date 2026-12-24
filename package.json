@@ -35,6 +35,7 @@
     "new:package": "node scripts/new-package.ts",
     "new:agent": "node scripts/new-agent.ts",
     "knowledge:score": "node packages/knowledge/demo/score.ts",
+    "smoke": "node packages/models/demo/smoke.ts",
     "documents:score": "node agents/document-reader/demo/score.ts",
     "demo:documents": "npm run demo --workspace @ai-agents/document-reader --",
     "demo:knowledge": "npm run demo --workspace @ai-agents/knowledge",
