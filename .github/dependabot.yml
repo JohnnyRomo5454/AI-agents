@@ -1,6 +1,6 @@
 # Updates arrive grouped, once a week, so there is one change to review and not twenty. A new major version
 # comes alone: it can break something. CI runs the tests and builds the images with each.
-# [VERIFICAR] Format of this file, not opened from this session:
+# GitHub accepted it (its check ".github/dependabot.yml"). The format:
 # https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
 version: 2
 updates:

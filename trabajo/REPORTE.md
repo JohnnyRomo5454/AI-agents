@@ -45,13 +45,15 @@ Veredicto **CORREGIR**. Cuatro problemas, arreglados con test antes de seguir; e
 - La primera imagen no construía en la sesión: los contenedores no confían en el certificado del proxy. El `Dockerfile` acepta el certificado como secreto opcional; fuera de la sesión no hace falta.
 - Tres ideas para aguantar más se midieron y se quitaron (juntar trozos de texto, espaciar las consultas en silencio, recuperar trabajos menos seguido): no mejoraban o rompían un test.
 
+- El primer CI de `main` falló: el runner tiene un `pg_restore` más nuevo que el servidor y la restauración se detenía. `restore.sh` ahora lo soporta; reproducido y probado aquí con las herramientas de Postgres 18.
+
 ## Dependencias nuevas
 Todas Apache-2.0, del proyecto OpenTelemetry (CNCF), mantenidas. Escribir OTLP a mano sería rehacer un protocolo, y solo se cargan si hay recolector.
 
 `@opentelemetry/api`, `sdk-trace`, `sdk-metrics`, `resources`, `exporter-metrics-otlp-http`, `exporter-trace-otlp-http`, `context-async-hooks`. `pg` (MIT, ya usada) se declaró también en la app del servidor para la prueba de carga.
 
 ## Qué queda
-- `[VERIFICAR]` el formato de `.github/dependabot.yml`: la documentación no se abrió desde la sesión.
+- La primera corrida de Dependabot para npm falló en una actualización (`typescript` pide un `typescript-eslint` con menos de 3 días de publicado). No es del código; reintenta la semana siguiente. El formato del archivo lo aceptó GitHub.
 - Probar en un servidor real con dominio, y con el proveedor de modelo real: sus límites de pedidos por minuto cambiarían los números de carga.
 - Una sola consulta de novedades por negocio, si hacen falta más conversaciones a la vez.
 

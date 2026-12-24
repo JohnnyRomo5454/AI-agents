@@ -29,8 +29,20 @@ restore="--role=$owner --no-owner --no-comments --exit-on-error --single-transac
 
 if [ -n "${ADMIN_URL:-}" ]; then
   psql -v ON_ERROR_STOP=1 --quiet --dbname "$ADMIN_URL" --command "$roles"
-  pg_restore $restore --dbname "$ADMIN_URL" "$file"
+  # The tools here can be newer than the server. Version 17 and later begin with a setting that older servers do
+  # not know, and stop there: the copy is written as SQL first, without that line. It has customer data, so only
+  # its owner can read it, and it is deleted.
+  script=$(mktemp)
+  trap 'rm -f "$script"' EXIT
+  pg_restore --role="$owner" --no-owner --no-comments --file="$script" "$file"
+  if [ "$(psql --no-align --tuples-only --dbname "$ADMIN_URL" --command 'show server_version_num')" -lt 170000 ]; then
+    # Only among the first lines, where the settings are: never in the data.
+    sed '1,40{/^SET transaction_timeout = 0;$/d;}' "$script" | psql -v ON_ERROR_STOP=1 --quiet --single-transaction --dbname "$ADMIN_URL" --file - >/dev/null
+  else
+    psql -v ON_ERROR_STOP=1 --quiet --single-transaction --dbname "$ADMIN_URL" --file "$script" >/dev/null
+  fi
 else
+  # The tools of the container have the version of the server.
   docker compose exec -T db psql -v ON_ERROR_STOP=1 --quiet -U postgres -d ai_agents --command "$roles"
   docker compose exec -T db pg_restore $restore -U postgres -d ai_agents <"$file"
 fi
