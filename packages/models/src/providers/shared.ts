@@ -98,3 +98,13 @@ export function readJson(provider: string, text: string): unknown {
     throw new AppError("unavailable", `${provider} answered in a shape that cannot be read`);
   }
 }
+
+/**
+ * A dated or numbered snapshot of the model that was asked for is that model, and has its price.
+ * Anything else goes out as it came.
+ */
+export function namedModel(served: string | undefined, asked: string): string {
+  if (served === undefined) return asked;
+  const rest = served.startsWith(asked) ? served.slice(asked.length) : served;
+  return /^-(\d{3}|\d{8}|\d{4}-\d{2}-\d{2})$/.test(rest) ? asked : served;
+}

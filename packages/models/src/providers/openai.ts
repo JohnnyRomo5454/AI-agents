@@ -6,7 +6,7 @@ import { defaultEmbeddings, defaultTiers, type EmbeddingChoice, type OpenAiTier,
 import { embeddingProvider } from "./embeddings.ts";
 import { post } from "./http.ts";
 import { closedObjects, mapSchema, type Schema } from "./schema.ts";
-import { assertSize, contentOf, megabytes, parseArguments, providerError, read, readJson, type SizeLimits } from "./shared.ts";
+import { assertSize, contentOf, megabytes, namedModel, parseArguments, providerError, read, readJson, type SizeLimits } from "./shared.ts";
 import { serverSentEvents } from "./sse.ts";
 
 /**
@@ -198,7 +198,7 @@ export class OpenAiModel implements ModelProvider {
         throw providerError("OpenAI", statusOf(code), code);
       } else {
         const { model, usage, incomplete_details } = event.response;
-        const done = { type: "done" as const, usage: usageOf(usage), model };
+        const done = { type: "done" as const, usage: usageOf(usage), model: namedModel(model, this.#tiers[request.tier].model) };
         if (event.type === "response.incomplete") {
           const reason = incomplete_details?.reason;
           if (reason === "max_output_tokens") return yield { ...done, reason: "max_tokens" };

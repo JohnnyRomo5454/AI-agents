@@ -5,6 +5,7 @@ import { OpenAiModel, openAiEmbeddings, providerPrices, type OpenAiOptions } fro
 import { contractRequests, embeddingProviderContract, modelProviderContract, type CreateModel } from "../src/testing/index.ts";
 import { answer, failure, openAiScenarios, streamError, vectorsOf } from "./fixtures/openai.ts";
 import { play } from "./fixtures/play.ts";
+import { embeddingFetch, vectorOf, words } from "./fixtures/vectors.ts";
 import { serve, type Fixture, type Sent } from "./fixtures/serve.ts";
 
 const openai = (fixtures: Fixture | Fixture[], options: Partial<OpenAiOptions> & { chunk?: number; sent?: Sent[] } = {}): OpenAiModel => {
@@ -161,23 +162,14 @@ describe("the request to OpenAI", () => {
   });
 });
 
-/** Gives each text the vector that a small local rule would give, so similar texts stay close. */
-function recordedEmbeddings() {
-  const words = (text: string): string[] => text.toLowerCase().match(/\p{L}+/gu) ?? [];
-  const vectorOf = (text: string): number[] => {
-    const vector = Array.from({ length: 1536 }, () => 0.001);
-    for (const word of words(text)) {
-      const place = [...word].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)!) % 1536, 7);
-      vector[place] = (vector[place] ?? 0) + 1;
-    }
-    return vector;
-  };
-  const send: typeof fetch = (url, init) => {
-    const { input } = JSON.parse(init?.body as string) as { input: string[] };
-    return serve(vectorsOf(input.map(vectorOf), input.reduce((sum, text) => sum + words(text).length, 0)), { chunk: 4096 })(url, init);
-  };
-  return openAiEmbeddings({ apiKey: "test-key", fetch: send });
-}
+const recordedEmbeddings = () =>
+  openAiEmbeddings({
+    apiKey: "test-key",
+    fetch: embeddingFetch(
+      (body) => (body as { input: string[] }).input,
+      (texts) => vectorsOf(texts.map((text) => vectorOf(text, 1536)), texts.reduce((total, text) => total + words(text).length, 0)),
+    ),
+  });
 
 describe("OpenAI embeddings", () => {
   it.each(embeddingProviderContract)("$name", ({ check }) => check(recordedEmbeddings));

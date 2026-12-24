@@ -7,3 +7,4 @@ export * from "./stream.ts";
 export * from "./providers/claude.ts";
 export * from "./providers/config.ts";
 export * from "./providers/openai.ts";
+export * from "./providers/gemini.ts";
