@@ -2,7 +2,7 @@ import type { ModelScenario } from "../../src/testing/index.ts";
 import { events, type Fixture } from "./serve.ts";
 
 /** Event names, order and fields are those of the documentation. The content is invented for the tests. */
-const STREAMING = "Shape from https://platform.claude.com/docs/en/build-with-claude/streaming";
+export const STREAMING = "Shape from https://platform.claude.com/docs/en/build-with-claude/streaming";
 const ERRORS = "Shape from https://platform.claude.com/docs/en/api/errors";
 const REFUSALS = "Shape from https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback";
 const FALLBACK = "Shape from https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/server-side-fallback/responses";

@@ -73,8 +73,10 @@ export const geminiScenarios: Record<ModelScenario, Fixture> = {
   unauthorized: failure(401, "UNAUTHENTICATED"),
 };
 
+const EMBEDDINGS_SOURCE = "[VERIFICAR] Built from BatchEmbedContentsResponse of the official package: https://www.npmjs.com/package/@google/genai/v/3.12.0";
+
 export const vectorsOf = (vectors: number[][], tokens?: number): Fixture => ({
-  source: GEMINI_SOURCE,
+  source: EMBEDDINGS_SOURCE,
   body: JSON.stringify({
     embeddings: vectors.map((values) => ({ values })),
     ...(tokens === undefined ? {} : { usageMetadata: { promptTokenCount: tokens } }),

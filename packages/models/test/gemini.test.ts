@@ -3,7 +3,7 @@ import { requestedWait } from "@ai-agents/core";
 import { describe, expect, it } from "vitest";
 import { GeminiModel, geminiEmbeddings, providerPrices, type GeminiOptions } from "../src/index.ts";
 import { contractRequests, embeddingProviderContract, modelProviderContract, type CreateModel } from "../src/testing/index.ts";
-import { answer, failure, geminiScenarios, vectorsOf } from "./fixtures/gemini.ts";
+import { answer, failure, GEMINI_SOURCE, geminiScenarios, vectorsOf } from "./fixtures/gemini.ts";
 import { play } from "./fixtures/play.ts";
 import { events, serve, type Fixture, type Sent } from "./fixtures/serve.ts";
 import { embeddingFetch, vectorOf, words } from "./fixtures/vectors.ts";
@@ -15,7 +15,7 @@ const gemini = (fixtures: Fixture | Fixture[], options: Partial<GeminiOptions> &
 };
 
 const create: CreateModel = (scenario) => gemini(geminiScenarios[scenario]);
-const fixed = (body: string): Fixture => ({ source: "test", body });
+const fixed = (body: string): Fixture => ({ source: GEMINI_SOURCE, body });
 
 describe("GeminiModel", () => {
   it.each(modelProviderContract)("$name", ({ check }) => check(create));

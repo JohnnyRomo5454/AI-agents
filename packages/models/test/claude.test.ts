@@ -3,7 +3,7 @@ import { ManualClock, requestedWait } from "@ai-agents/core";
 import { describe, expect, it } from "vitest";
 import { ClaudeModel, providerPrices, type ClaudeOptions } from "../src/index.ts";
 import { contractRequests, modelProviderContract, type CreateModel } from "../src/testing/index.ts";
-import { claudeScenarios, failure, fallbackMidway, message, streamError } from "./fixtures/claude.ts";
+import { claudeScenarios, failure, fallbackMidway, message, streamError, STREAMING } from "./fixtures/claude.ts";
 import { serve, type Fixture, type Sent } from "./fixtures/serve.ts";
 
 const claude = (fixtures: Fixture | Fixture[], options: Partial<ClaudeOptions> & { chunk?: number; sent?: Sent[] } = {}): ClaudeModel => {
@@ -37,7 +37,7 @@ describe("ClaudeModel", () => {
 
   it("puts together arguments cut into many pieces, with accents and emojis cut in half", async () => {
     const json = JSON.stringify({ name: "José Peña", note: "Limpieza mañana 😀👍" });
-    const fixture = { source: "test", body: message({ blocks: [{ call: { id: "toolu_1", name: "book", json: [...json] } }], stop: "tool_use" }) };
+    const fixture = { source: STREAMING, body: message({ blocks: [{ call: { id: "toolu_1", name: "book", json: [...json] } }], stop: "tool_use" }) };
     for (const chunk of [1, 2, 3, 5]) {
       const { calls, error } = await play(claude(fixture, { chunk }), contractRequests.tools);
       expect(error).toBeUndefined();
@@ -46,19 +46,19 @@ describe("ClaudeModel", () => {
   });
 
   it("gives arguments that are not JSON as they came, for the engine to refuse", async () => {
-    const fixture = { source: "test", body: message({ blocks: [{ call: { id: "toolu_1", name: "book", json: ['{"day": "tue'] } }], stop: "tool_use" }) };
+    const fixture = { source: STREAMING, body: message({ blocks: [{ call: { id: "toolu_1", name: "book", json: ['{"day": "tue'] } }], stop: "tool_use" }) };
     expect((await play(claude(fixture))).calls[0]?.input).toBe('{"day": "tue');
   });
 
   it("runs no call of an answer that was cut or refused", async () => {
     for (const stop of ["max_tokens", "refusal"]) {
-      const fixture = { source: "test", body: message({ blocks: [{ call: { id: "toolu_1", name: "book", json: ['{"day":'] } }], stop }) };
+      const fixture = { source: STREAMING, body: message({ blocks: [{ call: { id: "toolu_1", name: "book", json: ['{"day":'] } }], stop }) };
       expect((await play(claude(fixture))).calls).toEqual([]);
     }
   });
 
   it("discards an answer that could not follow the schema, and runs nothing of it", async () => {
-    const fixture = { source: "test", body: message({ blocks: [{ call: { id: "toolu_1", name: "book", json: ["{}"] } }], stop: "schema_enforcement_failed" }) };
+    const fixture = { source: STREAMING, body: message({ blocks: [{ call: { id: "toolu_1", name: "book", json: ["{}"] } }], stop: "schema_enforcement_failed" }) };
     const { calls, done, error } = await play(claude(fixture));
     expect({ calls, done }).toEqual({ calls: [], done: undefined });
     expect(error).toMatchObject({ code: "unavailable", retryable: true });
@@ -97,13 +97,13 @@ describe("ClaudeModel", () => {
   });
 
   it("fails when the answer is empty and never ends", async () => {
-    const { events, error } = await play(claude({ source: "test", body: "" }));
+    const { events, error } = await play(claude({ source: STREAMING, body: "" }));
     expect(events).toEqual([]);
     expect(error).toMatchObject({ code: "unavailable", retryable: true });
   });
 
   it("ends well an answer with nothing in it", async () => {
-    const { done, text } = await play(claude({ source: "test", body: message({}) }));
+    const { done, text } = await play(claude({ source: STREAMING, body: message({}) }));
     expect({ text, reason: done?.reason }).toEqual({ text: "", reason: "end" });
   });
 

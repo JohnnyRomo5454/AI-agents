@@ -89,9 +89,11 @@ export const openAiScenarios: Record<ModelScenario, Fixture> = {
   unauthorized: failure(401, "invalid_api_key"),
 };
 
+const EMBEDDINGS_SOURCE = "[VERIFICAR] Built from resources/embeddings of the official package: https://www.npmjs.com/package/openai/v/7.82.1";
+
 /** Non-streaming answer of the embeddings endpoint. */
 export const vectorsOf = (vectors: number[][], tokens: number): Fixture => ({
-  source: OPENAI_SOURCE,
+  source: EMBEDDINGS_SOURCE,
   body: JSON.stringify({
     object: "list",
     // Out of order on purpose: the index is what says which is which.

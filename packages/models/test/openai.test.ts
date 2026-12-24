@@ -3,7 +3,7 @@ import { requestedWait } from "@ai-agents/core";
 import { describe, expect, it } from "vitest";
 import { OpenAiModel, openAiEmbeddings, providerPrices, type OpenAiOptions } from "../src/index.ts";
 import { contractRequests, embeddingProviderContract, modelProviderContract, type CreateModel } from "../src/testing/index.ts";
-import { answer, failure, openAiScenarios, streamError, vectorsOf } from "./fixtures/openai.ts";
+import { answer, failure, OPENAI_SOURCE, openAiScenarios, streamError, vectorsOf } from "./fixtures/openai.ts";
 import { play } from "./fixtures/play.ts";
 import { embeddingFetch, vectorOf, words } from "./fixtures/vectors.ts";
 import { serve, type Fixture, type Sent } from "./fixtures/serve.ts";
@@ -15,7 +15,7 @@ const openai = (fixtures: Fixture | Fixture[], options: Partial<OpenAiOptions> &
 };
 
 const create: CreateModel = (scenario) => openai(openAiScenarios[scenario]);
-const fixed = (body: string): Fixture => ({ source: "test", body });
+const fixed = (body: string): Fixture => ({ source: OPENAI_SOURCE, body });
 
 describe("OpenAiModel", () => {
   it.each(modelProviderContract)("$name", ({ check }) => check(create));
