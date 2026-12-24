@@ -25,6 +25,8 @@ export const SITE = "https://bright-home.test";
 export interface World {
   assembly: Assembly;
   db: Database;
+  /** The one the server reads: it can be moved, and then left to follow the real time again. */
+  clock: DemoClock;
   /** True when the history was written now. False when the database already had it. */
   seeded: boolean;
   /** Stands for Google and Intuit: accounts are connected without leaving the machine. */
@@ -140,6 +142,7 @@ export async function openWorld({ databaseUrl, folder, serverSecret, logLevel = 
   return {
     assembly,
     db,
+    clock,
     seeded,
     oauth,
     serve: async (port, panel, widget) => {

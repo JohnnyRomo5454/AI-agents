@@ -12,7 +12,8 @@
     "build": "node demo/build.ts",
     "demo:panel": "node demo/main.ts",
     "seed": "node demo/seed.ts",
-    "api-types": "node demo/write-types.ts"
+    "api-types": "node demo/write-types.ts",
+    "demo:all": "node demo/all.ts"
   },
   "dependencies": {
     "@ai-agents/contracts": "*",
@@ -30,6 +31,7 @@
     "@ai-agents/document-reader": "*",
     "@ai-agents/knowledge": "*",
     "@ai-agents/models": "*",
+    "@ai-agents/receptionist": "*",
     "@ai-agents/server": "*",
     "@ai-agents/storage": "*",
     "@ai-agents/support": "*",
