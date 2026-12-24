@@ -74,8 +74,13 @@ function undisguised(text: string): string[] {
 const MAX_CHARS = 20_000;
 
 const matchesIn = (text: string): string[] => {
-  // Lines matter for the fake headers, and `fold` joins them.
-  const folded = text.split("\n").map(fold).join("\n");
+  // Lines matter for the fake headers, and `fold` joins them. Without the empty ones: they mean nothing here, and
+  // thousands of them in a row made the search for a header take minutes, with every other customer waiting.
+  const folded = text
+    .split("\n")
+    .map(fold)
+    .filter((line) => line !== "")
+    .join("\n");
   return SIGNALS.filter(([, sign]) => sign.test(folded)).map(([name]) => name);
 };
 

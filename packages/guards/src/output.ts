@@ -60,7 +60,9 @@ const PARTS = /(?<=[,;|](?!\d))|(?<=\s)(?=(?:and|y|but|pero|while|mientras)\s(?!
 function claimsOf(passage: string): Claimed[] {
   const parts: string[] = [];
   let waiting = "";
-  for (const sentence of passage.split(SENTENCES)) {
+  // An empty line says nothing, and thousands of them would each be read with all the ones before.
+  const lines = passage.split("\n").filter((line) => line.trim() !== "");
+  for (const sentence of lines.join("\n").split(SENTENCES)) {
     const before = parts.length;
     for (const part of sentence.split(PARTS)) {
       waiting += part;
