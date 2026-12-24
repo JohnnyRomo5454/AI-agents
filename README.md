@@ -34,6 +34,7 @@ npm run demo:panel          # the panel of two invented businesses with a month 
 npm run demo:support        # a website with its assistant, on http://localhost:3001
 npm run demo:receptionist   # six phone calls that you can see and hear, on http://localhost:3002
 npm run demo:documents      # 40 invented documents go in; data, warnings and what waits come out
+npm run demo:connected      # a chat, a call and an invoice end in a CRM, a calendar and a spreadsheet (all stand-ins)
 ```
 
 `npm run demo` shows the rest in the terminal, piece by piece.

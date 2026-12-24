@@ -41,7 +41,7 @@ packages/
   models/         mock, claude, openai, gemini
   channels/       web, whatsapp, telegram
   voice/          Voice gateway, what is said aloud, simulator, retell, vapi
-  connectors/     Calendar, CRM, sheets, accounting, MCP
+  connectors/     Calendar, CRM, sheets, accounting, webhooks, OAuth and MCP: connectors.md
   evals/          Runner, checks and the attacks that every agent must stop
 agents/
   support/        Agent 1: answers from the documents of the business. It is the model for the others: new-agent.md
@@ -52,6 +52,10 @@ apps/
   widget/        The chat of a website: one line, less than 40 KB
   demo-site/     The website of an invented business, with the widget. For the demo and the browser tests
   panel/         For the team of the business. React; its types come from the OpenAPI of the server
+examples/
+  crm-bridge/    A small receiver that hands the leads to the lead-capture of AI-automation (a fixed copy)
+  n8n/           A workflow that receives the signed webhook
+  connected/     A chat, a call and an invoice that end in the systems of a business
 scenarios/
   bright-home/   An invented business: its documents, 60 questions and their score
 docs/  trabajo/
@@ -59,7 +63,7 @@ docs/  trabajo/
 
 ## Dependency rule
 
-`contracts` ← `core` ← every other package ← `agents` ← `apps`.
+`contracts` ← `core` ← every other package ← `agents` ← `apps` and `examples`.
 Two packages of the same level talk only through a contract. The linter enforces it: [tools/eslint](../tools/eslint/dependency-rule.ts).
 
 - Only the public entries of a package, the `exports` of its `package.json`, can be imported.
