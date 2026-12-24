@@ -97,16 +97,21 @@ export class Connections {
     if (!answer.ok) throw refusalOf(answer);
     const tokens = tokenSchema.parse(answer.body);
     if (tokens.refresh_token === undefined) throw new AppError("invalid_input", "The provider gave no way to renew the access. Remove the app from your account and connect it again");
-    await this.#save(tenantId, provider.id, tokens, tokens.refresh_token, account);
+    const refresh = tokens.refresh_token;
+    // A renewal of the access of before may be on its way: it must not write over this one.
+    await this.#inTurn(tenantId, provider.id, () => this.#save(tenantId, provider.id, tokens, refresh, account));
     return { provider: provider.id };
   }
 
   async disconnect(tenantId: TenantId, providerId: string): Promise<void> {
     const provider = this.#provider(providerId);
-    const connection = await this.#options.store.get(tenantId, provider.id);
-    if (connection === null) return;
-    const { refresh } = this.#options.sealer.open(connection.secrets, about(tenantId, provider.id));
-    await this.#options.store.delete(tenantId, provider.id);
+    // In turn with the renewals, or one that was on its way would bring the connection back.
+    const refresh = await this.#inTurn(tenantId, provider.id, async () => {
+      const connection = await this.#options.store.get(tenantId, provider.id);
+      if (connection === null) return undefined;
+      await this.#options.store.delete(tenantId, provider.id);
+      return this.#options.sealer.open(connection.secrets, about(tenantId, provider.id)).refresh;
+    });
     // Already forgotten here: if the provider cannot be told now, the token stops being renewed anyway.
     if (refresh !== undefined) await this.#post(provider, provider.revokeUrl, { token: refresh }).catch(() => undefined);
   }
@@ -143,7 +148,8 @@ export class Connections {
         try {
           return await work(renewed);
         } catch (error) {
-          if (error instanceof AppError && error.code === "unauthorized") await this.#expire(tenantId, provider.id);
+          // Only if it is still the access that was refused: a person may have connected it again meanwhile.
+          if (error instanceof AppError && error.code === "unauthorized") await this.#inTurn(tenantId, provider.id, () => this.#expire(tenantId, provider.id, renewed));
           throw error;
         }
       },
@@ -180,16 +186,24 @@ export class Connections {
     });
   }
 
-  async #expire(tenantId: TenantId, provider: string): Promise<void> {
-    const { store, clock } = this.#options;
+  /** One change to a connection at a time, across processes. */
+  #inTurn<T>(tenantId: TenantId, provider: string, change: () => Promise<T>): Promise<T> {
+    const { coordinator, clock, sleep, token } = this.#options;
+    return withLock(coordinator, tenantId, `oauth:${provider}`, change, { holder: token(), clock, sleep });
+  }
+
+  /** `refused`: only if the stored access is still that one. */
+  async #expire(tenantId: TenantId, provider: string, refused?: string): Promise<void> {
+    const { store, sealer, clock } = this.#options;
     const connection = await store.get(tenantId, provider);
     if (connection === null || connection.status === "expired") return;
+    if (refused !== undefined && sealer.open(connection.secrets, about(tenantId, provider)).access !== refused) return;
     await store.save(tenantId, { ...connection, status: "expired", problem: EXPIRED, updatedAt: clock.now().toISOString() });
   }
 
   /** `refused` is a token that the provider did not take: what is stored is renewed unless somebody already did. */
   async #accessToken(tenantId: TenantId, provider: OAuthProvider, refused?: string): Promise<string> {
-    const { store, sealer, clock, coordinator, sleep, token } = this.#options;
+    const { store, sealer, clock } = this.#options;
     const read = async (): Promise<{ connection: Connection; access: string; refresh: string; isGood: boolean }> => {
       const connection = await store.get(tenantId, provider.id);
       if (connection === null || connection.status === "expired") throw notConnected();
@@ -200,11 +214,7 @@ export class Connections {
     const first = await read();
     if (first.isGood) return first.access;
 
-    return withLock(
-      coordinator,
-      tenantId,
-      `oauth:${provider.id}`,
-      async () => {
+    return this.#inTurn(tenantId, provider.id, async () => {
         // Whoever had the lock before may have renewed it: a provider that changes the refresh token on each use
         // would take a second renewal with the old one as theft, and close the access.
         const now = await read();
@@ -219,8 +229,6 @@ export class Connections {
         const tokens = tokenSchema.parse(answer.body);
         await this.#save(tenantId, provider.id, tokens, tokens.refresh_token ?? now.refresh, now.connection.account);
         return tokens.access_token;
-      },
-      { holder: token(), clock, sleep },
-    );
+    });
   }
 }

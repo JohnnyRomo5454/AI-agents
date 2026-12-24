@@ -19,6 +19,8 @@ export function fakeOAuth(): FakeOAuth {
   let refreshes = 0;
   let revoked = false;
   let broken = -1;
+  /** The first generation of the access that stands: a new permission starts another one. */
+  let grant = 0;
   const tokens = (): { access_token: string; refresh_token: string; expires_in: number; token_type: string } => ({
     access_token: `access-${generation}`,
     refresh_token: `refresh-${generation}`,
@@ -34,10 +36,13 @@ export function fakeOAuth(): FakeOAuth {
     }
     if (fields.get("grant_type") === "authorization_code") {
       revoked = false;
-      generation++;
+      grant = ++generation;
       return { body: tokens() };
     }
-    if (revoked || fields.get("refresh_token") !== `refresh-${generation}`) {
+    const given = Number(fields.get("refresh_token")?.replace("refresh-", ""));
+    // One of an access of before is just no good any more.
+    if (given < grant) return { status: 400, body: { error: "invalid_grant" } };
+    if (revoked || given !== generation) {
       // A token used twice: the whole access is taken away.
       revoked = true;
       return { status: 400, body: { error: "invalid_grant" } };

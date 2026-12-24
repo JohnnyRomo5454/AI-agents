@@ -36,10 +36,15 @@ const MINOR_VERSION = "75";
 const MAX_NUMBER = 21;
 
 const vendorsSchema = z.object({ QueryResponse: z.object({ Vendor: z.array(z.object({ Id: z.string(), DisplayName: z.string() })).default([]) }) });
-const billsSchema = z.object({ QueryResponse: z.object({ Bill: z.array(z.object({ Id: z.string(), VendorRef: z.object({ value: z.string() }) })).default([]) }) });
+const billSchema = z.object({ Id: z.string(), VendorRef: z.object({ value: z.string() }), TotalAmt: z.number().optional(), Line: z.array(z.object({ Amount: z.number().optional() })).default([]) });
+const billsSchema = z.object({ QueryResponse: z.object({ Bill: z.array(billSchema).default([]) }) });
 const createdSchema = z.object({ Bill: z.object({ Id: z.string() }) });
 
 const quoted = (value: string): string => `'${value.replaceAll("\\", "\\\\").replaceAll("'", "\\'")}'`;
+/** Cut short, two long numbers could become the same one: the end keeps them apart. */
+const docNumber = (number: string): string =>
+  number.length <= MAX_NUMBER ? number : `${number.slice(0, MAX_NUMBER - 7)}-${createHash("sha256").update(number).digest("hex").slice(0, 6)}`;
+const amountOf = ({ TotalAmt, Line }: z.output<typeof billSchema>): number => TotalAmt ?? Line.reduce((sum, { Amount = 0 }) => sum + Amount, 0);
 const text = (document: ProcessedDocument, name: string): string | undefined => {
   const value = document.fields[name]?.value;
   return typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
@@ -70,15 +75,16 @@ export function quickBooksSink(options: QuickBooksSinkOptions): DocumentSink {
       // Orders and contracts are not money owed.
       if (document.type !== "invoice") return { externalId: "not sent: only invoices become bills" };
       const supplier = text(document, "supplier");
-      const number = text(document, "number")?.slice(0, MAX_NUMBER);
+      const full = text(document, "number");
       const total = document.fields.total?.value;
-      if (supplier === undefined || number === undefined || typeof total !== "number" || total <= 0) {
+      if (supplier === undefined || full === undefined || typeof total !== "number" || total <= 0) {
         throw new HoldForReview("A bill needs a supplier, a number and an amount to pay. Correct them, or enter it by hand");
       }
       const { QueryResponse } = vendorsSchema.parse(await search(`select * from Vendor where DisplayName = ${quoted(supplier)}`));
       const vendor = QueryResponse.Vendor.find(({ DisplayName }) => fold(DisplayName) === fold(supplier));
       if (vendor === undefined) throw new HoldForReview(`"${supplier}" is not a supplier in QuickBooks: add it there, then approve again`);
 
+      const number = docNumber(full);
       const externalId = await withLock(
         coordinator,
         tenantId,
@@ -87,7 +93,12 @@ export function quickBooksSink(options: QuickBooksSinkOptions): DocumentSink {
           const found = billsSchema.parse(await search(`select * from Bill where DocNumber = ${quoted(number)}`));
           // Entered before, by us or by a person.
           const existing = found.QueryResponse.Bill.find(({ VendorRef }) => VendorRef.value === vendor.Id);
-          if (existing !== undefined) return existing.Id;
+          if (existing !== undefined) {
+            if (Math.abs(amountOf(existing) - total) >= 0.005) {
+              throw new HoldForReview(`QuickBooks already has bill ${full} of this supplier, for another amount. Check which one is right before entering it`);
+            }
+            return existing.Id;
+          }
           const issued = text(document, "issueDate");
           const due = text(document, "dueDate");
           const currency = text(document, "currency");
@@ -97,7 +108,7 @@ export function quickBooksSink(options: QuickBooksSinkOptions): DocumentSink {
             ...(issued === undefined ? {} : { TxnDate: issued }),
             ...(due === undefined ? {} : { DueDate: due }),
             ...(currency === undefined ? {} : { CurrencyRef: { value: currency } }),
-            PrivateNote: `Entered by the assistant from ${document.fileName}. Not paid: review it before paying`.slice(0, 4000),
+            PrivateNote: `Entered by the assistant from ${document.fileName}, number ${full}. Not paid: review it before paying`.slice(0, 4000),
             // One line with the total, tax included: the tax codes of each company are its own.
             Line: [{ Amount: total, DetailType: "AccountBasedExpenseLineDetail", AccountBasedExpenseLineDetail: { AccountRef: { value: expenseAccountId } } }],
           };
