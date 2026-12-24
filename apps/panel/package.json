@@ -25,6 +25,7 @@
   "devDependencies": {
     "@ai-agents/agent-engine": "*",
     "@ai-agents/channels": "*",
+    "@ai-agents/connectors": "*",
     "@ai-agents/core": "*",
     "@ai-agents/document-reader": "*",
     "@ai-agents/knowledge": "*",

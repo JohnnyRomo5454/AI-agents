@@ -7,6 +7,8 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { serve, type ServerType } from "@hono/node-server";
 import { FakeTelegram, FakeWhatsApp } from "@ai-agents/channels/testing";
+import { googleProvider, quickbooksProvider } from "@ai-agents/connectors";
+import { fakeOAuth, type FakeOAuth } from "@ai-agents/connectors/testing";
 import type { TenantId } from "@ai-agents/contracts";
 import { Alerts, createLogger, randomIds } from "@ai-agents/core";
 import { MockEmbeddings } from "@ai-agents/models";
@@ -25,6 +27,8 @@ export interface World {
   db: Database;
   /** True when the history was written now. False when the database already had it. */
   seeded: boolean;
+  /** Stands for Google and Intuit: accounts are connected without leaving the machine. */
+  oauth: FakeOAuth;
   serve: (port: number, panel: ReadonlyMap<string, Uint8Array>, widget?: string) => Promise<{ url: string; stop: () => Promise<void> }>;
   close: () => Promise<void>;
 }
@@ -67,6 +71,9 @@ export async function openWorld({ databaseUrl, folder, serverSecret, logLevel = 
   const whatsapp = new FakeWhatsApp();
   const telegram = new FakeTelegram();
   const business = brightHomeDemo;
+  const oauth = fakeOAuth();
+  const app = { clientId: "demo-app", clientSecret: "demo-secret" };
+  const providers = [googleProvider(app), quickbooksProvider(app)];
   const assembly = assemble({
     db,
     model: business.model(),
@@ -85,6 +92,7 @@ export async function openWorld({ databaseUrl, folder, serverSecret, logLevel = 
     // Somebody who is showing the demo changes of account many times in a minute.
     settings: { secureCookies: false, limits: { ...DEFAULT_SETTINGS.limits, loginsPerMinute: 120 } },
     fetch: { whatsapp: whatsapp.fetch, telegram: telegram.fetch },
+    connections: { providers, redirectUri: "http://localhost/panel/connected", fetch: oauth.fetch },
   });
   const { runtime } = assembly;
   const { storage } = runtime;
@@ -133,6 +141,7 @@ export async function openWorld({ databaseUrl, folder, serverSecret, logLevel = 
     assembly,
     db,
     seeded,
+    oauth,
     serve: async (port, panel, widget) => {
       const closing = new AbortController();
       const app = createApp(runtime, { closing: closing.signal, panel, ...(widget === undefined ? {} : { widget }) });
@@ -141,6 +150,8 @@ export async function openWorld({ databaseUrl, folder, serverSecret, logLevel = 
         server = serve({ fetch: app.fetch, port }, (info) => resolve(info.port));
         server.once("error", reject);
       });
+      // There is nobody to ask for permission here: "Connect" comes straight back to the panel with a code.
+      for (const provider of providers) provider.authorizeUrl = `http://localhost:${listening}/panel/connected?code=demo-code`;
       worker.start();
       documentWorker?.start();
       return {

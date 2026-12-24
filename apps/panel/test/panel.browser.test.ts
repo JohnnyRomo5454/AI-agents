@@ -2,6 +2,7 @@
  * The panel in a real Chromium, on the server of the demo with its two invented businesses. The screenshots of
  * every screen, on a computer and on a phone, stay in `.data/screenshots/panel`.
  */
+import { AppError, type TenantId } from "@ai-agents/contracts";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -109,6 +110,7 @@ const SCREENS: Screen[] = [
   { name: "settings", path: "/settings" },
   { name: "team", path: "/settings?tab=team" },
   { name: "channels", path: "/settings?tab=channels" },
+  { name: "accounts", path: "/settings?tab=accounts" },
 ];
 
 describe("every screen", () => {
@@ -192,6 +194,38 @@ describe("somebody who can only look", () => {
       return response.status;
     });
     expect(status).toBe(403);
+  });
+});
+
+describe("an account of another system", () => {
+  it("is connected in two clicks, and every screen says when it stops working", async () => {
+    const page = await signIn("Bright Home · Owner");
+    const row = page.locator("li", { hasText: "Google Calendar and Sheets" });
+    await open(page, "/settings?tab=accounts");
+    await page.getByRole("button", { name: "Connect Google Calendar and Sheets", exact: true }).click();
+    await row.getByText("Connected", { exact: true }).waitFor();
+    expect(page.url()).toBe(`${url}/panel/settings?tab=accounts`);
+
+    // The business takes the app away from its Google account, and the next thing to do there finds out.
+    world.oauth.revoke();
+    const session = world.assembly.runtime.connections?.session("google");
+    await expect(
+      session?.use("bright-home" as TenantId, async (token) => {
+        if (token !== world.oauth.access()) throw new AppError("unauthorized", "Not let in");
+      }),
+    ).rejects.toMatchObject({ code: "unauthorized" });
+
+    await open(page, "/");
+    const banner = page.getByRole("alert").filter({ hasText: "stopped letting us in" });
+    await banner.waitFor();
+    expect(await accessibility(page)).toEqual([]);
+    await page.screenshot({ path: join(SHOTS, "computer-account-expired.png") });
+    await banner.getByRole("link", { name: "Connect again" }).click();
+    await page.getByRole("button", { name: "Connect Google Calendar and Sheets", exact: true }).click();
+    await row.getByText("Connected", { exact: true }).waitFor();
+    await expect.poll(() => banner.count()).toBe(0);
+    await page.getByRole("button", { name: "Disconnect Google Calendar and Sheets" }).click();
+    await row.getByText("Not connected").waitFor();
   });
 });
 

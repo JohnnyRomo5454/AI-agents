@@ -326,6 +326,7 @@ export const en = {
     team: "Team",
     keys: "API keys",
     channels: "Channels",
+    accounts: "Accounts",
     businessName: "Name of the business",
     retention: "Delete conversations and documents after (days)",
     retentionHint: "Empty keeps everything.",
@@ -361,5 +362,15 @@ export const en = {
     secretToken: "Secret token",
     assistant: "Assistant",
     noConnections: "Nothing connected.",
+  },  accounts: {
+    title: "Calendar, sheets and accounting",
+    providers: { google: "Google Calendar and Sheets", quickbooks: "QuickBooks Online" } as Record<string, string>,
+    status: { active: "Connected", expired: "Expired", disconnected: "Not connected" },
+    none: "This server has no accounts to connect.",
+    expiredBanner: (names: string) => `${names} stopped letting us in. Nothing is sent there until you connect it again.`,
+    fix: "Connect again",
+    finishing: "Connecting the account…",
+    refused: "The account was not connected: the permission was not given.",
+    back: "Back to the accounts",
   },
 };

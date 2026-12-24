@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { setCsrfToken } from "./api/client.ts";
 import { useApi } from "./api/hooks.ts";
 import { navigate, useLocation } from "./router.tsx";
+import { Connected } from "./screens/accounts.tsx";
 import { Agents } from "./screens/agents.tsx";
 import { Calls } from "./screens/calls.tsx";
 import { Costs } from "./screens/costs.tsx";
@@ -34,6 +35,8 @@ function Screen({ name }: { name: string }) {
       return <Costs />;
     case "settings":
       return <Settings />;
+    case "connected":
+      return <Connected />;
     default:
       return <ErrorState error={new Error()} />;
   }

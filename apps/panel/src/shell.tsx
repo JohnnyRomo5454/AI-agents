@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { call } from "./api/client.ts";
 import { useT, type Lang } from "./i18n/index.tsx";
 import { Link } from "./router.tsx";
+import { ExpiredAccounts } from "./screens/accounts.tsx";
 import { useMe } from "./session.tsx";
 import { Icon } from "./ui/icons.tsx";
 
@@ -84,6 +85,7 @@ export function Shell({ screen, onLeave, children }: { screen: string; onLeave: 
             <Icon name="lock" size={14} /> {t.common.readOnly}
           </p>
         )}
+        <ExpiredAccounts />
         {children}
       </main>
     </div>

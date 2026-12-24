@@ -326,6 +326,7 @@ export const es: typeof en = {
     team: "Equipo",
     keys: "Llaves de API",
     channels: "Canales",
+    accounts: "Cuentas",
     businessName: "Nombre del negocio",
     retention: "Borrar conversaciones y documentos después de (días)",
     retentionHint: "Vacío conserva todo.",
@@ -361,5 +362,15 @@ export const es: typeof en = {
     secretToken: "Token secreto",
     assistant: "Asistente",
     noConnections: "Nada conectado.",
+  },  accounts: {
+    title: "Calendario, hojas y contabilidad",
+    providers: { google: "Google Calendar y Sheets", quickbooks: "QuickBooks Online" },
+    status: { active: "Conectada", expired: "Vencida", disconnected: "Sin conectar" },
+    none: "Este servidor no tiene cuentas que conectar.",
+    expiredBanner: (names: string) => `${names} dejó de darnos acceso. No se envía nada allí hasta que la conectes de nuevo.`,
+    fix: "Conectar de nuevo",
+    finishing: "Conectando la cuenta…",
+    refused: "La cuenta no se conectó: no se dio el permiso.",
+    back: "Volver a las cuentas",
   },
 };

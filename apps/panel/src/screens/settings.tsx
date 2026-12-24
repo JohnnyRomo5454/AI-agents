@@ -3,13 +3,14 @@ import { call, type Answer } from "../api/client.ts";
 import { useApi, useChange } from "../api/hooks.ts";
 import { useFormat, useT } from "../i18n/index.tsx";
 import { navigate, useLocation } from "../router.tsx";
+import { Accounts } from "./accounts.tsx";
 import { useCan, useMe } from "../session.tsx";
 import { Badge, Button, Card, Confirm, Dialog, Empty, Field, Input, Loaded, NoPermission, PageHeader, Problem, Secret, Tabs } from "../ui/ui.tsx";
 
 type Data = Answer<"GET /v1/panel/settings">;
 type Role = Data["team"][number]["role"];
 
-const TABS = ["business", "team", "keys", "channels"] as const;
+const TABS = ["business", "team", "keys", "channels", "accounts"] as const;
 const ROLES: Role[] = ["owner", "agent", "viewer"];
 
 export function Settings() {
@@ -37,6 +38,7 @@ export function Settings() {
             {tab === "team" && <Team data={data} />}
             {tab === "keys" && <Keys data={data} />}
             {tab === "channels" && <Channels data={data} />}
+            {tab === "accounts" && <Accounts />}
           </>
         )}
       </Loaded>
