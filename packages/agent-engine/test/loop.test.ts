@@ -1,5 +1,6 @@
 import { AppError, type ModelMessage } from "@ai-agents/contracts";
-import { describe, expect, it } from "vitest";
+import { HttpError } from "@ai-agents/core";
+import { describe, expect, it, vi } from "vitest";
 import { call, handoffOf, kinds, play, setup } from "./helpers.ts";
 
 describe("the loop", () => {
@@ -22,6 +23,29 @@ describe("the loop", () => {
     expect(result.text).toBe("Let me look.\n\n15:00 is free.");
     expect(ran).toMatchObject([{ tool: "find_slots", input: { day: "tuesday" }, tenantId: "bright-home" }]);
     expect(model.requests[1]?.messages.at(-1)).toEqual({ role: "tool", results: [{ callId: "call_1", ok: true, content: '["15:00"]' }] });
+  });
+
+  it("waits as long as the provider asks before trying again", async () => {
+    vi.useFakeTimers();
+    try {
+      const busy = new AppError("rate_limited", "Busy", { cause: new HttpError(429, "Busy", { retryAfterMs: 3000 }) });
+      const { engine, input, model } = setup([{ fails: busy }, { text: "Here I am." }]);
+      const played = play(engine.run(input("Hello")));
+      await vi.advanceTimersByTimeAsync(2999);
+      expect(model.requests).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect((await played).result.text).toBe("Here I am.");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not keep a customer waiting when the provider asks for too long", async () => {
+    const busy = new AppError("rate_limited", "Busy", { cause: new HttpError(429, "Busy", { retryAfterMs: 60_000 }) });
+    const { engine, input, model } = setup([{ fails: busy }, { text: "Too late." }]);
+    const { result } = await play(engine.run(input("Hello")));
+    expect(model.requests).toHaveLength(1);
+    expect(result.text).not.toContain("Too late.");
   });
 
   it("gives back the signature of a call with the call, as the provider asks", async () => {

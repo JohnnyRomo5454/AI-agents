@@ -21,7 +21,7 @@ import {
   type ToolCall,
   type ToolOutcome,
 } from "@ai-agents/contracts";
-import { abortError, sleep, toAppError, withTimeout, type Logger } from "@ai-agents/core";
+import { abortError, requestedWait, sleep, toAppError, withTimeout, type Logger } from "@ai-agents/core";
 import { z } from "zod";
 import { CitationBook } from "./citations.ts";
 import { append, fitHistory, repairHistory, textOf } from "./context.ts";
@@ -37,6 +37,7 @@ import type { AgentRun, DecisionInput, EngineDeps, MessageInput } from "./types.
 
 const DEFAULT_TOOL_TIMEOUT_MS = 10_000;
 const SUMMARY_TIMEOUT_MS = 10_000;
+const MAX_PROVIDER_WAIT_MS = 15_000;
 /** The first time is a request, the second a doubt, the third a loop. */
 const MAX_SAME_CALL = 3;
 /** One mistake and one chance to correct it. */
@@ -734,6 +735,7 @@ export class Run implements AgentRun {
       }.bind(this);
       const calls: ToolCall[] = [];
       let cost: number | undefined;
+      let waitMs = (options.retryDelayMs ?? 500) * attempt;
       try {
         for await (const event of model.stream({ ...request, maxOutputTokens: quote.maxOutputTokens }, this.#signal)) {
           if (event.type === "text") {
@@ -772,13 +774,16 @@ export class Run implements AgentRun {
         if (this.#signal.aborted) throw abortError(this.#signal);
         if (text !== "") append(this.messages, { role: "assistant", text, toolCalls: [] });
         // Once the customer has read something, trying again would say it twice.
-        if (text !== "" || !error.retryable || attempt >= (options.modelAttempts ?? 2)) throw error;
+        // A customer is waiting: a provider that asks for longer than this is not asked again in this run.
+        const asked = requestedWait(cause) ?? 0;
+        if (text !== "" || !error.retryable || attempt >= (options.modelAttempts ?? 2) || asked > MAX_PROVIDER_WAIT_MS) throw error;
+        waitMs = Math.max(waitMs, asked);
         this.#logger.warn("The model failed: trying again", { error, attempt });
       } finally {
         // Without a cost here, the reader left in the middle of the answer.
         await this.#settle(reservation, cost ?? spending.chargeEstimate(quote.inputTokens, written));
       }
-      await sleep((options.retryDelayMs ?? 500) * attempt, this.#signal);
+      await sleep(waitMs, this.#signal);
     }
   }
 
