@@ -17,7 +17,8 @@
   ],
   "scripts": {
     "check": "npm run typecheck && npm run lint && npm run test",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p apps/widget && tsc --noEmit -p apps/demo-site && tsc --noEmit -p apps/panel",
+    "check:docs": "node scripts/check-docs.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p apps/widget && tsc --noEmit -p apps/demo-site && tsc --noEmit -p apps/panel && tsc --noEmit -p apps/site",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
     "test:browser": "vitest run --config vitest.browser.config.ts",
@@ -44,7 +45,9 @@
     "demo:knowledge": "npm run demo --workspace @ai-agents/knowledge",
     "evals": "node scripts/evals.ts",
     "demo:evals": "npm run demo --workspace @ai-agents/evals",
-    "demo:all": "npm run demo:all --workspace @ai-agents/panel --"
+    "demo:all": "npm run demo:all --workspace @ai-agents/panel --",
+    "demo:site": "npm run demo --workspace @ai-agents/site",
+    "build:site": "npm run build --workspace @ai-agents/site"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

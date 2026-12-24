@@ -1,0 +1,28 @@
+{
+  "name": "@ai-agents/site",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The page of this portfolio, in English and Spanish, with the support agent running inside it with the mock model.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "build": "node build.ts",
+    "demo": "node serve.ts"
+  },
+  "dependencies": {
+    "@ai-agents/agent-engine": "*",
+    "@ai-agents/contracts": "*",
+    "@ai-agents/core": "*",
+    "@ai-agents/guards": "*",
+    "@ai-agents/knowledge": "*",
+    "@ai-agents/models": "*",
+    "@ai-agents/storage": "*",
+    "@ai-agents/support": "*",
+    "esbuild": "^0.28.2"
+  },
+  "devDependencies": {
+    "@ai-agents/document-reader": "*",
+    "axe-core": "^4.10.3",
+    "playwright": "1.63.0"
+  }
+}
