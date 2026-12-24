@@ -121,7 +121,7 @@ Leases compare the clocks of the servers: they must be synchronized, as any serv
 
 - `privacy.eraseCustomer` deletes the conversations of a person in a channel, and everything that belongs to them. What arrives later for those conversations finds nothing to attach to, and fails.
 - The unanswered questions of a conversation are deleted with it, also when a person asks to be erased.
-- `cleanUp`, for a daily task, deletes the conversations and documents older than the days of each tenant, and the jobs that ended more than 30 days ago. After that, the `dedupeKey` of a deleted job can be used again.
+- `cleanUp`, which the worker runs every 6 hours, deletes the conversations and documents older than the days of each tenant, and the jobs and the marks of what was already done that are more than 30 days old. After that, the `dedupeKey` of a deleted job can be used again.
 - A job or a document without `conversationId` cannot be linked to a person. Whoever creates it must fill it in when there is one.
 - The documents of the business are not of any person: they stay until `knowledge.remove`, which deletes them with their fragments and vectors. Do not upload there data of customers.
 - Copies of the database keep what was deleted until they expire.

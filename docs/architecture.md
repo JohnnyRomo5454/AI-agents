@@ -108,6 +108,7 @@ What is checked: [the document reader](../agents/document-reader/README.md).
 | More messages | More server and worker processes: they share nothing in memory | No |
 | More files to read | More worker processes: clients take turns, and reading stops at its part of the daily budget | No |
 | More documents | Each search compares only the fragments of its client: about 120 ms with 10,000 of them. A client with many more needs its own vector index | A migration |
+| Many customers at once | A server with 4 cores held 500 conversations at a time with the fake model: [load](load.md) | Past that, processor |
 | Another model, channel or CRM | One adapter that passes the contract tests | One folder |
 | Another document type | One `DocumentDefinition` | One file |
 

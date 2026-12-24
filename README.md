@@ -35,6 +35,7 @@ npm run demo:support        # a website with its assistant, on http://localhost:
 npm run demo:receptionist   # six phone calls that you can see and hear, on http://localhost:3002
 npm run demo:documents      # 40 invented documents go in; data, warnings and what waits come out
 npm run demo:connected      # a chat, a call and an invoice end in a CRM, a calendar and a spreadsheet (all stand-ins)
+npm run demo:all            # one day: a question, a call that books, an invoice to approve, and all of it in the panel
 ```
 
 `npm run demo` shows the rest in the terminal, piece by piece.
@@ -81,6 +82,7 @@ The mock model follows rules. It proves that the code around it works, not how w
 - **The chat loses nothing and repeats nothing.** Two tabs, a server that falls in the middle of an answer, a page with hostile styles, a strict security policy: [each one is tried in a real browser](apps/demo-site/test/hard.browser.test.ts).
 - **A value of a document needs its evidence.** The model says where it read each one, and code checks that those words are on the page, have the value and belong to that field. In doubt, a person. [How it is measured](agents/document-reader/README.md#how-it-is-measured).
 - **Each client sees only its own data.** The database itself enforces it, and [a test](packages/storage/test/isolation.test.ts) tries to cross the line through every method. [How it works](docs/data-model.md#how-each-client-is-isolated).
+- **It holds when things break.** A worker that is killed, a database that goes away, a full disk and a new version in the middle of conversations lose no message and book nothing twice, with [a test for each](apps/server/test/failures.postgres.test.ts) and [for the smaller ones](apps/server/test/failures.test.ts).
 - **An agent is configuration.** A new client is a row, and a new provider is one adapter that passes the [contract tests](packages/models/src/testing/model-contract.ts).
 - **Layers that cannot get tangled.** `contracts ← core ← packages ← agents ← apps`, and [the linter fails](tools/eslint/dependency-rule.ts) when an import breaks the order.
 
@@ -102,6 +104,9 @@ The mock model follows rules. It proves that the code around it works, not how w
 | [Data model](docs/data-model.md) | The tables, how clients are kept apart, the job queue, and how data is deleted |
 | [Models](packages/models/README.md) | The mock model, its limits, and how to add a provider |
 | [Providers](docs/providers.md) | Claude, OpenAI and Gemini compared, how to change one, and what a month costs |
+| [Install it](docs/deploy.md) | A server of your own or a managed service, with copies, restoring them, new versions and going back |
+| [Runbook](docs/runbook.md) | What is watched, and what to do with each alert |
+| [Load](docs/load.md) | How many conversations one machine held, and where it stops first |
 | [Security of the agents](docs/security.md) | What is protected, from whom, how, and what is not covered |
 | [Evaluations](docs/evals.md) | How to write a case in 5 minutes, and how CI notices that an agent got worse |
 | [Reporting a problem](SECURITY.md) | How to do it in private |

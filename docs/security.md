@@ -36,6 +36,8 @@ The starting point: **somebody will convince the model.** No prompt avoids it fo
 
 The business always comes from the credential, never from something else that the client sends. The keys of the channels are saved encrypted. Limits are counted in the database, so they hold with several servers. What fails on the public doors answers without the technical reason. [Tests](../apps/server/test/http.test.ts).
 
+The numbers and traces that a server can send to a collector ([runbook](runbook.md)) are off unless one is configured, and have counts, times and ids, never a phone, an email or what somebody wrote ([test](../apps/server/test/telemetry.test.ts)). The collector takes them without a password, so it must only be reachable by the programs.
+
 ## What is checked
 
 ### Before the model reads a message
