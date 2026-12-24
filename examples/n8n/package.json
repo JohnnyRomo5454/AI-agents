@@ -1,0 +1,12 @@
+{
+  "name": "@ai-agents/n8n-example",
+  "version": "0.1.0",
+  "private": true,
+  "description": "An n8n workflow that receives the signed webhook of the assistants.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "devDependencies": {
+    "@ai-agents/connectors": "*",
+    "@ai-agents/core": "*"
+  }
+}
