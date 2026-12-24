@@ -21,7 +21,7 @@ describe("GeminiModel", () => {
   it.each(modelProviderContract)("$name", ({ check }) => check(create));
 
   it("says where every recording comes from", () => {
-    for (const { source } of Object.values(geminiScenarios)) expect(source).toMatch(/\[VERIFICAR\].+https:\/\//);
+    for (const { source } of Object.values(geminiScenarios)) expect(source).toMatch(/^Built from .+https:\/\//);
   });
 
   it("gives an id to the calls that come without one, and keeps the signature", async () => {

@@ -1,7 +1,7 @@
 /**
  * What Vapi would send. Built by hand, no request here was recorded from Vapi.
  * - The messages follow the types of https://www.npmjs.com/package/@vapi-ai/server-sdk/v/3.0.0
- * - The `message` around them and the signature: [VERIFICAR] https://docs.vapi.ai/server-url/events and
+ * - The `message` around them and the signature: https://docs.vapi.ai/server-url/events and
  *   https://docs.vapi.ai/server-url/server-authentication
  */
 import { createHmac } from "node:crypto";

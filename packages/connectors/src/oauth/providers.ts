@@ -21,8 +21,7 @@ export interface OAuthProvider extends OAuthApp {
 
 /**
  * Addresses from the official package `google-auth-library`. Scopes and the two parameters that bring a refresh
- * token: https://developers.google.com/identity/protocols/oauth2/web-server [VERIFICAR: the page was not
- * opened from the build environment].
+ * token: https://developers.google.com/identity/protocols/oauth2/web-server
  */
 export const googleProvider = (app: OAuthApp): OAuthProvider => ({
   ...app,
@@ -39,7 +38,8 @@ export const googleProvider = (app: OAuthApp): OAuthProvider => ({
 /**
  * Addresses and scope from the official package `intuit-oauth` 4.2.5.
  * https://developer.intuit.com/app/developer/qbo/docs/develop/authentication-and-authorization/oauth-2.0
- * [VERIFICAR: the page was not opened; in particular that Intuit takes no PKCE].
+ * Its discovery document gives the same addresses and does not speak of PKCE:
+ * https://developer.intuit.com/app/developer/qbo/docs/develop/authentication-and-authorization/oauth-openid-discovery-doc
  */
 export const quickbooksProvider = (app: OAuthApp): OAuthProvider => ({
   ...app,

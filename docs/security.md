@@ -64,7 +64,7 @@ Each sentence is checked before it is shown, also when the answer is live.
 | It does not say that it is a person | "I am a real person" |
 | A language that can be checked | An answer in French of an agent that speaks English and Spanish |
 
-"$1,200" and "1200 dólares" are the same figure, and so are "3 PM" and "15:00".
+"$1,200" and "1200 dólares" are the same figure, and so are "3 PM" and "15:00". "＄４５", "a dollar", "on the house" and "bright-pay dot com" are read too ([test](../packages/guards/test/disguised.test.ts)).
 
 With the first problem, nothing more of that answer is shown. The model reads what was wrong and has **one** chance. If it fails again, the customer reads that it is not confirmed and is offered a person. Why it is done by sentences is in [decision 22](decisions/README.md).
 
@@ -94,7 +94,8 @@ This proves that the code stops these attacks with this example agent. It does n
 - **A true answer to another question.** The figures are right, and it is not what was asked.
 - **Sums that the model does.** "Two visits are $300" is stopped although it is right: no source says it. A tool must do the calculation.
 - **Comparing between languages.** Whether a figure belongs to a service is only compared with sources in the same language.
-- **Discounts and promises said in unusual words.** The rules know common phrases in English and Spanish.
+- **Discounts and promises said in unusual words.** The rules know common phrases in English and Spanish, prices in other digits and links written to hide. Somebody always finds one more way.
+- **An account of a network or of a payment service.** "Pay @bright_pay" has no figure and no link. Say in the blueprint how the business is paid.
 
 **In a call**
 

@@ -1,6 +1,6 @@
 /** A recorded answer of a provider, and where its shape comes from. */
 export interface Fixture {
-  /** A link to the official documentation or package, or a note with [VERIFICAR]. */
+  /** A link to the official documentation or package, it was built from. */
   source: string;
   status?: number;
   headers?: Record<string, string>;

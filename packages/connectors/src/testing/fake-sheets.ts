@@ -1,7 +1,7 @@
 /*
  * The values of one Google Sheets spreadsheet, in memory, with the ranges that the connector asks for. Built by hand
- * from https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets.values [VERIFICAR: the page
- * was not opened, and nothing was recorded from the real service].
+ * from https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets.values. Nothing was
+ * recorded from the real service.
  */
 import { fakeServer, type FakeServer } from "./fake-http.ts";
 

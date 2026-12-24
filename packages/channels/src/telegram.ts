@@ -6,9 +6,8 @@ import { withList } from "./text.ts";
 
 /**
  * Telegram Bot API: https://core.telegram.org/bots/api · limits: https://core.telegram.org/bots/faq
- * The secret token of the webhook and `retry_after` were read in search results of those pages.
- * [VERIFICAR] The pages could not be opened from the build environment: the text of 4096 characters, the 64 bytes
- * of a button, one message per second to a chat and 30 per second in total come from knowledge of the API.
+ * Read there on 2026-12-24: the header with the secret token, texts of 4096 characters, buttons of 64 bytes, about
+ * one message per second to a chat and 30 per second in total.
  */
 
 const MAX_TEXT = 4096;

@@ -1,4 +1,4 @@
-/* The review of queue 12: cases that it did not try. */
+/* Cases at the edge of the connections. */
 import { AppError, HoldForReview, type ProcessedDocument, type TenantId } from "@ai-agents/contracts";
 import { createSealer, ManualClock } from "@ai-agents/core";
 import { describe, expect, it } from "vitest";

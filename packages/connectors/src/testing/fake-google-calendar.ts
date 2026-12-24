@@ -1,7 +1,7 @@
 /*
  * The part of Google Calendar v3 that the adapter uses, in memory. Built by hand from the types of the official package
- * `googleapis` and https://developers.google.com/workspace/calendar/api/v3/reference/events [VERIFICAR: the page was
- * not opened, and nothing was recorded from the real service].
+ * `googleapis` and https://developers.google.com/workspace/calendar/api/v3/reference/events. Nothing was
+ * recorded from the real service.
  */
 import { fakeServer, type FakeAnswer, type FakeServer } from "./fake-http.ts";
 

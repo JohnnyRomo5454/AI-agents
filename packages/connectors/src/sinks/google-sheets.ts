@@ -3,8 +3,8 @@
  * the column "Export key", and before adding, that column is read: a repeated export, an answer that got lost or a
  * sheet that somebody sorted add nothing twice. Rows and columns are found by their names, never by their place.
  *
- * API: https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets.values [VERIFICAR: the
- * page was not opened; the names of the parameters come from the official package `googleapis` 191.0.0].
+ * API: https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets.values
+ * and the types of the official package `googleapis` 191.0.0.
  */
 import type { Clock, Coordinator, DocumentSink, ProcessedDocument, TenantId } from "@ai-agents/contracts";
 import { z } from "zod";

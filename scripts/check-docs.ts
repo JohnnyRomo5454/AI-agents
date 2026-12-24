@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 /** How this repository is written in a full address. */
 const ITSELF = /^https:\/\/github\.com\/JohnnyRomo5454\/AI-agents\/(?:blob|tree)\/main\/([^#?]*)(#.*)?$/i;
-const IGNORED = new Set(["node_modules", "dist", ".git", ".data", "coverage", "vendor", "trabajo"]);
+const IGNORED = new Set(["node_modules", "dist", ".git", ".data", "coverage", "vendor"]);
 /** What a command may name before it exists: it is written by the reader or made by a build. */
 const MADE_LATER = /^(?:my-|your-)|\/dist\/|^\.data\//;
 
@@ -39,7 +39,7 @@ export function anchorsOf(markdown: string): Set<string> {
 
 function linkProblems(root: string, file: string, markdown: string): string[] {
   const prose = markdown.replace(/^```[\s\S]*?^```/gm, "").replace(/`[^`\n]*`/g, "code");
-  const targets = [...prose.matchAll(/\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g), ...prose.matchAll(/(?:href|src)="([^"]+)"/g)].map(([, target = ""]) => target);
+  const targets = [...prose.matchAll(/\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g), ...prose.matchAll(/(?:href|src)="([^"]+)"/g), ...prose.matchAll(/^ {0,3}\[[^\]]+\]:\s*<?([^\s>]+)/gm)].map(([, target = ""]) => target);
   return targets.flatMap((target) => {
     const own = ITSELF.exec(target);
     if (own === null && /^(?:[a-z]+:|\[)/i.test(target)) return [];

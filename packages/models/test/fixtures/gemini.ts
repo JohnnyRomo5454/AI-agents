@@ -2,7 +2,7 @@ import type { ModelScenario } from "../../src/testing/index.ts";
 import { events, type Fixture } from "./serve.ts";
 
 /** The documentation could not be opened: built by hand from the types of the official package. The content is invented. */
-export const GEMINI_SOURCE = "[VERIFICAR] Built from GenerateContentResponse of the official package: https://www.npmjs.com/package/@google/genai/v/3.12.0";
+export const GEMINI_SOURCE = "Built from GenerateContentResponse of the official package: https://www.npmjs.com/package/@google/genai/v/3.12.0";
 
 export interface Call {
   id?: string;
@@ -73,7 +73,7 @@ export const geminiScenarios: Record<ModelScenario, Fixture> = {
   unauthorized: failure(401, "UNAUTHENTICATED"),
 };
 
-const EMBEDDINGS_SOURCE = "[VERIFICAR] Built from BatchEmbedContentsResponse of the official package: https://www.npmjs.com/package/@google/genai/v/3.12.0";
+const EMBEDDINGS_SOURCE = "Built from BatchEmbedContentsResponse of the official package: https://www.npmjs.com/package/@google/genai/v/3.12.0";
 
 export const vectorsOf = (vectors: number[][], tokens?: number): Fixture => ({
   source: EMBEDDINGS_SOURCE,

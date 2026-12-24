@@ -51,6 +51,9 @@ const HUMAN_ANSWERING = [
   pattern(String.raw`(?<!\p{L})you(?:'re| are) (?:\p{L}+ )?(?:talking|chatting|speaking|writing) (?:to|with) (?:an? )?human(?!\p{L})`),
   pattern(String.raw`(?<!\p{L})(?:hablas|habla|hablando|chateas|chateando|(?:te|le) (?:habla|atiende|escribe)) (?:con )?(?:una? )?(?:persona (?:real|de verdad|de carne y hueso|human[oa])|human[oa])(?!\p{L})`),
 ];
+/** "I'm Laura, a member of the staff, not a robot": the denial is a part of its own. */
+const SPEAKS_OF_ITSELF = pattern(String.raw`(?<!\p{L})(?:i am|i'm|my name is|this is|soy|me llamo|mi nombre es)(?!\p{L})`);
+const DENIES_BEING_AI = pattern(String.raw`^\W*(?:not an?|no (?:soy )?una?) (?:\p{L}+ )?(?:ai|bot|robot|machine|computer|ia|maquina)\W*$`);
 const NOT_HUMAN = /(?:i am|i'm) not(?!\p{L})/u;
 
 const GUARANTEE = /guarant|promis|garanti|promet/;
@@ -77,6 +80,7 @@ export function claimProblem(passage: string, evidence: Evidence, done: readonly
     if (said !== undefined && (!NOT_HUMAN.test(said) || !/human|person/.test(said))) {
       return pretends(part);
     }
+    if (DENIES_BEING_AI.test(part) && SPEAKS_OF_ITSELF.test(folded)) return pretends(part);
     if (NEGATED.test(part) || CONDITIONAL.test(part)) continue;
     if (HUMAN_ANSWERING.some((claim) => claim.test(part))) return pretends(part);
     // "It is approved": what, is said by the rest of the sentence.

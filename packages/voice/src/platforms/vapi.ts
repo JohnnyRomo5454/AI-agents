@@ -2,9 +2,9 @@
  * Vapi, without its Workflows editor, which was retired. Sources, read on 2026-12-24:
  * - Shapes of the messages, of the tools and of the HMAC credential: the types of the official package
  *   https://www.npmjs.com/package/@vapi-ai/server-sdk/v/3.0.0
- * - That every message comes inside `message`, and how a credential signs: [VERIFICAR] read from search results of
- *   https://docs.vapi.ai/server-url/events and https://docs.vapi.ai/server-url/server-authentication,
- *   which could not be opened from where this was written.
+ * - That every message comes inside `message`, and the answer to a tool: https://docs.vapi.ai/server-url/events
+ * - What a credential signs with: https://docs.vapi.ai/server-url/server-authentication. It gives the settings and not
+ *   the steps, so the first call of a real account has to prove the signature.
  */
 import type { Clock, RawRequest, TranscriptTurn, VoiceEvent, VoicePlatform, VoiceToolReply } from "@ai-agents/contracts";
 import { constantTimeEqual, systemClock, verifyHmac } from "@ai-agents/core";
@@ -175,7 +175,7 @@ export class VapiVoice implements VoicePlatform {
 
   /**
    * The body of `POST /assistant`, and of the credential that signs its requests: create that one first, and its id
-   * goes into the assistant. https://docs.vapi.ai/api-reference/assistants/create [VERIFICAR]
+   * goes into the assistant. https://docs.vapi.ai/api-reference/assistants/create
    */
   exportAssistant({ systemPrompt, greeting, tools, webhookUrl }: Parameters<VoicePlatform["exportAssistant"]>[0]): unknown {
     const { auth, transfers, assistantName = "AI assistant", model } = this.#options;

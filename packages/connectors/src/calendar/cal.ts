@@ -2,10 +2,11 @@
  * Cal.com, API v2. Which times are free is what Cal.com answers, narrowed by the rules of the business; the
  * margin between visits is also checked against its bookings.
  *
- * API: https://cal.com/docs/api-reference/v2 [VERIFICAR: the pages were not opened from the build environment].
- * To verify against a real account: the versions of the headers, the shape of /slots, that `metadata` stays on a
- * rescheduled booking, that `bookingUidToReschedule` frees its own time, that the email of an attendee can be left
- * out, and that the list without a status brings cancelled bookings too.
+ * API: https://cal.com/docs/api-reference/v2. Bookings have a later version (2026-02-25); this one is still documented
+ * and is the one that the shapes below follow. The email of an attendee is optional there, and
+ * `bookingUidToReschedule` frees the time of the booking that moves.
+ * To try with a real account: that `metadata` stays on a rescheduled booking, and that the list without a status
+ * brings cancelled bookings too.
  */
 import { createHash } from "node:crypto";
 import { AppError, type Booking, type CalendarPort, type Clock, type Coordinator, type Slot, type TenantId, type Timestamp } from "@ai-agents/contracts";

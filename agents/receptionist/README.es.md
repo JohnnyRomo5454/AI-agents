@@ -59,4 +59,4 @@ npm run demo:receptionist     # seis llamadas en la terminal, y después en http
 
 En la página, "Mueve una visita, en español" es la llamada en español, y "Voice on" la lee con las voces de tu navegador.
 
-La instalación, los costos, cómo se adapta a tu negocio y el guion del video están en [el README en inglés](README.md).
+La instalación, los costos y cómo se adapta a tu negocio están en [el README en inglés](README.md).

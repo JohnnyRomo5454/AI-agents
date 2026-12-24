@@ -90,15 +90,3 @@ There are two: the server with its database, which you already may have, and the
 `cost = tokens read × input price + tokens written × output price`, with the price page of your provider. These tokens are the estimate of the mock model. A real one counts in its own way and usually writes more, so measure again with yours: the evals say what they cost.
 
 Three limits are in code: each answer (`maxCostUsd`), each day of the business (`dailyBudgetUsd`), and the messages of each visitor. When the money of the day ends, the agent calls a person.
-
-## Video script (1 minute)
-
-| Seconds | On the screen | Voice |
-|---|---|---|
-| 0-8 | The website of Bright Home. The pointer goes to the chat | "This is the website of a cleaning company. Its customers ask the same questions every day." |
-| 8-20 | "How much is a deep cleaning?", then "3 bedrooms" | "The assistant answers with the prices of the company. When it depends on something, it asks." |
-| 20-28 | Press the number: the source opens | "Every answer shows where it comes from: the document and the page." |
-| 28-36 | "Do you clean swimming pools?" | "When it does not know, it says so. It does not invent." |
-| 36-46 | "I want a quote for Friday", the details, and the button Yes | "It takes the request of a new customer, and sends nothing without a yes." |
-| 46-54 | "Talk to a person": the banner changes and the team answers | "And a person can take over at any moment, in the same chat." |
-| 54-60 | The line of code | "One line in your website. Tell me about your business." |

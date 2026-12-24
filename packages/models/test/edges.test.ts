@@ -1,4 +1,4 @@
-/** What the review of queue 11 tried that the queue had not. */
+/** Cases at the edge of what a provider can answer. */
 import { AppError, type ModelRequest } from "@ai-agents/contracts";
 import { costUsd } from "@ai-agents/core";
 import { describe, expect, it } from "vitest";
@@ -10,7 +10,7 @@ import { serve } from "./fixtures/serve.ts";
 
 const request: ModelRequest = contractRequests.text;
 
-describe("review of queue 11: models", () => {
+describe("models, at their edges", () => {
   it("does not ask a second provider when the caller cancelled", async () => {
     const second = MockModel.script([{ text: "Yes." }]);
     const model = new FallbackModel([MockModel.script([{ text: "Yes." }]), second]);

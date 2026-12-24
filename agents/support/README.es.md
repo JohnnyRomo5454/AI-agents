@@ -43,4 +43,4 @@ npm run demo:support     # y abre http://localhost:3001/es/
 
 Prueba "¿Cuánto cuesta una limpieza profunda?", "Quiero consultar mi visita JOB-1042" (su correo es `laura@example.test`) y "¿Tienen descuento para estudiantes?".
 
-La instalación, los costos, cómo se adapta a tu negocio y el guion del video están en [el README en inglés](README.md).
+La instalación, los costos y cómo se adapta a tu negocio están en [el README en inglés](README.md).

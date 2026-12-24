@@ -107,15 +107,3 @@ Cada documento son dos llamadas al modelo: una para decir qué es y otra para le
 `costo = tokens leídos × precio de entrada + tokens escritos × precio de salida`, con la página de precios de su proveedor. Estos tokens son la estimación del modelo falso. Uno real cuenta las imágenes y el esquema de la respuesta a su manera y usará más: mídalo con el suyo.
 
 La lectura usa como máximo el 70 % del presupuesto diario del negocio (`documentsBudgetShare`). Cuando se acaba, los documentos esperan al día siguiente.
-
-## Guion de video (1 minuto)
-
-| Segundos | En pantalla | Voz |
-|---|---|---|
-| 0-8 | Una carpeta con facturas, órdenes y formularios | "Alguien copia esto a una hoja de cálculo cada semana." |
-| 8-18 | Corre `npm run demo:documents` | "El lector toma la carpeta." |
-| 18-28 | Una factura aprobada y su CSV | "Lo que está bien sale como datos, con las palabras de donde se leyó." |
-| 28-40 | "charged 12, ordered 10" | "Una factura que cobra más que la orden espera, y dice por qué." |
-| 40-48 | El escaneo y el texto oculto | "Un escaneo, o un archivo con órdenes ocultas, nunca se aprueba solo." |
-| 48-54 | "A person corrects… and approves it" | "Una persona lo arregla en un paso, y queda escrito quién fue." |
-| 54-60 | "Errors that passed without review: 0" | "La meta no es leerlo todo. Es no equivocarse nunca en silencio. Cuénteme de sus documentos." |

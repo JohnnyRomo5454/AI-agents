@@ -2,10 +2,10 @@
  * Google Calendar v3. The hours and the services are the rules of the business, in code; what is taken comes from
  * the events of its calendar, whoever made them.
  *
- * API: https://developers.google.com/workspace/calendar/api/v3/reference/events [VERIFICAR: the page was not
- * opened from the build environment; the names of the parameters come from the types of the official package
- * `googleapis` 191.0.0]. To verify against a real account: that a second insert with the same id answers 409, and
- * that a list right after an insert already contains it.
+ * API: https://developers.google.com/workspace/calendar/api/v3/reference/events and the types of the official package
+ * `googleapis` 191.0.0. A repeated id answers 409 (https://developers.google.com/workspace/calendar/api/guides/errors),
+ * although Google does not promise to notice it when both arrive at the same moment.
+ * To try with a real account: that a list right after an insert already contains it.
  */
 import { createHash } from "node:crypto";
 import { AppError, type Booking, type CalendarPort, type Clock, type Slot, type TenantId, type Timestamp } from "@ai-agents/contracts";

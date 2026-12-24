@@ -74,6 +74,7 @@ describe("WhatsApp", () => {
 
   it.each([
     ["outside the window of 24 hours", { status: 400, body: { error: { code: 131047 } } }, "forbidden"],
+    ["restricted because people blocked the number: trying again makes it worse", { status: 400, body: { error: { code: 131048 } } }, "forbidden"],
     ["too fast", { status: 400, body: { error: { code: 130429 } } }, "rate_limited"],
     ["a wrong key", { status: 401, body: { error: { code: 190 } } }, "unauthorized"],
     ["the provider is down", { status: 500, body: {} }, "unavailable"],

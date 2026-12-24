@@ -2,9 +2,8 @@
  * Retell. Sources, read on 2026-12-24:
  * - Signature: verified against `lib/webhook_auth.js` of the official package https://www.npmjs.com/package/retell-sdk/v/6.2.31
  * - Call object and configuration: the types of the same package.
- * - Bodies of a custom function and of the webhooks: [VERIFICAR] read from search results of
- *   https://docs.retellai.com/build/single-multi-prompt/custom-function and https://docs.retellai.com/features/webhook-overview,
- *   which could not be opened from where this was written.
+ * - Bodies of a custom function and of the webhooks, which can arrive more than once:
+ *   https://docs.retellai.com/build/single-multi-prompt/custom-function and https://docs.retellai.com/features/webhook
  */
 import { createHash } from "node:crypto";
 import type { Clock, RawRequest, TranscriptTurn, VoiceEvent, VoicePlatform, VoiceToolReply } from "@ai-agents/contracts";
@@ -156,7 +155,7 @@ export class RetellVoice implements VoicePlatform {
 
   /**
    * The two bodies of the API: `create-retell-llm` first, and its `llm_id` goes into `create-agent`.
-   * https://docs.retellai.com/api-references/create-retell-llm [VERIFICAR]
+   * https://docs.retellai.com/api-references/create-retell-llm
    */
   exportAssistant({ systemPrompt, greeting, tools, webhookUrl }: Parameters<VoicePlatform["exportAssistant"]>[0]): unknown {
     const functions = readAs("the export", tools, exportedTools).map(({ name, description, inputSchema }) => ({

@@ -107,15 +107,3 @@ Each document is two calls to the model: one to say what it is, one to read it. 
 `cost = tokens read × input price + tokens written × output price`, with the price page of your provider. These tokens are the estimate of the mock model. A real one counts pictures and the schema of the answer in its own way and will use more, so measure again with yours.
 
 Reading uses at most 70% of the daily budget of the business (`documentsBudgetShare`). When that ends, documents wait for the next day.
-
-## Video script (1 minute)
-
-| Seconds | On the screen | Voice |
-|---|---|---|
-| 0-8 | A folder with invoices, orders and forms | "Somebody types these into a spreadsheet every week." |
-| 8-18 | `npm run demo:documents` runs | "The reader takes the folder." |
-| 18-28 | An approved invoice, and its CSV | "What is right goes out as data, with the words it was read from." |
-| 28-40 | "charged 12, ordered 10" | "An invoice that charges more than the order waits, and says why." |
-| 40-48 | The scan and the hidden text | "A scan, or a file with hidden orders, is never approved alone." |
-| 48-54 | "A person corrects… and approves it" | "A person fixes it in one step, and it stays written who did." |
-| 54-60 | "Errors that passed without review: 0" | "The goal is not to read everything. It is never to be wrong in silence. Tell me about your documents." |

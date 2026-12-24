@@ -11,7 +11,8 @@ import { serverSentEvents } from "./sse.ts";
 
 /**
  * Gemini API, `streamGenerateContent`. Shapes from the types of the official `@google/genai` package (3.12.0).
- * [VERIFICAR] The size limits: https://ai.google.dev could not be opened to confirm them.
+ * Images inside a request: 20 MB in all, https://ai.google.dev/gemini-api/docs/image-understanding. A PDF can be
+ * larger, https://ai.google.dev/gemini-api/docs/file-input-methods: the smaller limit is kept for both.
  */
 const LIMITS: SizeLimits = { image: megabytes(20), pdf: megabytes(20), request: megabytes(20) };
 
@@ -20,7 +21,7 @@ const BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
 /**
  * Gemini refuses a call that goes back without the signature it came with. This value is the documented way
  * to send a call that Gemini did not make, as one of another provider or one that a person approved.
- * [VERIFICAR] https://ai.google.dev/gemini-api/docs/thought-signatures
+ * https://ai.google.dev/gemini-api/docs/thought-signatures. To try with a real key: docs/providers.md.
  */
 const NO_SIGNATURE = "skip_thought_signature_validator";
 
@@ -43,7 +44,7 @@ const errorSchema = z.object({
 
 const errorCode = (body: unknown): string | undefined => errorSchema.safeParse(body).data?.error.status;
 
-/** [VERIFICAR] A 429 says how long to wait in a `RetryInfo` detail, as `"17s"`. */
+/** A 429 can say how long to wait in a `RetryInfo` detail, as `"17s"`. Without it, the usual wait. */
 function waitInBody(body: unknown): number | undefined {
   const delay = errorSchema.safeParse(body).data?.error.details?.find(({ retryDelay }) => retryDelay !== undefined)?.retryDelay;
   const seconds = /^(\d+(?:\.\d+)?)s$/.exec(delay ?? "")?.[1];
@@ -233,7 +234,7 @@ const embeddingsSchema = z.object({
   usageMetadata: z.object({ promptTokenCount: count.optional() }).optional(),
 });
 
-/** [VERIFICAR] This model takes the purpose as words in the text, not as a `taskType` field. */
+/** This model takes the purpose as words in the text, not as a `taskType` field: https://ai.google.dev/gemini-api/docs/embeddings */
 const forPurpose = (text: string, purpose: "document" | "query"): string =>
   purpose === "query" ? `task: search result | query: ${text}` : `title: none | text: ${text}`;
 
@@ -260,7 +261,7 @@ export function geminiEmbeddings(options: GeminiEmbeddingsOptions): EmbeddingPro
         waitInBody,
       });
       const { embeddings, usageMetadata } = read("Gemini", embeddingsSchema, await response.json().catch(() => null));
-      // [VERIFICAR] Without a count in the answer, it is estimated on the high side so a budget is not passed.
+      // Without a count in the answer, it is estimated on the high side so a budget is not passed.
       const inputTokens = usageMetadata?.promptTokenCount ?? sent.reduce((total, text) => total + Math.ceil(text.length / 3), 0);
       return { vectors: embeddings.map(({ values }) => values), inputTokens };
     },

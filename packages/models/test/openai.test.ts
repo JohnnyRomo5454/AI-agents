@@ -21,7 +21,7 @@ describe("OpenAiModel", () => {
   it.each(modelProviderContract)("$name", ({ check }) => check(create));
 
   it("says where every recording comes from", () => {
-    for (const { source } of Object.values(openAiScenarios)) expect(source).toMatch(/\[VERIFICAR\].+https:\/\//);
+    for (const { source } of Object.values(openAiScenarios)) expect(source).toMatch(/^Built from .+https:\/\//);
   });
 
   it("keeps apart two calls whose pieces arrive mixed, with accents and emojis cut in half", async () => {

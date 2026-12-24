@@ -8,13 +8,12 @@
     },
     "openai": {
       "url": "https://developers.openai.com/api/docs/pricing",
-      "verified": false,
-      "note": "[VERIFICAR] The page could not be opened; the figures come from a search index of it."
+      "verified": true
     },
     "gemini": {
       "url": "https://ai.google.dev/gemini-api/docs/pricing",
-      "verified": false,
-      "note": "[VERIFICAR] The page could not be opened; the figures come from a search index of it. Gemini 3.8 Flash has a lower introductory price until 2026-12-31: the later one is written here."
+      "verified": true,
+      "note": "Gemini 3.8 Flash costs half until 2026-12-31: the price from 2027 is written here."
     }
   },
   "prices": {
@@ -33,11 +32,23 @@
       "output": 0.5,
       "longPrompt": { "overInputTokens": 100000, "input": 0.5, "cachedInput": 0.05, "cacheWrite": 0.625, "output": 2.5 }
     },
-    "gpt-6.2-sol": { "input": 2, "cachedInput": 0.1, "output": 10 },
-    "gpt-6-luna": { "input": 0.1, "cachedInput": 0.01, "cacheWrite": 0.125, "output": 0.5 },
+    "gpt-6.2-sol": {
+      "input": 2,
+      "cachedInput": 0.1,
+      "cacheWrite": 2.5,
+      "output": 10,
+      "longPrompt": { "overInputTokens": 272000, "input": 4, "cachedInput": 0.2, "cacheWrite": 5, "output": 15 }
+    },
+    "gpt-6-luna": {
+      "input": 0.1,
+      "cachedInput": 0.01,
+      "cacheWrite": 0.125,
+      "output": 0.5,
+      "longPrompt": { "overInputTokens": 272000, "input": 0.2, "cachedInput": 0.02, "cacheWrite": 0.25, "output": 0.75 }
+    },
     "text-embedding-3-small": { "input": 0.02, "cachedInput": 0.02, "output": 0 },
     "gemini-3.8-flash": { "input": 1.5, "cachedInput": 0.15, "output": 7.5 },
-    "gemini-3.5-flash-lite": { "input": 0.3, "cachedInput": 0.3, "output": 2.5 },
+    "gemini-3.5-flash-lite": { "input": 0.3, "cachedInput": 0.03, "output": 2.5 },
     "gemini-embedding-2": { "input": 0.2, "cachedInput": 0.2, "output": 0 }
   }
 }

@@ -34,6 +34,7 @@ describe("the check finds", () => {
     ["a title of the same page that is not there", "# One\n[a](#two)", /no such title/],
     ["a full address of this repository to nothing", "[a](https://github.com/JohnnyRomo5454/AI-agents/blob/main/no.ts)", /no such file/],
     ["a picture that is not there", '<img src="docs/no.png" alt="">', /no such file/],
+    ["a link whose address is at the end of the page", "[a][one]\n\n[one]: docs/no.md", /no such file/],
     ["a script that is not there", "```bash\nnpm ci && npm run missing\n```", /no script missing/],
     ["a script of a workspace that is not there", "Run `npm run missing --workspace @x/app`.", /no script missing in @x\/app/],
     ["a workspace that is not there", "```bash\nnpm start --workspace @x/none\n```", /no script start in @x\/none/],
@@ -47,7 +48,7 @@ describe("the check finds", () => {
     const markdown = [
       "# A title: with `code`, and ¿signs?",
       "# A title: with `code`, and ¿signs?",
-      "[a](#a-title-with-code-and-signs-1) [b](docs/yes.md#yes) [c](https://example.test/x) [d](mailto:a@example.test) [e]([UPWORK_LINK])",
+      "[a](#a-title-with-code-and-signs-1) [b](docs/yes.md#yes) [c](https://example.test/x) [d](mailto:a@example.test) [e]([A_LINK])",
       "```bash\nnpm run check\nnpm run demo --workspace @x/app -- my-folder\nnode apps/app/main.ts\ncurl https://example.test\n```",
       "```bash\nnpm run new:agent front-desk\nnpm run check\nnpm run demo --workspace @ai-agents/front-desk\n```",
       "```ts\nconst a = '[x](nowhere.md)'; // npm run nothing\n```",

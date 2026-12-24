@@ -3,8 +3,8 @@
  * Which business is asked about comes from the API key alone; no tool takes it as an argument.
  *
  * Protocol revision 2026-07-28, with the official SDK `@modelcontextprotocol/server`, which also answers clients
- * of 2025. https://modelcontextprotocol.io/specification/2026-07-28 [VERIFICAR: the page was not opened;
- * the revision and the API come from the package itself]. Not tried against a real client.
+ * of 2025. https://modelcontextprotocol.io/specification/2026-07-28, the current one. Tested with the official
+ * client, and not with an application such as Claude.
  */
 import { createMcpHandler, McpServer, type CallToolResult } from "@modelcontextprotocol/server";
 import { AppError, type ProcessedDocument, type TenantId } from "@ai-agents/contracts";

@@ -2,7 +2,7 @@ import type { ModelScenario } from "../../src/testing/index.ts";
 import { events, type Fixture } from "./serve.ts";
 
 /** The documentation could not be opened: built by hand from the types of the official package. The content is invented. */
-export const OPENAI_SOURCE = "[VERIFICAR] Built from resources/responses of the official package: https://www.npmjs.com/package/openai/v/7.82.1";
+export const OPENAI_SOURCE = "Built from resources/responses of the official package: https://www.npmjs.com/package/openai/v/7.82.1";
 
 export interface Call {
   id: string;
@@ -89,7 +89,7 @@ export const openAiScenarios: Record<ModelScenario, Fixture> = {
   unauthorized: failure(401, "invalid_api_key"),
 };
 
-const EMBEDDINGS_SOURCE = "[VERIFICAR] Built from resources/embeddings of the official package: https://www.npmjs.com/package/openai/v/7.82.1";
+const EMBEDDINGS_SOURCE = "Built from resources/embeddings of the official package: https://www.npmjs.com/package/openai/v/7.82.1";
 
 /** Non-streaming answer of the embeddings endpoint. */
 export const vectorsOf = (vectors: number[][], tokens: number): Fixture => ({

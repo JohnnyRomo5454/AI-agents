@@ -2,8 +2,8 @@
  * What Retell would send. Built by hand, no request here was recorded from Retell.
  * - The signature is made as `lib/webhook_auth.js` of https://www.npmjs.com/package/retell-sdk/v/6.2.31 checks it.
  * - The `call` object follows the types of that package.
- * - The bodies around it: [VERIFICAR] https://docs.retellai.com/build/single-multi-prompt/custom-function and
- *   https://docs.retellai.com/features/webhook-overview
+ * - The bodies around it: https://docs.retellai.com/build/single-multi-prompt/custom-function and
+ *   https://docs.retellai.com/features/webhook
  */
 import { createHmac } from "node:crypto";
 import type { RawRequest, TranscriptTurn, VoiceEvent } from "@ai-agents/contracts";

@@ -11,7 +11,7 @@ import { serverSentEvents } from "./sse.ts";
 
 /**
  * Responses API. Shapes from the types of the official `openai` package (7.82.1), resources/responses.
- * [VERIFICAR] The size limits: https://developers.openai.com could not be opened to confirm them.
+ * Files: 50 MB in all, https://developers.openai.com/api/docs/guides/file-inputs. Images could be larger; this is enough.
  */
 const LIMITS: SizeLimits = { image: megabytes(20), pdf: megabytes(50), request: megabytes(50) };
 
@@ -61,7 +61,7 @@ function toItems(message: ModelMessage): unknown[] {
   if (message.role === "assistant") {
     return [
       ...(message.text.trim() === "" ? [] : [{ role: "assistant", content: message.text }]),
-      // [VERIFICAR] Sent without the item `id`, so the reasoning items of that answer are not asked for.
+      // Sent without the item `id`, so the reasoning items of that answer are not asked for.
       ...message.toolCalls.map(({ id, name, input }) => ({ type: "function_call", call_id: id, name, arguments: JSON.stringify(input ?? {}) })),
     ];
   }

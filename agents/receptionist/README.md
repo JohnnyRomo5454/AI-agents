@@ -53,7 +53,7 @@ The simulator gives the same events that a platform gives: words, times, interru
 | The route of the server that receives the calls | This repository. The [adapters of Retell and Vapi](../../docs/voice.md#retell-and-vapi) are written and pass their [contract tests](../../packages/voice/test/platforms.test.ts) with requests built by hand |
 | A first call with the real platform | An account of Retell or Vapi |
 | Storing the calls | Done and tested in [Postgres](../../packages/storage/src/calls.ts). The demo keeps them in memory |
-| A real calendar | An adapter of `CalendarPort`, with [its tests](../../packages/connectors/src/testing) already written |
+| A real calendar | An account of Google Calendar or Cal.com. The [adapters](../../docs/connectors.md) are written and pass their contract tests against stand-ins |
 | Evals with a real model | A key and the money of the tests. The [adapters](../../docs/providers.md) are written |
 | A phone number, and passing calls to it | The provider and the phone company |
 | How long it takes to answer, how it hears with noise or an accent, and how the voice sounds | **Almost only the provider.** The code here answers a request in 2.5 seconds at most, or asks the caller to wait |
@@ -62,7 +62,7 @@ The simulator gives the same events that a platform gives: words, times, interru
 
 Three things to check with the provider before choosing it:
 
-1. **That each request of a tool brings the transcript.** Without it the code cannot check a yes, so it books nothing. The documentation that we could read does not confirm it.
+1. **That each request of a tool brings the transcript.** Without it the code cannot check a yes, so it books nothing. [Retell says](https://docs.retellai.com/build/single-multi-prompt/custom-function) that it sends the transcript up to that moment. The page of Vapi does not say it.
 2. **Who has the model.** With the model of the platform, the actions are checked before they happen, but the words are only checked after the call: what nothing supports is a warning in the record. With our engine as the model ([Retell](https://docs.retellai.com/integrate-llm/overview), [Vapi](https://docs.vapi.ai/customization/custom-llm/using-your-server)), each sentence is checked before it is said. The evals run that way.
 3. **Emergencies.** With the model of the platform, the code sees an emergency when the model asks for a tool. If the model answers alone, nobody sees it until the end.
 
@@ -112,16 +112,3 @@ Each call pays three things: the minutes of the platform, the phone line, and th
 | Books, corrects two mistakes and moves the visit | 2:17 | 19 | about 80,000 | about 620 |
 
 `cost = minutes × (platform + line) + tokens read × input price + tokens written × output price`, with the price pages of your providers. The tokens are the estimate of the mock model, and the length is the one of the simulator. Measure again with yours. **The cost of the voice is not recorded yet**, and the daily budget does not count it.
-
-## Video script (1 minute)
-
-| Seconds | On the screen | Voice |
-|---|---|---|
-| 0-6 | The page, still. Press "Books, and then changes her mind", with the voice on | "This is the phone of a cleaning company, answered by an AI. The company is invented." |
-| 6-20 | The greeting, "a deep cleaning on Friday at two", and the first request on the right | "She asks for a day. It looks at the real calendar of the business, and offers only what is free." |
-| 20-34 | "Heard as Lora", "Heard as Fifty": she corrects both. The calendar is still empty | "The phone line hears two things wrong. It reads everything back, so she corrects them. Nothing is booked yet." |
-| 34-42 | "Yes", and the visit appears | "Only a yes puts it in the calendar." |
-| 42-50 | "Make it Thursday at three": the visit moves | "She changes her mind. It moves the visit. There is only one." |
-| 50-60 | The green record | "And your team has it written: what was done, and what is left to do. Tell me about your business." |
-
-The whole call lasts more than two minutes: record it at "Speed 4×" and cut.

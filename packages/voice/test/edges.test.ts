@@ -1,4 +1,4 @@
-/** What the review of queue 11 tried that the queue had not. */
+/** Cases at the edge of a phone call. */
 import { ManualClock } from "@ai-agents/core";
 import { describe, expect, it } from "vitest";
 import { VapiVoice } from "../src/index.ts";
@@ -9,7 +9,7 @@ const platform = new VapiVoice({ auth: { hmacSecret: VAPI_SECRET }, clock: new M
 const signed = (message: unknown) => vapiSigned(message, Date.parse(NOW));
 const asked = (id: string, name: string, input: object) => ({ id, type: "function", function: { name, arguments: JSON.stringify(input) } });
 
-describe("review of queue 11: voice", () => {
+describe("voice, at its edges", () => {
   it("does not take the yes that comes in the same message as the request", async () => {
     const world = createWorld();
     const message = { type: "tool-calls", call: { id: "c1" }, toolCallList: [asked("t1", "book", { time: "15:00" }), asked("t2", "confirm_action", {})], artifact: { messages: vapiMessages(talk(...ASKED, "caller: Yes, yes")) } };

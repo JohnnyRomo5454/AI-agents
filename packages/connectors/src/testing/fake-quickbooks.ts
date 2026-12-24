@@ -1,7 +1,7 @@
 /*
  * Vendors and bills of one QuickBooks Online company, in memory. Built by hand from what is known of
- * https://developer.intuit.com/app/developer/qbo/docs/api/accounting/all-entities/bill [VERIFICAR: the page was not
- * opened, and nothing was recorded from the real service].
+ * https://developer.intuit.com/app/developer/qbo/docs/api/accounting/all-entities/bill. Nothing was recorded from the
+ * real service.
  */
 import { fakeServer, type FakeServer } from "./fake-http.ts";
 

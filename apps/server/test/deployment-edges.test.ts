@@ -1,4 +1,4 @@
-/* Cases that queue 13 did not try (trabajo/revisiones/cola-13.md). */
+/* Attempts that the first tests of deployment did not make. */
 import { describe, expect, it } from "vitest";
 import type { TenantId } from "@ai-agents/contracts";
 import { createBusiness, readConfig } from "../src/index.ts";

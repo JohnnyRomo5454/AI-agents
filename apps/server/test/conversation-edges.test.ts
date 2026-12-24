@@ -1,4 +1,4 @@
-/** Cases that queue 06 had not tried. */
+/** Cases at the edge of a conversation. */
 import { AppError, type TenantId } from "@ai-agents/contracts";
 import { describe, expect, it } from "vitest";
 import { exampleBusiness } from "../demo/example.ts";

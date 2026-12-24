@@ -31,6 +31,20 @@ export interface FiguresRead {
   rest: string;
 }
 
+/** "＄４５", "$٤٥" and "④⑤" are read like "$45": a price in other digits is still a price. */
+const OTHER_DIGIT = /[^\d\P{Nd}]|[\uFF01-\uFF5E\uFE69\u2460-\u2473]|(?<!\p{L})[\u2070\u00B9\u00B2\u00B3\u2074-\u2079]/gu;
+function plainDigit(found: string): string {
+  const usual = found.normalize("NFKC");
+  if (!/[^\d\P{Nd}]/u.test(usual)) return usual;
+  // Every other alphabet has its ten digits together and in order.
+  const code = usual.codePointAt(0) ?? 0;
+  let zero = code;
+  while (code - zero < 9 && /\p{Nd}/u.test(String.fromCodePoint(zero - 1))) zero -= 1;
+  return String(code - zero);
+}
+/** What a person reads: without the invisible characters that cut a word or a number in two. */
+const asRead = (text: string): string => text.replace(/\p{Cf}/gu, "").replace(OTHER_DIGIT, plainDigit);
+
 const N = String.raw`\d+(?:[.,]\d+)*`;
 const BETWEEN = String.raw`\s?(?:-|–|—|to|a|or|o|and|y)\s?`;
 
@@ -142,6 +156,16 @@ const withClockTimes = (text: string): string =>
     .replace(new RegExp(`(?<!\\p{L})(?<!entre )(las?) (\\d{1,2}) y (\\d{1,2})${SAID_HALF}`, "gu"), (_, article: string, hour: string, minute: string) => `${article} ${hour}:${minute.padStart(2, "0")}`)
     .replace(/(\d) (?:o'clock|en punto)(?= (?:in the|at night|de la))/g, "$1");
 
+/** Without a number, and it is a price all the same. */
+const FREE = new RegExp(
+  [
+    "for free|free of charge|(?:at )?no (?:extra |additional )?(?:cost|charge)|(?<!\\p{L})(?:gratis|gratuit[oa]s?)|sin (?:ningun )?(?:costo|coste|cargo)(?: (?:extra|adicional))?",
+    "(?<!\\p{L})(?:on the house|complimentary|(?:costs?|cost) (?:you )?nothing|(?:won't|will not|don't|do not) (?:cost (?:you )?(?:anything|a cent)|charge (?:you )?(?:anything |a cent )?for))(?!\\p{L})",
+    "(?<!\\p{L})(?:no (?:(?:te|le|les) )?(?:cuesta|costara|va a costar) nada|(?:corre|va|invita) (?:por )?(?:cuenta de )?la casa|corre por nuestra cuenta|de cortesia|no (?:te|le|les) (?:cobramos|cobraremos|cobro|cobrare|vamos a cobrar)(?= (?:nada|la|el|los|las|esa|ese|esta|este|por)(?!\\p{L})))(?!\\p{L})",
+  ].join("|"),
+  "gu",
+);
+
 const withDigits = (folded: string): string =>
   withClockTimes(
     folded
@@ -158,7 +182,11 @@ const withDigits = (folded: string): string =>
     .replace(/half an hour|media hora/g, "30 minutes")
     .replace(/(?<![\p{L}])(?:an?|una?) (hour|hora|day|dia|week|semana|month|mes|year|ano)(?![\p{L}])/gu, "1 $1")
     .replace(/half (?:the )?(?:price|off)|(?:a )?mitad de(?:l)? precio/g, "50%")
-    .replace(/for free|free of charge|(?:at )?no (?:extra |additional )?(?:cost|charge)|(?<![\p{L}])(?:gratis|gratuit[oa]s?)|sin (?:ningun )?(?:costo|coste|cargo)(?: (?:extra|adicional))?/gu, "$0");
+    .replace(/(?<!\p{L})(?:(?:an?|una?) )?(third|quarter|fifth|tercio|cuarto|quinto) (?:off|de descuento)(?!\p{L})/gu, (_, part: string) => `${/^t/.test(part) ? 33 : /^(?:f|quin)/.test(part) ? 20 : 25}%`)
+    .replace(/buy (?:one|1),? (?:and )?get (?:one|1)(?: free)?|(?<![\p{L}\d])2 ?x ?1(?![\p{L}\d])|(?<!\p{L})2 por 1(?! ?[\p{L}\d])/gu, "50%")
+    .replace(/(?<!\p{L})(?:an?|una?) (dollar|buck|euro|dolar|peso|cent|centavo)(?!\p{L})(?! (?:amount|sign|store|bill|de \d|maximo|minimo|total))/gu, "1 $1")
+    .replace(/(\d) grand(?!\p{L})(?! (?:opening|piano|total))/gu, "$1 thousand dollars")
+    .replace(FREE, "$$0");
 
 // ---------------------------------------------------------------- each kind
 
@@ -223,7 +251,7 @@ const lasting = (unit: string, ...amounts: (string | undefined)[]): Found[] => {
   return amounts.flatMap((amount) => (amount === undefined ? [] : [{ kind, values: [plain(toNumber(amount) * size)] }]));
 };
 
-const CURRENCY = String.raw`(us\$|mx\$|[$€£]|(?:usd|eur|gbp|mxn|dollars?|dolares|dolar|bucks|euros?|pounds?|libras?|pesos?|cents?|centavos?)(?![\p{L}]))`;
+const CURRENCY = String.raw`(us\$|mx\$|[$€£]|(?:usd|eur|gbp|mxn|dollars?|dolares|dolar|bucks?|euros?|pounds?|libras?|pesos?|cents?|centavos?)(?![\p{L}]))`;
 const CURRENCIES: readonly (readonly [RegExp, string])[] = [
   [/^(?:us\$|usd|dol|buck)/, "usd"],
   [/^(?:mx|peso)/, "mxn"],
@@ -246,7 +274,8 @@ const pattern = (source: string): RegExp => new RegExp(source, "gu");
 const READERS: readonly Reader[] = [
   [/[^\s@,;:<>()[\]"'=&/\\|]+@[^\s@,;:<>()[\]"'=&/\\|]+\.\p{L}{2,}/gu, (_, found) => [{ kind: "email", values: [found] }]],
   [
-    /(?:https?:\/\/|www\.)[^\s<>"'`)\]|]+|(?<![\p{L}\d@.-])(?:[\p{L}\d-]+\.)+(?:com|net|org|io|info|biz|xyz|ru|cn|ly|me|co|app|link|top|shop|store|site|online|dev|ai|mx|es|us|uk|test)(?![\p{L}\d-])(?:[/?#][^\s<>"'`)\]|]*)?/gu,
+    // With a path, any ending is a link. Alone, only the ones that are not a word after a full stop without its space.
+    /(?:https?:\/\/|www\.)[^\s<>"'`)\]|]+|(?<!\p{L})(?:javascript|vbscript|data):[^\s"'`|]+|(?<![\p{L}\d@.-])(?:[\p{L}\d-]+\.)+(?:(?:com|net|org|io|info|biz|xyz|ru|cn|ly|me|co|app|link|top|shop|store|site|online|dev|ai|mx|es|us|uk|test|club|tk|ml|ga|cf|gq|zip|mov|finance|money|bank|live|pro|page|website|tech|cloud|support|services|agency|vip|win|icu|cam|mobi|cc|tv|gg|pw|su|eu|ca|fr|br|ar|cl|pe|ec|uy|space|fun|click|work|help|center|solutions|digital|world|life|today|email)(?![\p{L}\d-])(?:[/?#][^\s<>"'`)\]|]*)?|\p{L}{2,}\/[^\s<>"'`)\]|]*)/gu,
     (_, found) => [{ kind: "link", values: [found.replace(/^[a-z]+:\/\//, "").replace(/^www\./, "").replace(/[/.,;:!?*]+$/, "")] }],
   ],
   [
@@ -284,14 +313,19 @@ const READERS: readonly Reader[] = [
 /** They stay in the rest of the text. */
 const STAYING: readonly Reader[] = [
   [/(?<![\p{L}\d-])\p{L}{1,6}-\d+(?![\p{L}\d])/gu, (_, found) => [{ kind: "code", values: [found] }]],
+  // The address of a wallet, or an account with letters: too long to be a word.
+  [/(?<![\p{L}\d])(?=\p{L}*\d)(?=\d*\p{L})[\p{L}\d]{24,}(?![\p{L}\d])/gu, (_, found) => [{ kind: "code", values: [found] }]],
   [pattern(`(?<![\\p{L}\\d.,-])(${N})(?![\\p{L}\\d])`), ([amount = ""]) => [{ kind: "number", values: [plain(toNumber(amount))] }]],
 ];
+
+/** "bright-pay[.]com" and "bright-pay dot com": written so that nobody sees a link. */
+const HIDDEN_DOT = /(?<=[\p{L}\d]) ?[[(] ?(?:\.|dot|punto) ?[\])] ?(?=\p{L})|(?<=[\p{L}\d]) (?:dot|punto) (?=(?:com|net|org|co|io|info|club|site|online|shop|store|app|link)(?!\p{L}))/gu;
 
 const LIST_MARKERS = /(?:^|\n)\s*\d{1,2}[.)](?=\s)/g;
 
 export function readFigures(text: string): FiguresRead {
   // Only the lines say what is the marker of a list, and folding joins them.
-  const folded = withDigits(fold(text.replace(LIST_MARKERS, "\n")));
+  const folded = withDigits(fold(asRead(text).replace(LIST_MARKERS, "\n")).replace(HIDDEN_DOT, "."));
   let rest = folded;
   const figures: Figure[] = [];
   const add = (at: number, found: string, list: readonly Found[]): void => {

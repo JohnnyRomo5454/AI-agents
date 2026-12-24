@@ -13,20 +13,24 @@ import { withList } from "./text.ts";
  * Reply buttons (3 buttons, titles of 20 characters, body of 1024):
  * https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/interactive-reply-buttons-messages
  *
- * [VERIFICAR] Those pages could not be opened from the build environment: what is above was read in search
- * results. The shape of the payloads, the address to send, the API version, the text of 4096 characters, the
- * window of 24 hours and the error codes below come from knowledge of the API, not from a page read now.
+ * Error codes and the window of 24 hours:
+ * https://developers.facebook.com/documentation/business-messaging/whatsapp/support/error-codes
+ *
+ * Read on 2026-12-24. What only a real number can prove is in docs/channels.md.
  */
 
 const MAX_TEXT = 4096;
 const MAX_BUTTONS = 3;
 const MAX_BUTTON_TITLE = 20;
 const MAX_BUTTON_BODY = 1024;
-/** [VERIFICAR] The oldest version that Meta still serves changes with time: it is an option. */
+/** The oldest version that Meta still serves changes with time, so it is also an option. */
 const API_VERSION = "v23.0";
-/** [VERIFICAR] Free text after the window of 24 hours, and the limits of speed. */
+/** More than 24 hours after the last message of the customer. */
 const OUTSIDE_WINDOW = 131047;
-const TOO_FAST = new Set([4, 80007, 130429, 131048, 131056]);
+/** The app, the account, the number, and the number to one person: all of them pass by waiting. */
+const TOO_FAST = new Set([4, 80007, 130429, 131056]);
+/** People blocked or reported this number. Trying again makes it worse: somebody has to look at it in Meta. */
+const RESTRICTED = 131048;
 
 const mediaSchema = z.object({ caption: z.string().optional() }).partial().optional();
 const replySchema = z.object({ title: z.string() }).optional();
@@ -172,6 +176,7 @@ export class WhatsAppChannel implements Channel {
     const code = z.object({ error: z.object({ code: z.number() }) }).safeParse(answer.body);
     const number = code.success ? code.data.error.code : undefined;
     if (number === OUTSIDE_WINDOW) throw new AppError("forbidden", "WhatsApp does not allow free text 24 hours after the last message of the customer");
+    if (number === RESTRICTED) throw new AppError("forbidden", "WhatsApp restricted this number because people blocked or reported it. Look at its quality in WhatsApp Manager");
     if (number !== undefined && TOO_FAST.has(number)) throw new AppError("rate_limited", `WhatsApp asks to go slower (code ${number})`);
     // It said yes without an id: asking again could send it twice.
     if (answer.status < 300) throw new AppError("timeout", "WhatsApp accepted the message and gave no id", { retryable: false });

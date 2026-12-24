@@ -32,7 +32,7 @@ describe("ClaudeModel", () => {
   it.each(modelProviderContract)("$name", ({ check }) => check(create));
 
   it("says where every recording comes from", () => {
-    for (const { source } of [...Object.values(claudeScenarios), fallbackMidway]) expect(source).toMatch(/https:\/\/|\[VERIFICAR\]/);
+    for (const { source } of [...Object.values(claudeScenarios), fallbackMidway]) expect(source).toMatch(/https:\/\//);
   });
 
   it("puts together arguments cut into many pieces, with accents and emojis cut in half", async () => {

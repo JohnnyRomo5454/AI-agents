@@ -4,7 +4,7 @@ What the assistants can use of what a business already has. The code is in
 [`packages/connectors`](../packages/connectors/src).
 
 **Everything here is tested against stand-ins written for this repository, with no accounts.** None of it has been
-tried against the real service. What was not checked against the official documentation is listed
+tried against the real service. What only a real account can prove is listed
 [below](#to-check-with-a-real-account) and noted in the code.
 
 ## Catalog
@@ -74,11 +74,10 @@ It was tested with the official MCP client, not yet with Claude itself.
 
 ## To check with a real account
 
-- **Google:** the addresses of OAuth and the scopes (taken from the official library), `access_type` and `prompt`, the
-  behaviour of the Calendar API when two bookings arrive at once, and the Sheets ranges and append.
-- **Cal.com:** the two API versions, the shape of the free slots, whether a moved booking keeps its metadata, the
-  optional email of the attendee and whether cancelled bookings are listed.
-- **QuickBooks:** that there is no PKCE, the query language, `requestid`, `minorversion` and the fields of a bill. A
+- **Google:** the behaviour of the Calendar API when two bookings arrive at the same moment, and the Sheets ranges.
+- **Cal.com:** the shape of the free slots, whether a moved booking keeps its metadata and whether cancelled bookings
+  are listed.
+- **QuickBooks:** that there is no PKCE, the query language, `requestid` and the fields of a bill. A
   real company may ask for more, such as tax codes.
 - **n8n:** importing the workflow, and the settings of its nodes.
 - **Google's review** of an app that asks for these scopes, needed before other people's accounts can use it.

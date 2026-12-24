@@ -58,7 +58,7 @@ examples/
   connected/     A chat, a call and an invoice that end in the systems of a business
 scenarios/
   bright-home/   An invented business: its documents, 60 questions and their score
-docs/  trabajo/
+docs/
 ```
 
 ## Dependency rule

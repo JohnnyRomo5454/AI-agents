@@ -75,7 +75,7 @@ It writes the configuration of the Bright Home receptionist: instructions, greet
 
 Check these with a real account before a customer calls, because the documentation that could be read does not settle them:
 
-- That each request of a tool brings the transcript, and that it has only what was heard after an interruption. Without the transcript the code cannot check a yes, so it books nothing.
+- That each request of a tool brings the transcript ([Retell says so](https://docs.retellai.com/build/single-multi-prompt/custom-function), Vapi does not say it), and that it has only what was heard after an interruption. Without the transcript the code cannot check a yes, so it books nothing.
 - That Retell names each request, or sends the same body when it tries again.
 - That the tool that Vapi adds to hang up does not take the name of the receptionist's `end_call`.
 

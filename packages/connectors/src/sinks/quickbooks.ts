@@ -4,9 +4,10 @@
  * know is not created: the document goes back to a person.
  *
  * API: https://developer.intuit.com/app/developer/qbo/docs/api/accounting/all-entities/bill
- * [VERIFICAR: the page was not opened]. To verify against a sandbox company: the fields of the bill, the
- * `requestid` parameter that makes a repeated create give the same bill, the minor version, the escaping of a
- * quote in a query and what a currency other than the one of the company needs.
+ * Minor version: https://developer.intuit.com/app/developer/qbo/docs/learn/explore-the-quickbooks-online-api/minor-versions
+ * To try with a sandbox company, since that reference cannot be read without a browser: the fields of the bill, the
+ * `requestid` parameter that makes a repeated create give the same bill, the escaping of a quote in a query and what
+ * a currency other than the one of the company needs.
  */
 import { createHash } from "node:crypto";
 import { HoldForReview, type Clock, type Coordinator, type DocumentSink, type ProcessedDocument, type TenantId } from "@ai-agents/contracts";
