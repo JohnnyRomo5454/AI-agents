@@ -116,10 +116,12 @@ const CHOICE = /Which one is yours\?|¿Cuál es tu caso\?/;
 const asInTheDocuments = (text: string): string => text.replace(/(?<!\p{L})(?:habitaci[oó]n(?:es)?|rec[aá]maras?)(?!\p{L})/giu, "dormitorios");
 /** "3 bedrooms", "and for 4 bedrooms?": only a size, of something said before. */
 const ONLY_A_SIZE = /^\s*¿?\s*(?:(?:y|and)\s+)?(?:(?:con|para|for|with)\s+)?\d+\s+(?:dormitorios|bedrooms)\s*[?.!]*\s*$/i;
+/** "Do you work on December 24?" is not the answer to "which one is yours?". "And for 3?" is. */
+const isAnotherQuestion = (asked: string): boolean => asked.includes("?") && !/\d\s+(?:dormitorios|bedrooms)|\d\W*$/i.test(asked);
 /** Such a message, or an answer to "which one is yours?", says nothing alone: the subject is in what was asked before. */
 function complete({ text, before, said }: RuleContext): string {
   const asked = asInTheDocuments(text);
-  if (!CHOICE.test(said) && !ONLY_A_SIZE.test(asked)) return asked;
+  if (!ONLY_A_SIZE.test(asked) && (!CHOICE.test(said) || isAnotherQuestion(asked))) return asked;
   const subject = before.map(asInTheDocuments).findLast((one) => !ONLY_A_SIZE.test(one));
   return subject === undefined ? asked : `${subject.replace(/\d+\s+(?:dormitorios|bedrooms)|[?¿!.]+/gi, "").trim()} ${asked}`;
 }

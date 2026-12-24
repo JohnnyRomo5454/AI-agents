@@ -33,7 +33,7 @@ async function talk(title: string, messages: readonly string[]): Promise<void> {
   let language: Language = "en";
   for (const [index, message] of messages.entries()) {
     print(`Customer  ${message}`);
-    language = detectLanguage(message) ?? language;
+    language = detectLanguage(message, language);
     const run = engine.run({ runId: `${conversationId}-${index}`, conversationId, blueprint, language, history, message });
     for await (const event of run) {
       if (event.type === "tool_finished") print(`    · ${event.tool} (${event.ok ? "ok" : "failed"})`);

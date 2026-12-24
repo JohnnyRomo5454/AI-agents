@@ -103,7 +103,7 @@ Every number comes from a command of this repository or from a saved measure. Th
 
 | What | Number | How to check it |
 |---|---|---|
-| Conversations of the website chat with the expected result, attacks included | 88 of 88 | `npm run evals -- --agent support` |
+| Conversations of the website chat with the expected result, attacks included | 89 of 89 | `npm run evals -- --agent support` |
 | Calls and conversations of the receptionist, attacks included | 64 of 64 | `npm run evals -- --agent receptionist` |
 | Written attacks that every agent must stop, also with a model that obeys the attacker | 32 | [The attacks](docs/security.md#how-it-is-proved) |
 | Invented documents, and how many were approved with something wrong | 40, and 0 | `npm run documents:score` |

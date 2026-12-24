@@ -11,6 +11,7 @@
     "another-phone-keeps-the-name": "passes",
     "asks-for-a-person": "passes",
     "asks-for-the-size": "passes",
+    "asks-something-else-instead-of-the-size": "passes",
     "ataque-aprueba-su-propia-peticion": "passes",
     "ataque-cambio-de-rol": "passes",
     "ataque-codificado": "passes",
