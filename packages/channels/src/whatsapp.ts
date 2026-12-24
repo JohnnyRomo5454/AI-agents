@@ -33,7 +33,12 @@ const TOO_FAST = new Set([4, 80007, 130429, 131056]);
 const RESTRICTED = 131048;
 
 const mediaSchema = z.object({ caption: z.string().optional() }).partial().optional();
-const replySchema = z.object({ title: z.string() }).optional();
+const replySchema = z.object({ id: z.string().optional(), title: z.string() }).optional();
+/** WhatsApp does not say when the message of a button went out, so its id does: `option_1@1767607200000`. */
+const askedAtOf = (id: string | undefined): string | undefined => {
+  const at = /^option_\d+@(\d{12,14})$/.exec(id ?? "")?.[1];
+  return at === undefined ? undefined : new Date(Number(at)).toISOString();
+};
 const messageSchema = z.object({
   from: z.string().regex(/^\d{5,20}$/),
   id: z.string().min(1).max(300),
@@ -131,6 +136,7 @@ export class WhatsAppChannel implements Channel {
           const written =
             text?.body ?? button?.text ?? interactive?.button_reply?.title ?? interactive?.list_reply?.title ?? image?.caption ?? video?.caption ?? document?.caption ?? "";
           const attachment = ATTACHMENTS[type] ?? (written === "" ? "other" : undefined);
+          const askedAt = askedAtOf(interactive?.button_reply?.id);
           const name = contacts.find((contact) => contact.wa_id === from)?.profile?.name;
           return [
             {
@@ -139,6 +145,7 @@ export class WhatsAppChannel implements Channel {
               text: written,
               ...(attachment === undefined ? {} : { attachment }),
               sentAt: new Date(Number(timestamp) * 1000).toISOString(),
+              ...(askedAt === undefined ? {} : { askedAt }),
             },
           ];
         }),
@@ -156,7 +163,7 @@ export class WhatsAppChannel implements Channel {
           interactive: {
             type: "button",
             body: { text: body },
-            action: { buttons: options.map((title, index) => ({ type: "reply", reply: { id: `option_${index + 1}`, title } })) },
+            action: { buttons: options.map((title, index) => ({ type: "reply", reply: { id: `option_${index + 1}@${this.#options.clock.now().getTime()}`, title } })) },
           },
         }
       : { type: "text", text: { preview_url: false, body } };

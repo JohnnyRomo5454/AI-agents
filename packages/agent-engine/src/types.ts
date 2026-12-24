@@ -68,6 +68,8 @@ export interface MessageInput extends RunBase {
   message: string;
   /** When the customer wrote it. A "yes" older than the question does not answer it. */
   sentAt?: Timestamp;
+  /** For a button: when its question was asked. The button of an older question does not answer the one that waits. */
+  askedAt?: Timestamp;
 }
 
 export interface DecisionInput extends RunBase {

@@ -18,6 +18,8 @@ import { iso, json, nowOf, plainText, withoutNulls, type Tenant } from "./tenant
 export interface StoredMessage extends Message {
   /** When the person wrote it, which can be long before it arrived. */
   sentAt?: Timestamp;
+  /** For a button: when its question went out. */
+  askedAt?: Timestamp;
   attachment?: AttachmentKind;
 }
 
@@ -29,6 +31,7 @@ export interface NewMessage {
   externalId?: string;
   runId?: string;
   sentAt?: Timestamp;
+  askedAt?: Timestamp;
   attachment?: AttachmentKind;
 }
 
@@ -101,10 +104,11 @@ interface MessageRow {
   run_id: string | null;
   created_at: Date;
   sent_at: Date | null;
+  asked_at: Date | null;
   attachment: AttachmentKind | null;
 }
 
-const MESSAGE = "id, conversation_id, author, text, citations, external_id, run_id, created_at, sent_at, attachment";
+const MESSAGE = "id, conversation_id, author, text, citations, external_id, run_id, created_at, sent_at, asked_at, attachment";
 
 const toStored = (row: MessageRow): StoredMessage =>
   withoutNulls({
@@ -117,6 +121,7 @@ const toStored = (row: MessageRow): StoredMessage =>
     runId: row.run_id,
     createdAt: iso(row.created_at),
     sentAt: row.sent_at === null ? null : iso(row.sent_at),
+    askedAt: row.asked_at === null ? null : iso(row.asked_at),
     attachment: row.attachment,
   });
 
@@ -201,8 +206,8 @@ export function serverOf(tenant: Tenant) {
     async add(input: NewMessage, channel: ChannelName): Promise<{ id: string; created: boolean }> {
       const now = nowOf(tenant);
       const { rows } = await tenant.query<{ id: string }>(
-        `insert into messages (tenant_id, id, conversation_id, channel, author, text, citations, external_id, run_id, created_at, sent_at, attachment)
-         values ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10::timestamptz, $11::timestamptz, $12)
+        `insert into messages (tenant_id, id, conversation_id, channel, author, text, citations, external_id, run_id, created_at, sent_at, attachment, asked_at)
+         values ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10::timestamptz, $11::timestamptz, $12, $13::timestamptz)
          on conflict (tenant_id, channel, external_id) do nothing
          returning id`,
         tenant.newId("msg"),
@@ -216,6 +221,7 @@ export function serverOf(tenant: Tenant) {
         now,
         input.sentAt ?? null,
         input.attachment ?? null,
+        input.askedAt ?? null,
       );
       if (rows[0] !== undefined) {
         await tenant.query(

@@ -115,7 +115,7 @@ export async function answerConversation(runtime: Runtime, { tenantId, conversat
   if (batch.every((message) => message.text === "" && message.attachment !== undefined)) return refuseAttachments(runtime, turn);
 
   const interrupt = new AbortController();
-  const sentAt = batch.at(-1)?.sentAt;
+  const { sentAt, askedAt } = batch.at(-1) ?? {};
   const run = runtime.engine.run({
     runId,
     conversationId,
@@ -124,6 +124,7 @@ export async function answerConversation(runtime: Runtime, { tenantId, conversat
     history,
     message: batch.map(textOf).join("\n"),
     ...(sentAt === undefined ? {} : { sentAt }),
+    ...(askedAt === undefined ? {} : { askedAt }),
     signal: AbortSignal.any([signal, interrupt.signal]),
   });
   await follow(runtime, turn, run, signal, interrupt);

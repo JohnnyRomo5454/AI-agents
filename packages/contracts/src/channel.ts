@@ -19,6 +19,8 @@ export interface InboundMessage {
   text: string;
   attachment?: AttachmentKind;
   sentAt: Timestamp;
+  /** For a button that was pressed: when the message that had it went out. An old button answers an old question. */
+  askedAt?: Timestamp;
 }
 
 export interface OutboundMessage {

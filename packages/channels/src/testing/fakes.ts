@@ -116,8 +116,8 @@ export class FakeTelegram extends FakeProvider {
     return this.signed({ update_id: updateId, message: { message_id: updateId, date: Math.floor(at.getTime() / 1000), chat, from: { id: chatId, first_name: name }, ...fields } });
   }
 
-  press(updateId: number, chatId: number, data: string): RawRequest {
-    return this.signed({ update_id: updateId, callback_query: { id: `cb_${updateId}`, from: { id: chatId, first_name: "Laura" }, data, message: { chat: { id: chatId, type: "private" } } } });
+  press(updateId: number, chatId: number, data: string, askedAt?: Date): RawRequest {
+    return this.signed({ update_id: updateId, callback_query: { id: `cb_${updateId}`, from: { id: chatId, first_name: "Laura" }, data, message: { chat: { id: chatId, type: "private" }, ...(askedAt === undefined ? {} : { date: Math.floor(askedAt.getTime() / 1000) }) } } });
   }
 }
 

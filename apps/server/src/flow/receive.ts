@@ -39,6 +39,7 @@ export async function receive(runtime: Runtime, { tenantId, agentId, channel, co
         externalId: message.externalId,
         // A clock ahead of ours must not put a message after the ones that come later.
         sentAt: Date.parse(message.sentAt) > now.getTime() ? now.toISOString() : message.sentAt,
+        ...(message.askedAt === undefined ? {} : { askedAt: message.askedAt }),
         ...(message.attachment === undefined ? {} : { attachment: message.attachment }),
       },
       channel,

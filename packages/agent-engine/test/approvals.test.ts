@@ -105,6 +105,12 @@ describe("the answer of the customer", () => {
     expect(ran).toHaveLength(0);
   });
 
+  it("the button of an older question does not answer the new one", async () => {
+    const { reply, ran } = await waiting([{ text: "Do you confirm 15:00?" }]);
+    await play(reply("yes", { sentAt: "2026-01-05T10:05:00Z", askedAt: "2026-01-05T09:59:00Z" }));
+    expect(ran).toHaveLength(0);
+  });
+
   it("an expired approval does not run", async () => {
     const { reply, ran, clock, model } = await waiting([{ text: "It was too late." }]);
     clock.advance(31 * 60_000);

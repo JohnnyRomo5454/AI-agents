@@ -527,7 +527,7 @@ export class Run implements AgentRun {
     if (signals.length > 0) this.#record({ kind: "guard", name: "signals", ok: false, detail: { from, signals } });
   }
 
-  async *#openMessage({ message: written, sentAt, runId }: MessageInput): AsyncGenerator<AgentEvent, Ending | undefined, undefined> {
+  async *#openMessage({ message: written, sentAt, askedAt, runId }: MessageInput): AsyncGenerator<AgentEvent, Ending | undefined, undefined> {
     const { approvals, clock } = this.#deps;
     const { text: message = "", rejected } = this.#message ?? {};
     const pending = await approvals.get(this.#ref);
@@ -551,7 +551,7 @@ export class Run implements AgentRun {
     }
     if (byCustomer === undefined) return undefined;
 
-    const isLate = sentAt !== undefined && this.#wasWrittenBefore(sentAt, byCustomer);
+    const isLate = [sentAt, askedAt].some((at) => at !== undefined && this.#wasWrittenBefore(at, byCustomer));
     const reply = isLate ? "other" : readReply(message);
     const taken = await approvals.take(this.#ref, byCustomer.id);
     this.#record({ kind: "approval", name: byCustomer.tool, ok: taken !== null && reply === "yes", detail: { by: "customer", reply } });

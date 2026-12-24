@@ -39,6 +39,8 @@ describe("WhatsApp", () => {
       },
     ]);
     expect(channel.parse(fixture("whatsapp-button-reply.json"))[0]?.text).toBe("Yes");
+    const stamped = JSON.parse(new TextDecoder().decode(fixture("whatsapp-button-reply.json").body).replace('"option_1"', '"option_1@1767607200000"')) as unknown;
+    expect(channel.parse({ headers: {}, query: {}, body: new TextEncoder().encode(JSON.stringify(stamped)) })[0]).toMatchObject({ text: "Yes", askedAt: "2026-01-05T10:00:00.000Z" });
     // A reaction and a broken entry are not messages; the others still are.
     expect(channel.parse(fixture("whatsapp-media.json")).map(({ text, attachment }) => [text, attachment])).toEqual([
       ["", "audio"],

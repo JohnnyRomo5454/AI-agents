@@ -205,3 +205,57 @@ describe("one person who writes to two numbers of the same business", () => {
     expect(world.whatsapp.urls.map((url) => url.split("/").at(-2))).toEqual(["100000000000001", "100000000000009"]);
   });
 });
+
+describe("the button of an older question", () => {
+  it("does not accept the newer one", async () => {
+    const world = await createWorld();
+    const { telegram } = await world.providers();
+    let update = 1;
+    const say = async (text: string): Promise<void> => {
+      await telegram(world.telegram.update(update++, 42, world.clock.now(), { text }));
+      await world.run();
+    };
+    await say("I want to book a visit at 9");
+    const askedAt = world.clock.now();
+    await world.run(60_000);
+    await say("How much is the oven cleaning?");
+    await say("I want to book a visit at 11");
+    expect(world.telegram.sent.at(-1)?.buttons).toEqual(["Yes", "No"]);
+    await telegram(world.telegram.press(update++, 42, "Yes", askedAt));
+    await world.run();
+    expect(world.booked).toEqual([]);
+  });
+
+  it("and the button of the question that waits does", async () => {
+    const world = await createWorld();
+    const { telegram } = await world.providers();
+    await telegram(world.telegram.update(1, 42, world.clock.now(), { text: "I want to book a visit at 9" }));
+    await world.run();
+    await telegram(world.telegram.press(2, 42, "Yes", world.clock.now()));
+    await world.run();
+    expect(world.booked).toHaveLength(1);
+  });
+});
+
+describe("a process that ends in the middle of the last attempt", () => {
+  it("does not leave the customer without an answer", async () => {
+    const world = await createWorld();
+    const visitor = await world.visitor();
+    await visitor.say("m1", "How much is the oven cleaning?");
+    world.clock.advance(1500);
+    const { storage } = world.runtime;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const now = world.clock.now();
+      const lease = new Date(now.getTime() + 60_000).toISOString();
+      await storage.forWorker(async (sql) => {
+        await sql.query("select * from recover_lost_jobs($1::timestamptz)", [now.toISOString()]);
+        await sql.query("select * from claim_job($1::text[], $2::timestamptz, $3::timestamptz)", [["answer"], now.toISOString(), lease]);
+      });
+      world.clock.advance(61_000);
+    }
+    await world.run();
+    const { status, messages } = await visitor.conversation();
+    expect(status).toBe("waiting_human");
+    expect(last(messages)).toMatchObject({ author: "agent" });
+  });
+});

@@ -41,7 +41,7 @@ const messageSchema = z.object({
 const updateSchema = z.object({
   update_id: z.int(),
   message: messageSchema.optional(),
-  callback_query: z.object({ id: z.string(), from: userSchema, data: z.string().optional(), message: z.object({ chat: chatSchema }).optional() }).optional(),
+  callback_query: z.object({ id: z.string(), from: userSchema, data: z.string().optional(), message: z.object({ chat: chatSchema, date: z.int().optional() }).optional() }).optional(),
 });
 
 const ATTACHMENTS = [
@@ -105,7 +105,17 @@ export class TelegramChannel implements Channel {
     if (callback_query?.data !== undefined && callback_query.message?.chat.type === "private") {
       const customer = { channelUserId: String(callback_query.message.chat.id), name: nameOf(callback_query.from) };
       // The update does not say when the button was pressed.
-      return [{ externalId, customer, text: callback_query.data, sentAt: this.#options.clock.now().toISOString() }];
+      const { date } = callback_query.message;
+      return [
+        {
+          externalId,
+          customer,
+          text: callback_query.data,
+          sentAt: this.#options.clock.now().toISOString(),
+          // Zero when the message is too old for the bot to see it, which is old enough.
+          ...(date === undefined ? {} : { askedAt: new Date(date * 1000).toISOString() }),
+        },
+      ];
     }
     if (message?.chat.type !== "private") return [];
     const written = message.text ?? message.caption ?? "";
