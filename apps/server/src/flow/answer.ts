@@ -215,19 +215,23 @@ async function save(runtime: Runtime, turn: Turn, seen: Seen, result: RunResult,
     const conversation = await server.inbox.lock(conversationId);
     // Deleted meanwhile, or already saved by an earlier attempt.
     if (conversation === null || (await store.history.get(conversationId, runId)) !== null) return false;
+    const addCost = async (): Promise<void> => {
+      if (result.costUsd <= 0) return;
+      await store.costs.add({ runId, kind: "model", provider: "agent", model: turn.blueprint.id, costUsd: result.costUsd, at: runtime.clock.now().toISOString() });
+    };
     const taken = conversation.status === "human" || conversation.status === "closed" || (conversation.status === "waiting_human" && batch.length > 0);
     const newer = (await server.inbox.unclaimed(conversationId)).length > 0;
     if (!taken && newer && mayRestart && !seen.committed) {
       await server.inbox.release(runId);
+      // Nobody will read that answer, and it was paid all the same.
+      await addCost();
       await server.events.removeLive(conversationId, runId);
       await queueAgain(store, conversationId, `restart:${runId}:${result.runId}`);
       return false;
     }
 
     await store.history.append(conversationId, runId, taken ? unsaid(messages) : [...messages]);
-    if (result.costUsd > 0) {
-      await store.costs.add({ runId, kind: "model", provider: "agent", model: turn.blueprint.id, costUsd: result.costUsd, at: runtime.clock.now().toISOString() });
-    }
+    await addCost();
     if (taken) {
       await server.events.removeLive(conversationId, runId);
       return false;

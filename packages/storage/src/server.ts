@@ -280,6 +280,11 @@ export function serverOf(tenant: Tenant) {
       await tenant.query("update messages set run_id = $3 where tenant_id = $1 and id = any ($2::text[])", ids, runId);
     },
 
+    /** The next answers follow this version of the agent. */
+    async useAgentVersion(conversationId: string, version: number): Promise<void> {
+      await tenant.query("update conversations set agent_version = $3::int where tenant_id = $1 and id = $2", conversationId, version);
+    },
+
     async release(runId: string): Promise<void> {
       await tenant.query("update messages set run_id = null where tenant_id = $1 and run_id = $2 and author = 'customer'", runId);
     },

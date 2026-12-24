@@ -259,3 +259,61 @@ describe("a process that ends in the middle of the last attempt", () => {
     expect(last(messages)).toMatchObject({ author: "agent" });
   });
 });
+
+describe("an agent that changes", () => {
+  const change = async (world: Awaited<ReturnType<typeof createWorld>>): Promise<void> =>
+    world.runtime.storage.forTenant(world.tenantId, async (store) => {
+      const current = await store.agents.get("support");
+      if (current === null) throw new Error("There is no agent");
+      const { version: _version, tenantId: _tenantId, ...rest } = current;
+      await store.agents.save({ ...rest, greeting: { en: "Hi, I am the AI assistant of Bright Home.", es: "Hola, soy el asistente de IA de Bright Home." } });
+    });
+
+  it("is the new one for whoever writes again the next day, and the same in the middle of a talk", async () => {
+    const world = await createWorld();
+    const { telegram } = await world.providers();
+    let update = 1;
+    const say = async (): Promise<number | undefined> => {
+      await telegram(world.telegram.update(update++, 42, world.clock.now(), { text: "How much is the oven cleaning?" }));
+      await world.run();
+      return (await world.conversations())[0]?.agentVersion;
+    };
+    const first = await say();
+    await change(world);
+    expect(await say()).toBe(first);
+    world.clock.advance(24 * 60 * 60_000);
+    expect(await say()).toBe((first ?? 0) + 1);
+  });
+});
+
+describe("two numbers of the same business", () => {
+  it("both work: the second does not take the place of the first", async () => {
+    const world = await createWorld();
+    const keys = { tenantId: world.tenantId, agentId: "support", appSecret: "another-app-secret", verifyToken: "another-verify-token", accessToken: "another-access-token" };
+    const { paths } = await world.providers();
+    const second = await connectChannel(world.runtime, { channel: "whatsapp", ...keys, phoneNumberId: "200000000000002" });
+    expect(second.path).not.toBe(paths.whatsapp);
+    expect(await connectChannel(world.runtime, { channel: "whatsapp", ...keys, phoneNumberId: "200000000000002" })).toEqual(second);
+    const list = await world.runtime.storage.forServer(world.tenantId, (_, server) => server.connections.list());
+    expect(list.filter(({ channel }) => channel === "whatsapp").map(({ config }) => config.phoneNumberId)).toEqual([world.whatsapp.phoneNumberId, "200000000000002"]);
+  });
+});
+
+describe("an answer that starts again", () => {
+  it("counts what the first one cost", async () => {
+    const world = await createWorld();
+    const visitor = await world.visitor();
+    await visitor.say("m1", "How much is the oven cleaning?");
+    let isFirst = true;
+    world.model.before = async () => {
+      if (!isFirst) return;
+      isFirst = false;
+      await visitor.say("m2", "And the fridge?");
+    };
+    await world.run();
+    await world.run();
+    const { rows: runs } = await world.db.transaction((sql) => sql.query<{ total: number }>("select coalesce(sum(cost_usd), 0)::float8 as total from costs where kind = 'model'"));
+    const { rows: steps } = await world.db.transaction((sql) => sql.query<{ total: number }>("select coalesce(sum(cost_usd), 0)::float8 as total from trace_steps"));
+    expect(runs[0]?.total).toBeCloseTo(steps[0]?.total ?? -1, 6);
+  });
+});

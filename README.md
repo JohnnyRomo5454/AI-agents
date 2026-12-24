@@ -94,6 +94,7 @@ flowchart LR
 | [Security](docs/security.md) · [Evaluations](docs/evals.md) | What it resists, what it does not, and how a change that makes it worse is noticed |
 | [Models](packages/models/README.md) · [Providers](docs/providers.md) | The fake model, Claude, OpenAI and Gemini, and what a month costs |
 | [Install](docs/deploy.md) · [Runbook](docs/runbook.md) · [Load](docs/load.md) | Running it on your server, what to watch, and what it held |
+| [Client guide](docs/client-guide.md) ([español](docs/client-guide.es.md)) | What to ask, where each requirement goes, and going live |
 | [Create an agent](docs/new-agent.md) · [Add a type of document](docs/new-document-type.md) | How to make it yours |
 | [Reporting a problem](SECURITY.md) | How to do it in private |
 

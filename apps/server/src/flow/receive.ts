@@ -7,6 +7,9 @@ export const ANSWER = "answer";
 /** Fewer than usual: somebody is waiting, and after the last one a person is called. */
 export const ANSWER_ATTEMPTS = 3;
 
+/** After this time without a word, whoever writes again gets the agent as it is now, with its new prices and rules. */
+const NEW_START_MS = 6 * 60 * 60_000;
+
 export interface Arrival {
   tenantId: TenantId;
   agentId: string;
@@ -29,8 +32,13 @@ export async function receive(runtime: Runtime, { tenantId, agentId, channel, co
     if (known !== null) return { conversationId: known, created: false };
 
     const conversation = await openConversation(store, server, { runtime, agentId, channel, message });
-    await server.inbox.lock(conversation.id);
+    const locked = await server.inbox.lock(conversation.id);
     const now = runtime.clock.now();
+    // A question that waits for a yes was asked by the version of then, and stays with it.
+    if (locked?.status === "ai" && locked.pendingApproval === undefined && now.getTime() - Date.parse(locked.lastMessageAt) > NEW_START_MS) {
+      const latest = await store.agents.get(locked.agentId);
+      if (latest !== null && latest.version !== locked.agentVersion) await server.inbox.useAgentVersion(locked.id, latest.version);
+    }
     const saved = await server.inbox.add(
       {
         conversationId: conversation.id,

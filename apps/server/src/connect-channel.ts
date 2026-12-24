@@ -35,22 +35,29 @@ export async function connectChannel(runtime: Runtime, input: NewConnection): Pr
   if (!parsed.success) throw new AppError("invalid_input", z.prettifyError(parsed.error));
   const { data } = parsed;
   const tenantId = data.tenantId as TenantId;
-  const connectionId = `${data.channel}-${data.agentId}`;
+  const usual = `${data.channel}-${data.agentId}`;
+  /** The number or the bot itself, which its keys do not change. */
+  const place = data.channel === "whatsapp" ? data.phoneNumberId : (data.botToken.split(":")[0] ?? "");
 
   const [config, secrets]: Record<string, string>[] =
     data.channel === "whatsapp"
       ? [{ phoneNumberId: data.phoneNumberId }, { appSecret: data.appSecret, verifyToken: data.verifyToken, accessToken: data.accessToken }]
-      : [{}, { botToken: data.botToken, secretToken: data.secretToken }];
+      : [{ botId: place }, { botToken: data.botToken, secretToken: data.secretToken }];
 
-  await runtime.storage.forServer(tenantId, async ({ agents }, server) => {
+  const connectionId = await runtime.storage.forServer(tenantId, async ({ agents }, server) => {
     if ((await agents.get(data.agentId)) === null) throw new AppError("not_found", `The business has no agent "${data.agentId}"`);
+    // The same one again only renews its keys. Another one is added: it must not leave the first without service.
+    const known = await server.connections.get(usual);
+    const current = known?.config.phoneNumberId ?? known?.config.botId;
+    const id = current === undefined || current === place ? usual : `${usual}-${place}`;
     await server.connections.save({
-      id: connectionId,
+      id,
       channel: data.channel,
       agentId: data.agentId,
       config: config ?? {},
       secrets: encryptSecrets(secrets ?? {}, runtime.serverSecret),
     });
+    return id;
   });
   return { connectionId, path: webhookPath(data.channel, tenantId, connectionId) };
 }
