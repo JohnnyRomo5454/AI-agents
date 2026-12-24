@@ -1,4 +1,7 @@
-/* A token endpoint that changes the refresh token on every use, as Intuit does, and takes reuse as theft. */
+/*
+ * A token endpoint that changes the refresh token on every use, as Intuit does, and takes reuse as theft.
+ * Built by hand from RFC 6749 (https://www.rfc-editor.org/rfc/rfc6749#section-6); that the providers behave so is
+ * [VERIFICAR]. */
 import { fakeServer, type FakeServer } from "./fake-http.ts";
 
 export interface FakeOAuth extends FakeServer {

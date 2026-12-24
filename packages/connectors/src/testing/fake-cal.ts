@@ -1,4 +1,7 @@
-/* The part of the Cal.com API v2 that the adapter uses, in memory. It decides what is free, as Cal.com does. */
+/*
+ * The part of the Cal.com API v2 that the adapter uses, in memory. It decides what is free, as Cal.com does.
+ * Built by hand, following https://cal.com/docs/api-reference/v2 [VERIFICAR: the page was not opened, and nothing was
+ * recorded from the real service]. */
 import type { Clock } from "@ai-agents/contracts";
 import { freeSlots, type CalendarRules } from "../calendar/rules.ts";
 import { fakeServer, type FakeAnswer, type FakeServer } from "./fake-http.ts";
