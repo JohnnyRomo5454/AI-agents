@@ -1,5 +1,6 @@
 /** The MCP server at /mcp, with the API keys of the panel: a key with "read" sees its business and nothing else. */
 import { mcpHandler } from "@ai-agents/connectors/mcp";
+import { AppError } from "@ai-agents/contracts";
 import type { Hono } from "hono";
 import type { Runtime } from "../runtime.ts";
 import { fromApiKey } from "./auth.ts";
@@ -10,7 +11,11 @@ export function serveMcp(app: Hono<AppEnv>, runtime: Runtime): void {
   const handle = mcpHandler({
     logger,
     authenticate: async (apiKey) => {
-      const principal = await fromApiKey(runtime, apiKey).catch(() => null);
+      // Only a bad key is "no": a database that is down must not be told as one.
+      const principal = await fromApiKey(runtime, apiKey).catch((error: unknown) => {
+        if (error instanceof AppError && error.code === "unauthorized") return null;
+        throw error;
+      });
       return principal?.permissions.has("read") === true ? { tenantId: principal.tenantId } : null;
     },
     sources: {
