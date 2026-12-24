@@ -8,6 +8,7 @@ import { Icon } from "../ui/icons.tsx";
 import { Badge, Button, Confirm, Empty, ErrorState, Loaded, Loading, PageHeader, Problem, type Tone } from "../ui/ui.tsx";
 import { labelOf } from "./documents.tsx";
 import { LoadMore } from "./more.tsx";
+import { withoutMarks } from "./preview.ts";
 
 type Row = Answer<"GET /v1/panel/conversations">["items"][number];
 type Detail = Answer<"GET /v1/panel/conversations/{id}">;
@@ -121,7 +122,7 @@ function ConversationList({ filter, selected, link }: { filter: Record<string, s
                 <strong>{nameOf(row.customer, row.channel)}</strong>
                 <time dateTime={row.lastMessageAt}>{format.dateTime(row.lastMessageAt)}</time>
               </span>
-              <span className="item-preview">{row.preview}</span>
+              <span className="item-preview">{withoutMarks(row.preview)}</span>
               <span className="item-tags">
                 <Badge>{t.channels[row.channel]}</Badge>
                 {row.status === "closed" || row.status === "ai" ? (

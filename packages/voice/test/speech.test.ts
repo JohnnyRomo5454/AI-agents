@@ -79,6 +79,7 @@ describe("what is easy to mistake", () => {
 
 describe("any text", () => {
   it.each([
+    ["en", "We open at noon [104].", "We open at noon."],
     ["en", "A deep cleaning costs **$265** [1]. It takes about 4 hours.", "A deep cleaning costs two hundred sixty-five dollars. It takes about four hours."],
     ["en", "We open:\n- Monday to Friday: 8:00 am to 6:00 pm\n- Saturday: 9:00 am to 2:00 pm", "We open: Monday to Friday: eight in the morning to six in the evening. Saturday: nine in the morning to two in the afternoon"],
     ["es", "Abrimos de 8:00 a 18:00 y el sábado hasta las 14:00.", "Abrimos de las ocho de la mañana a las seis de la tarde y el sábado hasta las dos de la tarde."],

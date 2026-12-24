@@ -184,7 +184,7 @@ export function forSpeech(text: string, language: Language): string {
   const article = (time: string): string => (isSpanish ? atTime(time, "es").replace(/^a /, "") : sayTime(time, "en"));
   let said = text
     // The source of an answer is for who reads it.
-    .replace(/\s*\[\d{1,2}\]/g, "")
+    .replace(/\s*\[\d{1,3}\]/g, "")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(LINK, isSpanish ? "nuestra página web" : "our website")
     .replace(EMAIL, (email) => spellEmail(email, language));

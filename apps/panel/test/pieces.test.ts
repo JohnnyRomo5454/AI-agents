@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { diffLines } from "../src/screens/diff.ts";
 import { marksOf } from "../src/screens/marks.ts";
+import { withoutMarks } from "../src/screens/preview.ts";
 import { ceiling, daysBetween } from "../src/ui/scale.ts";
 
 /** A page where one point of the file is one pixel. */
@@ -38,5 +39,12 @@ describe("the axis of a chart", () => {
 
   it("has every day, also the ones when nothing happened", () => {
     expect(daysBetween("2026-02-27T23:00:00.000Z", "2026-03-01")).toEqual(["2026-02-27", "2026-02-28", "2026-03-01"]);
+  });
+});
+
+describe("the message shown in the list", () => {
+  it("has no numbers of citations, and keeps everything else", () => {
+    expect(withoutMarks("A deep clean is $265 [7]. We work until 6 PM [12][3].")).toBe("A deep clean is $265. We work until 6 PM.");
+    expect(withoutMarks("Order [BH-1042], 3 bedrooms [today]")).toBe("Order [BH-1042], 3 bedrooms [today]");
   });
 });
