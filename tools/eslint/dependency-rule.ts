@@ -42,7 +42,7 @@ const readManifest = (path: string): Manifest => JSON.parse(readFileSync(path, "
 const toPosix = (path: string): string => path.split(sep).join("/");
 
 export function readWorkspaces(root: string): Workspaces {
-  const list = globSync("{packages,agents,apps}/*/package.json", { cwd: root }).map((path) => {
+  const list = globSync("{packages,agents,apps,examples}/*/package.json", { cwd: root }).map((path) => {
     const folder = toPosix(dirname(path));
     return { folder, level: levelOf(folder), manifest: readManifest(join(root, path)) };
   });

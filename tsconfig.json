@@ -4,6 +4,6 @@
     "allowJs": true,
     "checkJs": true
   },
-  "include": ["packages", "agents", "apps", "scripts", "tools", "eslint.config.js", "vitest*.config.ts"],
-  "exclude": ["**/node_modules", "**/dist", "apps/widget/src", "apps/widget/test", "apps/demo-site", "apps/panel/src", "apps/panel/test", "agents/*/demo/public"]
+  "include": ["packages", "agents", "apps", "examples", "scripts", "tools", "eslint.config.js", "vitest*.config.ts"],
+  "exclude": ["**/node_modules", "**/dist", "apps/widget/src", "apps/widget/test", "apps/demo-site", "apps/panel/src", "apps/panel/test", "agents/*/demo/public", "examples/*/vendor"]
 }

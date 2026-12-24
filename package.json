@@ -12,7 +12,8 @@
   "workspaces": [
     "packages/*",
     "agents/*",
-    "apps/*"
+    "apps/*",
+    "examples/*"
   ],
   "scripts": {
     "check": "npm run typecheck && npm run lint && npm run test",

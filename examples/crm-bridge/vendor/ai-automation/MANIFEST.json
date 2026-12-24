@@ -1,0 +1,29 @@
+{
+  "repository": "https://github.com/JohnnyRomo5454/AI-automation",
+  "commit": "cc8c012138cfd1be5cf032a4d50e6c2e9a1ae222",
+  "files": {
+    "modulos/lead-capture/src/config.ts": "77bcb3d25563b23b61764b5ed92534b995a19012dbf210117a8da9085e29dc75",
+    "modulos/lead-capture/src/index.ts": "422eb7ba7e9186df111710fbbaa2b47f4b7d8d747764b750e60d49867657c6bd",
+    "modulos/lead-capture/src/lead-capture.ts": "293d696bbf39b474267cf085b900ca262b9c89d77f241169b8b41834ae90d283",
+    "modulos/lead-capture/src/round-robin.ts": "db30add82c87be070b815f4f83cadd6824141a5d317815e475b1c81e6abf2332",
+    "modulos/lead-capture/src/sources.ts": "cd4986a18871e937eca5042ff6b3e6fc4cdb26eed43f4dc4cccf52830d1f42b6",
+    "src/core/ai/demo-image.ts": "5188e790f956a7c8a15d00b76a4fa6ef9266b4fcf7cb725132a24cf5962087df",
+    "src/core/ai/mock-agent.ts": "28f21403103a8d54696d2871160444cad760c7603f0b4e03df1e3a8ef62c34fc",
+    "src/core/ai/mock-rules.ts": "149575bfa3c4b6ec6a2c454c4452ee8c4ec9e5f15792292f83cc00b2be37e84a",
+    "src/core/ai/mock.ts": "4a8e737a4746df6a11d4844554ec637b4234dfb18dc515334b2b1403fdfeb9d9",
+    "src/core/ai/parse.ts": "300df5be7c1a6d5f02efdf537d42348d92ed93a3356f4768fe7e02f4a3c9c2ed",
+    "src/core/ai/text.ts": "41c84f50ab0f268bdfc08f900a8a71b9114ecc55f31c31476d49a8cbb6c1d97d",
+    "src/core/ai/types.ts": "d59ee9b25209ff1bcb5c8d64579692191ee8c84940022f2304c3175a12c0d5ad",
+    "src/core/ai/usage.ts": "450c0a23f6e93701fc7817639ca42fcca0c4e176da2249b43c536b1e5d90a69d",
+    "src/core/crm/events.ts": "ea4db4a11f0785f208a879c30a9038496f28803b5ed9cbc48fb5daf16c2ffcb0",
+    "src/core/crm/mock-data.ts": "fb465dae1ae83ea3387c1ea45e62121c51cf6678396a24c93c269021050a54c1",
+    "src/core/crm/mock.ts": "ab2f159a9c4c2420dc39cd4702e7bbd31ef5195e13dbd9cdb0ba854b57c71a99",
+    "src/core/crm/normalize.ts": "c1e3c5854ea345f9560ba67eeb49e35a653863ac2353846a6c468300102fb61b",
+    "src/core/crm/rules.ts": "0b588877d38fc9d8dcd7176d48b2fbeb460204a9d10c1e899529ec4b0d5c5d52",
+    "src/core/crm/types.ts": "ad041c5d6f24b66c3e39a831cbc79f4e5a794f7a4b0d8908571713360a2e078f",
+    "src/core/utils/logger.ts": "9365a9af2a7bbaa1f9a4400b56189c12e19dc6542a2e784355d1699cc5c18a91",
+    "src/core/utils/queue.ts": "6ce39f829d1c1d4875408b21014acf79d913e8bf0979629c5bebab880a80dafd",
+    "src/core/utils/template.ts": "d1384fa3d15bd790a03c42f36ea4baa4ea6a5c811e045f6b36ff7a678f0c4afd",
+    "src/core/utils/timeout.ts": "113741c30b4dc445b495e647344177cc29ffe063a9c7cc5b5a0c6a8f7a8f1591"
+  }
+}

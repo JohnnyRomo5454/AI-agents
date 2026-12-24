@@ -7,3 +7,5 @@ export { guardedFetch, isPublicAddress, type Address, type GuardOptions, type Re
 export { call, DEFAULT_TIMEOUT_MS, type Call, type CallOptions, type Fetch } from "./http/request.ts";
 export { MemoryCalendar, type MemoryCalendarOptions } from "./memory-calendar.ts";
 export type { AccessSession } from "./oauth/session.ts";
+export { leadForm, WebhookCrm, type CrmWebhook, type WebhookCrmOptions } from "./crm-webhook.ts";
+export { sendWebhook, verifyWebhook, type WebhookOptions, type WebhookTarget } from "./webhook.ts";
