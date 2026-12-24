@@ -15,7 +15,7 @@ export interface StreamGuardOptions {
  * - releases the connection when the reader leaves early
  */
 export async function* guardStream(
-  open: (signal: AbortSignal) => AsyncIterable<ModelEvent>,
+  open: (signal: AbortSignal, alive: () => void) => AsyncIterable<ModelEvent>,
   options: StreamGuardOptions,
 ): AsyncGenerator<ModelEvent, void, undefined> {
   const { signal, idleTimeoutMs = 60_000 } = options;
@@ -28,11 +28,15 @@ export async function* guardStream(
   const onAbort = (): void => aborted.reject(abortError(signal));
   signal.addEventListener("abort", onAbort, { once: true });
 
+  // A provider that is thinking sends things that are not events yet: they count against the silence too.
+  let heardAt = 0;
+  const alive = (): void => void (heardAt += 1);
+
   let events: AsyncIterator<ModelEvent> | undefined;
   try {
-    events = open(connection.signal)[Symbol.asyncIterator]();
+    events = open(connection.signal, alive)[Symbol.asyncIterator]();
     for (;;) {
-      const next = await nextEvent(events, aborted.promise, idleTimeoutMs);
+      const next = await nextEvent(events, aborted.promise, idleTimeoutMs, () => heardAt);
       // The reader may have aborted while the event was on its way.
       if (signal.aborted) throw abortError(signal);
       if (next.done) throw new AppError("unavailable", "The model stopped before finishing its answer");
@@ -61,12 +65,16 @@ async function nextEvent(
   events: AsyncIterator<ModelEvent>,
   aborted: Promise<never>,
   idleTimeoutMs: number,
+  heardAt: () => number,
 ): Promise<IteratorResult<ModelEvent>> {
   const silence = Promise.withResolvers<never>();
-  const timer = setTimeout(
-    () => silence.reject(new AppError("timeout", `The model sent nothing in ${idleTimeoutMs} ms`)),
-    idleTimeoutMs,
-  );
+  let seen = heardAt();
+  const check = (): void => {
+    if (heardAt() === seen) return silence.reject(new AppError("timeout", `The model sent nothing in ${idleTimeoutMs} ms`));
+    seen = heardAt();
+    timer = setTimeout(check, idleTimeoutMs);
+  };
+  let timer = setTimeout(check, idleTimeoutMs);
   try {
     return await Promise.race([aborted, silence.promise, events.next()]);
   } finally {

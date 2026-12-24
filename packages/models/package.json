@@ -2,7 +2,7 @@
   "name": "@ai-agents/models",
   "version": "0.1.0",
   "private": true,
-  "description": "Language and embedding models behind one contract. Today: the mock ones.",
+  "description": "Language and embedding models behind one contract: Claude, OpenAI, Gemini and a mock.",
   "license": "UNLICENSED",
   "type": "module",
   "exports": {
@@ -14,6 +14,8 @@
   },
   "dependencies": {
     "@ai-agents/contracts": "*",
-    "@ai-agents/core": "*"
+    "@ai-agents/core": "*",
+    "@anthropic-ai/sdk": "^1.25.0",
+    "zod": "^4.6.7"
   }
 }

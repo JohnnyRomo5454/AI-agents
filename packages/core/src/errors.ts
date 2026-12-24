@@ -42,6 +42,7 @@ const NETWORK_CODES = new Set([
 const STATUS_CODES: Readonly<Record<number, ErrorCode>> = {
   400: "invalid_input",
   401: "unauthorized",
+  402: "forbidden",
   403: "forbidden",
   404: "not_found",
   408: "timeout",

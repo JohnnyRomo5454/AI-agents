@@ -21,7 +21,8 @@ export interface RetryOptions {
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
 }
 
-function requestedWait(error: unknown): number | undefined {
+/** The wait that the server asked for, found through the chain of causes. */
+export function requestedWait(error: unknown): number | undefined {
   for (let current = error, depth = 0; current instanceof Error && depth < 5; current = current.cause, depth++) {
     if (current instanceof HttpError) return current.retryAfterMs;
   }
