@@ -9,3 +9,6 @@ export { MemoryCalendar, type MemoryCalendarOptions } from "./memory-calendar.ts
 export type { AccessSession } from "./oauth/session.ts";
 export { leadForm, WebhookCrm, type CrmWebhook, type WebhookCrmOptions } from "./crm-webhook.ts";
 export { sendWebhook, verifyWebhook, type WebhookOptions, type WebhookTarget } from "./webhook.ts";
+export { Connections, type ConnectionsOptions, type ConnectionView } from "./oauth/connections.ts";
+export { googleProvider, quickbooksProvider, type OAuthApp, type OAuthProvider } from "./oauth/providers.ts";
+export { MemoryConnectionStore } from "./oauth/memory-store.ts";

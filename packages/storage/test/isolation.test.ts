@@ -48,6 +48,10 @@ async function fill(tenantId: TenantId) {
     await server.limits.hit("visitor:x", 60_000);
     await server.panel.noteUnanswered({ conversationId, question: "secret", topic: "secret" });
   });
+  await t.storage.connections.save(tenantId, { provider: "google", status: "active", secrets: "secret", expiresAt: at, updatedAt: at });
+  await t.storage.connections.addPending(tenantId, "hash", { provider: "google", verifier: "secret", expiresAt: "2027-01-01T00:00:00.000Z" });
+  await t.storage.coordinator.take(tenantId, "oauth:google", "secret", 60_000);
+  await t.storage.coordinator.markDone(tenantId, "move:secret");
   await t.storage.calls.open(tenantId, { callId: "c1", agentId: "support", from: "secret", to: "", language: "en", startedAt: at });
   await t.storage.calls.begin(tenantId, "c1", { toolCallId: "t1", tool: "book_visit", input: "secret", at, turn: 0 });
   const document = { ...documentOf(`${tenantId}:file-doc`, conversationId), createdAt: at };
@@ -158,6 +162,12 @@ describe("one tenant with the ids of another", () => {
     const step = { ...ref, runId: "r", index: 0, kind: "model" as const, name: "m", startedAt: at, ms: 1, ok: true, detail: {} };
     await expect(t.storage.trace.record(step)).rejects.toMatchObject({ code: "not_found" });
 
+    expect(await t.storage.connections.get(mine, "google")).toBeNull();
+    expect(await t.storage.connections.list(mine)).toEqual([]);
+    expect(await t.storage.connections.takePending(mine, "hash")).toBeNull();
+    await t.storage.connections.delete(mine, "google");
+    await t.storage.coordinator.release(mine, "oauth:google", "secret");
+    expect(await t.storage.coordinator.isDone(mine, "move:secret")).toBe(false);
     expect(await contentOf(theirs)).toEqual(before);
   });
 

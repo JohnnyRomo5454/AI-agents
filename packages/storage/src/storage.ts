@@ -5,6 +5,8 @@ import {
   type ApprovalStore,
   type CallStore,
   type DocumentStore,
+  type ConnectionStore,
+  type Coordinator,
   type Clock,
   type ReserveBudget,
   type Storage,
@@ -16,6 +18,7 @@ import { toAppError, type IdGenerator, type Logger } from "@ai-agents/core";
 import { z } from "zod";
 import { agentsOf, type BlueprintCatalog } from "./agents.ts";
 import { callsIn } from "./calls.ts";
+import { connectionStoreIn, coordinatorIn } from "./connections.ts";
 import { conversationsOf, historyOf, messagesOf } from "./conversations.ts";
 import type { Database, Sql } from "./database.ts";
 import { documentStoreIn } from "./document-store.ts";
@@ -69,6 +72,8 @@ export class PostgresStorage implements Storage {
   readonly calls: CallStore;
   /** What the document process needs somebody to remember. */
   readonly documents: DocumentStore;
+  readonly connections: ConnectionStore;
+  readonly coordinator: Coordinator;
   readonly #options: StorageOptions;
 
   constructor(options: StorageOptions) {
@@ -80,6 +85,8 @@ export class PostgresStorage implements Storage {
     this.trace = traceIn(run);
     this.calls = callsIn(run);
     this.documents = documentStoreIn(run);
+    this.connections = connectionStoreIn(run);
+    this.coordinator = coordinatorIn(run);
   }
 
   /** A budget that stops at this part of the day's: for work that can wait, such as reading documents. */

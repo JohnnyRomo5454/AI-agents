@@ -9,6 +9,7 @@ export * from "./ids.ts";
 export * from "./logger.ts";
 export * from "./opt-out.ts";
 export * from "./retry.ts";
+export * from "./seal.ts";
 export * from "./signature.ts";
 export * from "./text.ts";
 export * from "./time.ts";

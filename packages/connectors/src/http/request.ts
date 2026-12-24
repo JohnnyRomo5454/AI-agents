@@ -39,24 +39,36 @@ const parsed = (text: string): unknown => {
   }
 };
 
-/**
- * One request to another system, with a deadline. Gives the JSON of a 2xx answer; anything else is an `AppError`
- * that says only the status, never what was sent or what came back: both may carry data of a customer.
- */
-export async function call({ method = "GET", url, headers = {}, body }: Call, { fetch: send = fetch, timeoutMs = DEFAULT_TIMEOUT_MS }: CallOptions = {}): Promise<unknown> {
-  let response: Response;
-  let text: string;
+export interface Answer {
+  ok: boolean;
+  status: number;
+  headers: Headers;
+  /** The JSON of the answer, when it is JSON. */
+  body: unknown;
+}
+
+/** One request to another system, with a deadline. Gives whatever it answers; only not answering is an error. */
+export async function exchange({ method = "GET", url, headers = {}, body }: Call, { fetch: send = fetch, timeoutMs = DEFAULT_TIMEOUT_MS }: CallOptions = {}): Promise<Answer> {
   try {
-    response = await send(url, { method, headers, ...(body === undefined ? {} : { body }), signal: AbortSignal.timeout(timeoutMs) });
-    text = await textOf(response);
+    const response = await send(url, { method, headers, ...(body === undefined ? {} : { body }), signal: AbortSignal.timeout(timeoutMs) });
+    return { ok: response.ok, status: response.status, headers: response.headers, body: parsed(await textOf(response)) };
   } catch (error) {
     throw toAppError(error);
   }
-  if (response.ok) return parsed(text);
-  const wait = response.headers.get("retry-after");
-  const sentAt = response.headers.get("date");
+}
+
+/** The `AppError` of an answer that is not a 2xx: it says only the status, never what was sent or what came back, which may carry data of a customer. */
+export function refusalOf({ status, headers }: Answer): AppError {
+  const wait = headers.get("retry-after");
+  const sentAt = headers.get("date");
   // A wait given as a date is only usable against the clock of who sent it.
   const retryAfterMs = sentAt === null && !/^\d+$/.test(wait ?? "") ? undefined : parseRetryAfter(wait, new Date(sentAt ?? 0));
-  const cause = new HttpError(response.status, `The other system answered ${response.status}`, { retryAfterMs });
-  throw toAppError(cause);
+  return toAppError(new HttpError(status, `The other system answered ${status}`, { retryAfterMs }));
+}
+
+/** Like `exchange`, and gives the JSON of a 2xx answer; anything else is an `AppError`. */
+export async function call(request: Call, options: CallOptions = {}): Promise<unknown> {
+  const answer = await exchange(request, options);
+  if (answer.ok) return answer.body;
+  throw refusalOf(answer);
 }

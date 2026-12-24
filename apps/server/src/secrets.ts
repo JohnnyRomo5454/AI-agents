@@ -1,7 +1,8 @@
 /** Passwords, keys and tokens. Only hashes are stored, and the keys of the channels are encrypted. */
-import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { AppError, type TenantId } from "@ai-agents/contracts";
+import { createSealer } from "@ai-agents/core";
 
 /** A new secret of 24 random bytes, safe in an address. Injected, so tests know every one. */
 export type TokenSource = () => string;
@@ -23,23 +24,15 @@ export async function checkPassword(password: string, stored: string): Promise<b
   return wanted.length === hash.length && timingSafeEqual(hash, wanted);
 }
 
-const keyFrom = (secret: string): Buffer => Buffer.from(hkdfSync("sha256", secret, "ai-agents", "channel-secrets", 32));
+const channels = (serverSecret: string) => createSealer(serverSecret, "channel-secrets");
 
-export function encryptSecrets(values: Record<string, string>, serverSecret: string): string {
-  const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", keyFrom(serverSecret), iv);
-  const body = Buffer.concat([cipher.update(JSON.stringify(values), "utf8"), cipher.final()]);
-  return [iv, cipher.getAuthTag(), body].map((part) => part.toString("base64url")).join(".");
-}
+export const encryptSecrets = (values: Record<string, string>, serverSecret: string): string => channels(serverSecret).seal(values);
 
 export function decryptSecrets(encrypted: string, serverSecret: string): Record<string, string> {
   try {
-    const [iv, tag, body] = encrypted.split(".").map((part) => Buffer.from(part, "base64url"));
-    const decipher = createDecipheriv("aes-256-gcm", keyFrom(serverSecret), iv ?? Buffer.alloc(0), { authTagLength: 16 });
-    decipher.setAuthTag(tag ?? Buffer.alloc(0));
-    return JSON.parse(Buffer.concat([decipher.update(body ?? Buffer.alloc(0)), decipher.final()]).toString("utf8")) as Record<string, string>;
-  } catch {
-    throw new AppError("internal", "The keys of a channel cannot be read: was the server secret changed?");
+    return channels(serverSecret).open(encrypted);
+  } catch (cause) {
+    throw new AppError("internal", "The keys of a channel cannot be read: was the server secret changed?", { cause });
   }
 }
 

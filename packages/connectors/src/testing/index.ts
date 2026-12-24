@@ -6,6 +6,8 @@
  *   });
  */
 export * from "./calendar-contract.ts";
+export * from "./connections-contract.ts";
 export * from "./fake-cal.ts";
 export * from "./fake-google-calendar.ts";
 export * from "./fake-http.ts";
+export * from "./fake-oauth.ts";
