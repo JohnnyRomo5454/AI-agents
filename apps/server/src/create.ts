@@ -14,7 +14,7 @@ import type { Runtime } from "./runtime.ts";
 import { randomToken, sha256, type TokenSource } from "./secrets.ts";
 import { globalTelemetry, instruments, type Instruments, type Telemetry } from "./telemetry/instruments.ts";
 import { DEFAULT_SETTINGS, type Settings } from "./settings.ts";
-import { createSendWorker, createWorker } from "./worker.ts";
+import { createSendWorker, createWorker, onLostJob } from "./worker.ts";
 
 /** What the server gives to the tools of an agent. */
 export interface ToolHelp {
@@ -219,7 +219,7 @@ export function assemble(parts: RuntimeParts): Assembly {
     createSendWorker: (options) => createSendWorker(runtime, options),
     createDocumentWorker: (options) => {
       if (documents === undefined) return undefined;
-      const worker = new PostgresJobWorker({ storage, clock, logger, alerts: parts.alerts, pollMs: 200, concurrency: DOCUMENTS_AT_ONCE, around: measure.job, ...options });
+      const worker = new PostgresJobWorker({ storage, clock, logger, alerts: parts.alerts, pollMs: 200, concurrency: DOCUMENTS_AT_ONCE, around: measure.job, onLost: onLostJob(runtime), ...options });
       documents.reader.handleJobs(worker);
       return worker;
     },

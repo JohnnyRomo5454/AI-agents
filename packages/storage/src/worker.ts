@@ -23,6 +23,11 @@ export interface WorkerOptions {
   retryDelayMs?: number;
   /** How long `stop` waits for the running jobs before cancelling them. Default 30 seconds. */
   stopMs?: number;
+  /**
+   * A job whose last attempt ended with its process, so its handler could not do anything about it. Any worker finds
+   * it, also one that does not handle that type: give it to all of them.
+   */
+  onLost?: (job: Job) => Promise<void>;
   /** Around each job, to measure it. It must run the job and let its error through. */
   around?: (job: Job, work: () => Promise<void>) => Promise<void>;
 }
@@ -64,6 +69,7 @@ export class PostgresJobWorker implements JobWorker {
       retryDelayMs: 5000,
       stopMs: 30_000,
       around: (_, work) => work(),
+      onLost: () => Promise.resolve(),
       ...options,
     };
   }
@@ -148,7 +154,15 @@ export class PostgresJobWorker implements JobWorker {
       ]);
       return { dead: lost.rows, claimed: rows[0] };
     });
-    for (const row of dead) await this.#report(row, row.last_error ?? "timeout");
+    for (const row of dead) {
+      await this.#report(row, row.last_error ?? "timeout");
+      const job = toJob(row);
+      try {
+        await storage.insideTenant(job.tenantId, () => this.#options.onLost(job));
+      } catch (error) {
+        this.#options.logger.error("Nobody could be told about a lost job", { tenantId: job.tenantId, jobId: job.id, error });
+      }
+    }
     return claimed;
   }
 

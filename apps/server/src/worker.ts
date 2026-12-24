@@ -13,6 +13,13 @@ function isLastAttempt({ attempt, maxAttempts = 1 }: Job, error: unknown, signal
   return attempt >= maxAttempts || isPermanent(error);
 }
 
+/** The process ended in the middle of the last attempt: the customer still has to hear something. */
+export const onLostJob =
+  (runtime: Runtime) =>
+  async (job: Job): Promise<void> => {
+    if (job.type === ANSWER) await callPerson(runtime, job);
+  };
+
 /** Messages sent at once by each process. */
 const SENDS_AT_ONCE = 10;
 
@@ -22,14 +29,14 @@ const SENDS_AT_ONCE = 10;
  */
 export function createSendWorker(runtime: Runtime, options: { concurrency?: number; pollMs?: number } = {}): PostgresJobWorker {
   const { storage, clock, logger, alerts } = runtime;
-  const worker = new PostgresJobWorker({ storage, clock, logger, alerts, pollMs: 100, concurrency: SENDS_AT_ONCE, around: runtime.measure.job, ...options });
+  const worker = new PostgresJobWorker({ storage, clock, logger, alerts, pollMs: 100, concurrency: SENDS_AT_ONCE, around: runtime.measure.job, onLost: onLostJob(runtime), ...options });
   worker.on(SEND, (job) => sendMessage(runtime, job));
   return worker;
 }
 
 export function createWorker(runtime: Runtime, options: { concurrency?: number; pollMs?: number; retryDelayMs?: number; random?: () => number } = {}): PostgresJobWorker {
   const { storage, clock, logger, alerts } = runtime;
-  const worker = new PostgresJobWorker({ storage, clock, logger, alerts, pollMs: 200, around: runtime.measure.job, ...options });
+  const worker = new PostgresJobWorker({ storage, clock, logger, alerts, pollMs: 200, around: runtime.measure.job, onLost: onLostJob(runtime), ...options });
   worker.on(ANSWER, async (job, signal) => {
     try {
       await answerConversation(runtime, job, signal);
