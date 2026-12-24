@@ -2,7 +2,7 @@
   "name": "@ai-agents/connectors",
   "version": "0.1.0",
   "private": true,
-  "description": "The systems of a business behind their contracts. Today: a calendar in memory, and the tests that every real one must pass.",
+  "description": "The systems of a business behind their contracts: calendars, CRM, spreadsheets, accounting, webhooks and an MCP server, each with a stand-in to test it without accounts.",
   "license": "UNLICENSED",
   "type": "module",
   "exports": {
@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@ai-agents/contracts": "*",
-    "@ai-agents/core": "*"
+    "@ai-agents/core": "*",
+    "zod": "^4.6.7"
   }
 }

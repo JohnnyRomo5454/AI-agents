@@ -1,46 +1,12 @@
 import { AppError, type Booking, type CalendarPort, type Clock, type Slot, type TenantId, type Timestamp } from "@ai-agents/contracts";
-import { addDays, fold, fromLocal, toLocal, weekdayOf, type LocalDate, type LocalTime, type Random } from "@ai-agents/core";
-
-export interface OpenHours {
-  from: LocalTime;
-  /** "24:00" is the end of the day. */
-  to: LocalTime;
-}
-
-/** How a business works. A break is the space between two open hours. */
-export interface CalendarRules {
-  /** IANA name of the zone that all these hours are in. */
-  timeZone: string;
-  /** Minutes of each service, by its name. */
-  services: Readonly<Record<string, number>>;
-  /** By day of the week, where 0 is Sunday. A visit fits whole inside one of them. */
-  hours: Readonly<Partial<Record<number, readonly OpenHours[]>>>;
-  /** They replace the hours of that day: "2026-11-26", or "*-12-25" for every year. Empty is closed. */
-  specialDays?: Readonly<Record<string, readonly OpenHours[]>>;
-  /** No visit starts later than this. */
-  lastStart?: LocalTime;
-  /** To go from one visit to the next one. */
-  marginMinutes: number;
-  /** A visit can start every so many minutes. */
-  stepMinutes: number;
-  /** Nobody can arrive in five minutes. */
-  noticeMinutes: number;
-  /** How far ahead somebody can book. */
-  horizonDays: number;
-}
+import type { Random } from "@ai-agents/core";
+import { emailKey, freeSlots, phoneKey, serviceOf, type CalendarRules } from "./calendar/rules.ts";
 
 export interface MemoryCalendarOptions {
   rules: Readonly<Record<string, CalendarRules>>;
   clock: Clock;
   random: Random;
 }
-
-const MINUTE = 60_000;
-const minutesOf = (time: LocalTime): number => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
-const timeOf = (minutes: number): LocalTime => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-/** With or without the country code. */
-const phoneKey = (phone: string | undefined): string => (phone ?? "").replace(/\D/g, "").slice(-10);
-const emailKey = (email: string | undefined): string => (email ?? "").trim().toLowerCase();
 
 /** A calendar with the rules of a real one. Every change happens in one step, so two people never get the same time. */
 export class MemoryCalendar implements CalendarPort {
@@ -123,11 +89,8 @@ export class MemoryCalendar implements CalendarPort {
     }
   }
 
-  #rules(tenantId: TenantId, service: string): { rules: CalendarRules; minutes: number } {
-    const rules = this.#options.rules[tenantId];
-    const found = Object.entries(rules?.services ?? {}).find(([name]) => fold(name) === fold(service));
-    if (rules === undefined || found === undefined) throw new AppError("not_found", "Nobody gives that service");
-    return { rules, minutes: found[1] };
+  #minutes(tenantId: TenantId, service: string): { rules: CalendarRules; minutes: number } {
+    return serviceOf(this.#options.rules[tenantId], service);
   }
 
   /** The slot, if it is free right now. No wait between looking and taking it. */
@@ -139,45 +102,10 @@ export class MemoryCalendar implements CalendarPort {
     return slot;
   }
 
-  /** The ones that start from `from`, and before `to`. */
   #free(tenantId: TenantId, service: string, from: Date, to: Date, except?: string): Slot[] {
-    const { rules, minutes } = this.#rules(tenantId, service);
-    const now = this.#options.clock.now().getTime();
-    const first = Math.max(from.getTime(), now + rules.noticeMinutes * MINUTE);
-    const last = Math.min(to.getTime(), now + rules.horizonDays * 24 * 60 * MINUTE);
-    if (!(first < last)) return [];
-    const margin = rules.marginMinutes * MINUTE;
-    const taken = this.#of(tenantId)
+    const busy = this.#of(tenantId)
       .filter(({ id, status }) => status === "confirmed" && id !== except)
-      .map(({ startsAt, endsAt }) => ({ from: Date.parse(startsAt) - margin, to: Date.parse(endsAt) + margin }));
-
-    const slots: Slot[] = [];
-    const end = toLocal(new Date(last), rules.timeZone).date;
-    for (let day = toLocal(new Date(first), rules.timeZone).date; day <= end; day = addDays(day, 1)) {
-      for (const start of this.#startsOf(day, rules, minutes)) {
-        const finish = start + minutes * MINUTE;
-        if (start < first || start >= last || taken.some((one) => start < one.to && finish > one.from)) continue;
-        slots.push({ startsAt: new Date(start).toISOString(), endsAt: new Date(finish).toISOString() });
-      }
-    }
-    return slots;
-  }
-
-  /** Instants at which a visit of that length could start that day, if nothing was booked. */
-  #startsOf(day: LocalDate, { timeZone, hours, specialDays = {}, lastStart = "24:00", stepMinutes }: CalendarRules, minutes: number): number[] {
-    const open = specialDays[day] ?? specialDays[`*${day.slice(4)}`] ?? hours[weekdayOf(day)] ?? [];
-    const instantOf = (time: LocalTime): number | undefined =>
-      (time === "24:00" ? fromLocal({ date: addDays(day, 1), time: "00:00" }, timeZone) : fromLocal({ date: day, time }, timeZone))?.getTime();
-    const starts = open.flatMap(({ from, to }) => {
-      const close = instantOf(to);
-      const found: number[] = [];
-      for (let minute = minutesOf(from); minute < minutesOf(to) && minute <= minutesOf(lastStart); minute += stepMinutes) {
-        // Undefined in the hour that the spring change skips. The visit lasts the same, also when the clock changes in the middle.
-        const start = instantOf(timeOf(minute));
-        if (start !== undefined && close !== undefined && start + minutes * MINUTE <= close) found.push(start);
-      }
-      return found;
-    });
-    return starts.sort((a, b) => a - b);
+      .map(({ startsAt, endsAt }) => ({ from: Date.parse(startsAt), to: Date.parse(endsAt) }));
+    return freeSlots({ ...this.#minutes(tenantId, service), from, to, now: this.#options.clock.now(), busy });
   }
 }

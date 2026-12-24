@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { AppError, type Booking, type CalendarPort, type ErrorCode, type Slot, type TenantId, type Timestamp } from "@ai-agents/contracts";
 import { fromLocal, toLocal } from "@ai-agents/core";
-import type { CalendarRules } from "../memory-calendar.ts";
+import type { CalendarRules } from "../calendar/rules.ts";
 
 /** The business of the tests. Whoever adapts a real calendar gives it these hours. */
 export const contractRules: CalendarRules = {
