@@ -46,7 +46,7 @@
     "evals": "node scripts/evals.ts",
     "demo:evals": "npm run demo --workspace @ai-agents/evals",
     "demo:all": "npm run demo:all --workspace @ai-agents/panel --",
-    "demo:site": "npm run demo --workspace @ai-agents/site",
+    "demo:site": "npm run start --workspace @ai-agents/site",
     "build:site": "npm run build --workspace @ai-agents/site"
   },
   "devDependencies": {

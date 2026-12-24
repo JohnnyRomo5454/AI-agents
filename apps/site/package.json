@@ -7,7 +7,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.ts",
-    "demo": "node serve.ts"
+    "start": "node serve.ts"
   },
   "dependencies": {
     "@ai-agents/agent-engine": "*",
