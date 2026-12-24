@@ -105,7 +105,7 @@ describe("Retell", () => {
     const reply: VoiceToolReply = { toolCallId: "t1", speech: "One moment", transferTo: "+15125550142" };
     expect(retell().formatToolReply([reply])).toEqual({ tool_call_id: "t1", result: "One moment", then: "Say the result, then use transfer_to_on_duty." });
     expect(retell().formatToolReply([{ ...reply, transferTo: "+15125550199" }])).toMatchObject({ then: "You cannot pass this call. Take a message." });
-    expect(retell().formatToolReply([{ toolCallId: "t1", speech: "Goodbye", endCall: true }])).toMatchObject({ then: "Say the result, then use end_call." });
+    expect(retell().formatToolReply([{ toolCallId: "t1", speech: "Goodbye", endCall: true }])).toMatchObject({ then: "Say the result, then use hang_up." });
   });
 });
 
@@ -174,7 +174,7 @@ describe("the exported configuration", () => {
           { type: "custom", name: "find_times", url: input.webhookUrl, args_at_root: false, parameters },
           { type: "transfer_call", name: "transfer_to_desk", transfer_destination: { type: "predefined", number: "+15125550100" } },
           { type: "transfer_call", name: "transfer_to_on_duty" },
-          { type: "end_call", name: "end_call" },
+          { type: "end_call", name: "hang_up" },
         ],
       },
       agent: { webhook_url: input.webhookUrl, webhook_events: ["call_started", "call_ended"], language: "en-US", voice_id: "REPLACE_WITH_VOICE_ID" },

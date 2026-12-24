@@ -29,7 +29,8 @@ export interface RetellOptions {
 const SIGNATURE = /^v=(\d{1,16}),d=([0-9a-f]{64})$/;
 /** The one of the official package. */
 const TOLERANCE_MS = 5 * 60_000;
-const END_CALL = "end_call";
+/** Its own name: an agent can have a tool `end_call` that writes down why it ended. */
+const HANG_UP = "hang_up";
 
 const utterance = z.object({ role: z.string(), content: z.string().optional(), words: z.array(z.object({ start: z.number().optional() })).optional() });
 const invocation = z.object({ role: z.string(), name: z.string().optional(), arguments: z.string().optional(), tool_call_id: z.string().optional() });
@@ -150,7 +151,7 @@ export class RetellVoice implements VoicePlatform {
       const tool = Object.entries(this.#options.transfers ?? {}).find(([, number]) => number === transferTo)?.[0];
       return { ...told, then: tool === undefined ? "You cannot pass this call. Take a message." : `Say the result, then use ${tool}.` };
     }
-    return endCall === true ? { ...told, then: `Say the result, then use ${END_CALL}.` } : told;
+    return endCall === true ? { ...told, then: `Say the result, then use ${HANG_UP}.` } : told;
   }
 
   /**
@@ -178,7 +179,7 @@ export class RetellVoice implements VoicePlatform {
       llm: {
         general_prompt: systemPrompt,
         begin_message: greeting,
-        general_tools: [...functions, ...transfers, { type: "end_call", name: END_CALL, description: "Hang up. Only when a tool result tells you to, or after the caller says goodbye." }],
+        general_tools: [...functions, ...transfers, { type: "end_call", name: HANG_UP, description: "Hang up. Only when a tool result tells you to, or after the caller says goodbye." }],
       },
       agent: {
         response_engine: { type: "retell-llm", llm_id: "REPLACE_WITH_LLM_ID" },

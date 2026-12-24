@@ -32,6 +32,7 @@
     "demo:storage": "npm run demo --workspace @ai-agents/storage",
     "demo:models": "npm run demo --workspace @ai-agents/models",
     "demo:channels": "npm run demo:channels --workspace @ai-agents/server",
+    "voice:export": "node agents/receptionist/demo/voice-export.ts",
     "new:package": "node scripts/new-package.ts",
     "new:agent": "node scripts/new-agent.ts",
     "knowledge:score": "node packages/knowledge/demo/score.ts",
