@@ -6,3 +6,4 @@ export type { ScriptedCall, ScriptedStep } from "./mock/script.ts";
 export * from "./stream.ts";
 export * from "./providers/claude.ts";
 export * from "./providers/config.ts";
+export * from "./providers/openai.ts";

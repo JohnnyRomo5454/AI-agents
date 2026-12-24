@@ -8,17 +8,19 @@ const claudeTier = z.strictObject({
   thinking: z.enum(["adaptive", "disabled"]).exactOptional(),
   serverFallback: z.boolean().exactOptional(),
 });
-const tier = z.strictObject({ model: z.string().min(1) });
+const openaiTier = z.strictObject({ model: z.string().min(1), effort: z.enum(["none", "minimal", "low", "medium", "high", "xhigh", "max"]).exactOptional() });
+const geminiTier = z.strictObject({ model: z.string().min(1), thinkingLevel: z.enum(["minimal", "low", "medium", "high"]).exactOptional() });
 const embeddings = z.strictObject({ model: z.string().min(1), dimensions: z.int().positive() });
 
 const modelsSchema = z.strictObject({
   claude: z.strictObject({ smart: claudeTier, fast: claudeTier }),
-  openai: z.strictObject({ smart: tier, fast: tier, embeddings }),
-  gemini: z.strictObject({ smart: tier, fast: tier, embeddings }),
+  openai: z.strictObject({ smart: openaiTier, fast: openaiTier, embeddings }),
+  gemini: z.strictObject({ smart: geminiTier, fast: geminiTier, embeddings }),
 });
 
 export type ClaudeTier = z.infer<typeof claudeTier>;
-export type Tier = z.infer<typeof tier>;
+export type OpenAiTier = z.infer<typeof openaiTier>;
+export type GeminiTier = z.infer<typeof geminiTier>;
 export type EmbeddingChoice = z.infer<typeof embeddings>;
 export type Provider = keyof z.infer<typeof modelsSchema>;
 export interface Tiers<Choice> {
@@ -32,9 +34,7 @@ let models: z.infer<typeof modelsSchema> | undefined;
 const defaults = (): z.infer<typeof modelsSchema> => (models ??= modelsSchema.parse(read("../../models.json")));
 
 /** The models of each tier, as `models.json` says. An adapter takes others through its `tiers` option. */
-export function defaultTiers(provider: "claude"): Tiers<ClaudeTier>;
-export function defaultTiers(provider: "openai" | "gemini"): Tiers<Tier>;
-export function defaultTiers(provider: Provider): Tiers<ClaudeTier> {
+export function defaultTiers<Name extends Provider>(provider: Name): Pick<z.infer<typeof modelsSchema>[Name], "smart" | "fast"> {
   const { smart, fast } = defaults()[provider];
   return { smart, fast };
 }

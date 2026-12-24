@@ -83,3 +83,18 @@ export function assertSize(provider: string, request: ModelRequest, limits: Size
     throw new AppError("invalid_input", `The request is larger than ${provider} accepts (${Math.floor(limits.request / MB)} MB)`);
   }
 }
+
+/** Data that a provider sends and cannot be read is the provider failing, not the caller. */
+export function read<Output>(provider: string, schema: { safeParse: (value: unknown) => { success: true; data: Output } | { success: false } }, data: unknown): Output {
+  const parsed = schema.safeParse(data);
+  if (parsed.success) return parsed.data;
+  throw new AppError("unavailable", `${provider} answered in a shape that cannot be read`);
+}
+
+export function readJson(provider: string, text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    throw new AppError("unavailable", `${provider} answered in a shape that cannot be read`);
+  }
+}

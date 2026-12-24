@@ -4,13 +4,13 @@
     "fast": { "model": "claude-haiku-5-5", "effort": "low", "thinking": "disabled" }
   },
   "openai": {
-    "smart": { "model": "gpt-6.2-sol" },
-    "fast": { "model": "gpt-6-luna" },
+    "smart": { "model": "gpt-6.2-sol", "effort": "low" },
+    "fast": { "model": "gpt-6-luna", "effort": "low" },
     "embeddings": { "model": "text-embedding-3-small", "dimensions": 1536 }
   },
   "gemini": {
-    "smart": { "model": "gemini-3.8-flash" },
-    "fast": { "model": "gemini-3.5-flash-lite" },
+    "smart": { "model": "gemini-3.8-flash", "thinkingLevel": "low" },
+    "fast": { "model": "gemini-3.5-flash-lite", "thinkingLevel": "minimal" },
     "embeddings": { "model": "gemini-embedding-2", "dimensions": 768 }
   }
 }
