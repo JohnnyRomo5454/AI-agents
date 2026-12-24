@@ -21,6 +21,8 @@ export interface Running {
 
 /** Open requests have this long to end. */
 const CLOSE_MS = 10_000;
+/** A conversation that waits this long for a person counts as not attended. */
+const UNATTENDED_MS = 10 * 60_000;
 /** How often what is too old is deleted. */
 const CLEAN_MS = 6 * 60 * 60_000;
 
@@ -56,6 +58,9 @@ export interface StartOptions {
 }
 
 export async function start(config: Config, { origins = [], widget, panel, business = brightHome }: StartOptions = {}): Promise<Running> {
+  // Before anything is assembled: what is measured is registered then.
+  const exporting =
+    config.OTEL_EXPORTER_OTLP_ENDPOINT === undefined ? undefined : (await import("./telemetry/export.ts")).exportTelemetry(config.OTEL_EXPORTER_OTLP_ENDPOINT, `ai-agents-${config.ROLE}`);
   const { db, assembly, logger } = await boot(config, business);
   const closing = new AbortController();
   let worker: PostgresJobWorker | undefined;
@@ -84,6 +89,12 @@ export async function start(config: Config, { origins = [], widget, panel, busin
     healthUrl = await listen(healthApp(assembly.runtime.storage), config.HEALTH_PORT);
   }
   if (config.DATABASE_URL === undefined && worker !== undefined && url !== undefined) demo = await seedDemo(assembly, worker, [url, ...origins], business);
+  if (worker !== undefined) {
+    assembly.instruments.observe(
+      () => assembly.runtime.storage.operations(UNATTENDED_MS),
+      (error) => logger.warn("The numbers of the work could not be read", { error: toAppError(error) }),
+    );
+  }
   worker?.start();
   documentWorker?.start();
   sender?.start();
@@ -96,6 +107,8 @@ export async function start(config: Config, { origins = [], widget, panel, busin
     // New requests are refused first, then the jobs end, and the database closes last.
     if (server !== undefined) await close(server);
     await Promise.all([worker?.stop(), documentWorker?.stop(), sender?.stop(), cleaning]);
+    // Before the database: the last numbers are read from it.
+    await exporting?.stop();
     await db.close();
   };
   return { ...(url === undefined ? {} : { url }), ...(healthUrl === undefined ? {} : { healthUrl }), ...(demo === undefined ? {} : { demo }), stop: () => (stopped ??= stop()) };

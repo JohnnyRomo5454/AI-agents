@@ -1,3 +1,4 @@
+import type { Instruments } from "./telemetry/instruments.ts";
 import { AppError, type AgentBlueprint, type Channel, type ChannelName, type Clock, type Conversation, type Guards, type TenantId, type Tool } from "@ai-agents/contracts";
 import type { AgentEngine, ToolRegistry } from "@ai-agents/agent-engine";
 import type { Connections } from "@ai-agents/connectors";
@@ -26,6 +27,8 @@ export interface Documents {
 /** Everything the server and the worker share. They keep nothing else in memory, so there can be many of them. */
 export interface Runtime {
   storage: PostgresStorage;
+  /** What the server says about itself. */
+  measure: Instruments;
   engine: AgentEngine;
   /** Undefined when this server does not read documents. */
   documents?: Documents;

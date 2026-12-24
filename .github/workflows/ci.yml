@@ -99,3 +99,5 @@ jobs:
           node-version: 22
       - run: docker build -t ai-agents:local .
       - run: deploy/smoke.sh
+      # Each alert rings when it should, and not before.
+      - run: docker run --rm -v "$PWD/deploy/monitoring:/m:ro" -w /m --entrypoint promtool prom/prometheus:v3.17.0 test rules alerts.test.yml

@@ -1,0 +1,85 @@
+# promtool test rules alerts.test.yml : each alert rings when it should, and not before.
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+tests:
+  - name: a quiet day
+    interval: 1m
+    input_series:
+      - { series: 'ai_agents_jobs_dead', values: "0x30" }
+      - { series: 'ai_agents_jobs_due', values: "3x30" }
+      - { series: 'ai_agents_jobs_oldest_due_age_seconds', values: "4x30" }
+      - { series: 'ai_agents_conversations_unattended', values: "0x30" }
+      - { series: 'ai_agents_budget_used_ratio{tenant_id="bright-home"}', values: "0+0.01x30" }
+      - { series: 'ai_agents_model_duration_seconds_count{model_provider="claude",outcome="ok"}', values: "0+60x30" }
+      - { series: 'ai_agents_model_duration_seconds_count{model_provider="claude",outcome="error"}', values: "0+2x30" }
+      - { series: 'ai_agents_job_duration_seconds_count{type="send",outcome="ok"}', values: "0+30x30" }
+    alert_rule_test:
+      - { eval_time: 25m, alertname: DeadJobs, exp_alerts: [] }
+      - { eval_time: 25m, alertname: QueueBehind, exp_alerts: [] }
+      - { eval_time: 25m, alertname: NoWorker, exp_alerts: [] }
+      - { eval_time: 25m, alertname: ProviderDown, exp_alerts: [] }
+      - { eval_time: 25m, alertname: SendingFails, exp_alerts: [] }
+      - { eval_time: 25m, alertname: SpendingUnusuallyFast, exp_alerts: [] }
+      - { eval_time: 25m, alertname: BudgetNearlySpent, exp_alerts: [] }
+      - { eval_time: 25m, alertname: ConversationsUnattended, exp_alerts: [] }
+
+  - name: everything goes wrong
+    interval: 1m
+    input_series:
+      - { series: 'ai_agents_jobs_dead{instance="a"}', values: "0x2 2x20" }
+      - { series: 'ai_agents_jobs_dead{instance="b"}', values: "0x2 2x20" }
+      - { series: 'ai_agents_jobs_oldest_due_age_seconds', values: "0x2 90+60x20" }
+      - { series: 'ai_agents_conversations_unattended', values: "0x2 3x20" }
+      - { series: 'ai_agents_budget_used_ratio{tenant_id="bright-home"}', values: "0x60 0.95x10" }
+      - { series: 'ai_agents_model_duration_seconds_count{model_provider="claude",outcome="ok"}', values: "0+1x20" }
+      - { series: 'ai_agents_model_duration_seconds_count{model_provider="claude",outcome="error"}', values: "0+9x20" }
+      - { series: 'ai_agents_job_duration_seconds_count{type="send",outcome="error"}', values: "0+1x40" }
+    alert_rule_test:
+      # Not at once: a moment of trouble is not an alert.
+      - { eval_time: 4m, alertname: DeadJobs, exp_alerts: [] }
+      - eval_time: 12m
+        alertname: DeadJobs
+        # Two workers that see the same two jobs are two jobs, not four.
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations: { summary: "2 jobs failed for good: a message, a document or a send was not done" }
+      - eval_time: 12m
+        alertname: QueueBehind
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations: { summary: "The work waits 10m 30s: the workers do not keep up, or they are stopped" }
+      - eval_time: 12m
+        alertname: ProviderDown
+        exp_alerts:
+          - exp_labels: { severity: critical, model_provider: claude }
+            exp_annotations: { summary: "More than half of the calls to the model claude fail" }
+      - eval_time: 30m
+        alertname: SendingFails
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations: { summary: "Messages are not leaving by WhatsApp or Telegram" }
+      - eval_time: 12m
+        alertname: ConversationsUnattended
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations: { summary: "3 customers have waited more than 10 minutes for a person" }
+      - eval_time: 62m
+        alertname: SpendingUnusuallyFast
+        exp_alerts:
+          - exp_labels: { severity: warning, tenant_id: bright-home }
+            exp_annotations: { summary: "bright-home spent half of its daily budget in an hour" }
+      - eval_time: 62m
+        alertname: BudgetNearlySpent
+        exp_alerts:
+          - exp_labels: { severity: warning, tenant_id: bright-home }
+            exp_annotations: { summary: "bright-home has used 95% of today's budget: when it is gone, its assistant only offers a person" }
+
+  - name: the workers are gone
+    interval: 1m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: NoWorker
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations: { summary: "No worker is sending numbers: nobody may be answering" }

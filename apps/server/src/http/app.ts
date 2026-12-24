@@ -1,8 +1,9 @@
 import { AppError } from "@ai-agents/contracts";
 import { toAppError } from "@ai-agents/core";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
+import { routePath } from "hono/route";
 import type { Runtime } from "../runtime.ts";
 import { authorize } from "./auth.ts";
 import { connectionRoutes } from "./connections.ts";
@@ -51,7 +52,10 @@ export function createApp(runtime: Runtime, { version = "1", closing = new Abort
     bodyLimit({ maxSize, onError: (context) => context.json({ error: { code: "invalid_input", message: "The request is too large" } }, 413) });
 
   app.use("*", async (context, next) => {
+    const from = runtime.clock.now().getTime();
     await next();
+    // The route as it was declared, never the address: that has ids.
+    runtime.measure.request(context.req.method, routePath(context as Context, -1), context.res.status, runtime.clock.now().getTime() - from);
     context.header("x-content-type-options", "nosniff");
     if (!context.res.headers.has("cache-control")) context.header("cache-control", "no-store");
   });

@@ -1,0 +1,20 @@
+# OpenTelemetry Collector: takes what the programs send with OTLP and offers the numbers to Prometheus. The traces
+# only go to its log: send them to the store of your choice by adding an exporter.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+exporters:
+  prometheus:
+    endpoint: 0.0.0.0:8889
+  debug:
+    verbosity: basic
+service:
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      exporters: [prometheus]
+    traces:
+      receivers: [otlp]
+      exporters: [debug]

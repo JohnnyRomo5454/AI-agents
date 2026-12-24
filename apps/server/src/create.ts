@@ -12,6 +12,7 @@ import { evaluate, type Suite } from "./evaluations.ts";
 import { noteSpending } from "./flow/budget.ts";
 import type { Runtime } from "./runtime.ts";
 import { randomToken, sha256, type TokenSource } from "./secrets.ts";
+import { globalTelemetry, instruments, type Instruments, type Telemetry } from "./telemetry/instruments.ts";
 import { DEFAULT_SETTINGS, type Settings } from "./settings.ts";
 import { createSendWorker, createWorker } from "./worker.ts";
 
@@ -62,12 +63,15 @@ export interface RuntimeParts {
   fetch?: Runtime["fetch"];
   wait?: Runtime["wait"];
   engineOptions?: EngineOptions;
+  /** Where the numbers and traces go. By default, the global ones of OpenTelemetry, which do nothing until set up. */
+  telemetry?: Telemetry;
   /** The test cases of an assistant, to check a draft before publishing it. */
   evaluations?: (tenantId: TenantId, agentId: string) => (() => Promise<Suite>) | undefined;
 }
 
 export interface Assembly {
   runtime: Runtime;
+  instruments: Instruments;
   knowledge: Knowledge;
   /** A worker that answers messages, sends them and indexes documents. */
   createWorker: (options?: Parameters<typeof createWorker>[1]) => PostgresJobWorker;
@@ -81,7 +85,9 @@ export interface Assembly {
 const DOCUMENTS_AT_ONCE = 2;
 
 export function assemble(parts: RuntimeParts): Assembly {
-  const { db, clock, ids, logger, model, prices, expectedModel, embeddings, tunings, settings } = parts;
+  const { db, clock, ids, logger, prices, expectedModel, embeddings, tunings, settings } = parts;
+  const measure = instruments(parts.telemetry ?? globalTelemetry(), clock);
+  const model = measure.model(parts.model);
   const countAttempt: ToolHelp["countAttempt"] = (tenantId, key, windowMs) =>
     // Only a hash is stored: the key can have the phone of a customer.
     storage.forServer(tenantId, (_, server) => server.limits.hit(sha256(`${parts.serverSecret} ${key}`), windowMs));
@@ -128,7 +134,7 @@ export function assemble(parts: RuntimeParts): Assembly {
     const reader = new DocumentProcess({
       definitions,
       store: storage.documents,
-      model: reading,
+      model: measure.model(reading),
       prices,
       expectedModel,
       reserveBudget: storage.reserveBudgetUpTo(settings?.documentsBudgetShare ?? DEFAULT_SETTINGS.documentsBudgetShare),
@@ -199,10 +205,12 @@ export function assemble(parts: RuntimeParts): Assembly {
     serverSecret: parts.serverSecret,
     fetch: parts.fetch ?? {},
     ...(parts.wait === undefined ? {} : { wait: parts.wait }),
+    measure,
   };
   return {
     runtime,
     knowledge,
+    instruments: measure,
     createWorker: (options) => {
       const worker = createWorker(runtime, options);
       knowledge.handleJobs(worker);
@@ -211,7 +219,7 @@ export function assemble(parts: RuntimeParts): Assembly {
     createSendWorker: (options) => createSendWorker(runtime, options),
     createDocumentWorker: (options) => {
       if (documents === undefined) return undefined;
-      const worker = new PostgresJobWorker({ storage, clock, logger, alerts: parts.alerts, pollMs: 200, concurrency: DOCUMENTS_AT_ONCE, ...options });
+      const worker = new PostgresJobWorker({ storage, clock, logger, alerts: parts.alerts, pollMs: 200, concurrency: DOCUMENTS_AT_ONCE, around: measure.job, ...options });
       documents.reader.handleJobs(worker);
       return worker;
     },

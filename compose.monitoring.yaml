@@ -1,0 +1,40 @@
+# Numbers, alerts and a dashboard, on top of compose.yaml (docs/runbook.md):
+#   docker compose -f compose.yaml -f compose.monitoring.yaml up -d --wait
+# Grafana is at http://localhost:3001, only from the server itself.
+
+services:
+  server:
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318
+  worker:
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318
+
+  collector:
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    restart: unless-stopped
+    volumes:
+      - ./deploy/monitoring/collector.yaml:/etc/otelcol-contrib/config.yaml:ro
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    restart: unless-stopped
+    volumes:
+      - ./deploy/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus:/prometheus
+
+  grafana:
+    image: grafana/grafana:13.4.1
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?set GRAFANA_PASSWORD}
+    ports:
+      - "127.0.0.1:3001:3000"
+    volumes:
+      - ./deploy/monitoring/grafana-datasources.yaml:/etc/grafana/provisioning/datasources/datasources.yaml:ro
+      - ./deploy/monitoring/grafana-dashboards.yaml:/etc/grafana/provisioning/dashboards/dashboards.yaml:ro
+      - ./deploy/monitoring/dashboard.json:/var/lib/grafana/dashboards/ai-agents.json:ro
+
+volumes:
+  prometheus:

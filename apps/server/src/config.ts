@@ -22,6 +22,8 @@ export const configSchema = logConfigSchema.extend({
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(500).default(50),
   /** Where a process with only the worker answers /health and /ready. The server already has them on PORT. */
   HEALTH_PORT: z.coerce.number().int().min(0).max(65_535).optional(),
+  /** The OpenTelemetry collector to send numbers and traces to, with OTLP over HTTP. Without it, nothing is sent. */
+  OTEL_EXPORTER_OTLP_ENDPOINT: z.url().optional(),
   /** Without a database there is only one process, so this can only be `all`. */
   ROLE: z.enum(["all", "server", "worker"]).default("all"),
   PORT: z.coerce.number().int().min(0).max(65_535).default(3000),

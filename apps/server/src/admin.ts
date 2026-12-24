@@ -2,22 +2,35 @@
  * What is done by hand on a server:
  *   node apps/server/src/admin.ts migrate
  *   node apps/server/src/admin.ts create-business   (with BUSINESS_ID, BUSINESS_NAME, BUSINESS_ABOUT, OWNER_EMAIL and SITE_URL)
+ *   node apps/server/src/admin.ts dead-jobs         (with TENANT_ID)
+ *   node apps/server/src/admin.ts retry-job         (with TENANT_ID and JOB_ID)
  */
-import { AppError } from "@ai-agents/contracts";
+import { AppError, type TenantId } from "@ai-agents/contracts";
 import { toAppError } from "@ai-agents/core";
 import { boot } from "./boot.ts";
 import { createBusiness } from "./business.ts";
 import { readConfig } from "./config.ts";
 import { brightHome } from "./demo/bright-home.ts";
 
-const [command] = process.argv.slice(2);
+const COMMANDS = ["migrate", "create-business", "dead-jobs", "retry-job"];
+const [command = ""] = process.argv.slice(2);
 try {
-  if (command !== "migrate" && command !== "create-business") throw new AppError("invalid_input", 'The command is "migrate" or "create-business"');
+  if (!COMMANDS.includes(command)) throw new AppError("invalid_input", `The command is one of: ${COMMANDS.join(", ")}`);
   const config = readConfig();
   if (config.DATABASE_URL === undefined) throw new AppError("invalid_input", "Configuration: DATABASE_URL is missing: without it there is nowhere to keep it");
   // Booting brings the database up to date.
   const { db, assembly } = await boot(config, brightHome);
   try {
+    const tenantId = (process.env.TENANT_ID ?? "") as TenantId;
+    if (command === "dead-jobs") {
+      const { items } = await assembly.runtime.storage.forTenant(tenantId, (store) => store.jobs.listDead({}));
+      if (items.length === 0) console.log("No job failed for good.");
+      for (const { id, type, error, conversationId } of items) console.log(`${id}  ${type}  ${conversationId ?? "-"}  ${error}`);
+    }
+    if (command === "retry-job") {
+      await assembly.runtime.storage.forTenant(tenantId, (store) => store.jobs.retry(process.env.JOB_ID ?? ""));
+      console.log("It is queued again.");
+    }
     if (command === "create-business") {
       const { env } = process;
       const created = await createBusiness(assembly, {

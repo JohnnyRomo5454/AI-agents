@@ -29,7 +29,7 @@ import { readMigrations } from "./migrate.ts";
 import { cleanTenant, privacyOf, type Cleaned } from "./privacy.ts";
 import { serverOf, type ServerStore } from "./server.ts";
 import { actionsOf, approvalsIn, budgetIn, costsOf, ledgerIn, traceIn } from "./run-memory.ts";
-import { nowOf, tenantOf, type Tenant } from "./tenant.ts";
+import { nowOf, tenantOf, type Tenant, iso } from "./tenant.ts";
 
 export interface StorageOptions {
   db: Database;
@@ -61,6 +61,14 @@ interface Scope {
 
 /** The tenant that the current code works for. It follows the calls, also through `await`. */
 const scope = new AsyncLocalStorage<Scope>();
+
+export interface Operations {
+  deadJobs: number;
+  /** Jobs that could run now and wait. */
+  dueJobs: number;
+  oldestDueSeconds: number;
+  tenants: { tenantId: TenantId; unattended: number; budgetUsed: number }[];
+}
 
 export class PostgresStorage implements Storage {
   /** What the agent engine needs somebody to remember. Each call is its own transaction. */
@@ -123,6 +131,42 @@ export class PostgresStorage implements Storage {
     const wanted = await readMigrations();
     const { rows } = await this.#options.db.transaction((sql) => sql.query<{ applied: number }>("select count(*)::int as applied from schema_migrations"));
     return (rows[0]?.applied ?? 0) >= wanted.length;
+  }
+
+  /** How the work is going, across every business: counts, never what anybody wrote. */
+  async operations(unattendedAfterMs: number): Promise<Operations> {
+    const now = this.#options.clock.now();
+    const { jobs, tenants } = await this.forWorker(async (sql) => ({
+      jobs: (
+        await sql.query<{ dead: number; due: number; since: Date | string | null }>(
+          `select count(*) filter (where status = 'dead')::int as dead,
+                  count(*) filter (where status = 'queued' and run_at <= $1::timestamptz)::int as due,
+                  min(run_at) filter (where status = 'queued' and run_at <= $1::timestamptz) as since
+           from jobs`,
+          [iso(now)],
+        )
+      ).rows[0],
+      tenants: (await sql.query<{ tenant_id: string }>("select tenant_id from tenants order by tenant_id")).rows,
+    }));
+    const waitingSince = iso(new Date(now.getTime() - unattendedAfterMs));
+    const each: Operations["tenants"] = [];
+    for (const { tenant_id } of tenants) {
+      const tenantId = tenant_id as TenantId;
+      const found = await this.#run(tenantId, async (tenant) => {
+        const { rows } = await tenant.query<{ unattended: number; used: number }>(
+          `select
+             (select count(*) from conversations where tenant_id = $1 and status = 'waiting_human' and handoff_at < $2::timestamptz)::int as unattended,
+             coalesce((select d.spent_usd / nullif(t.daily_budget_usd, 0) from daily_spending d join tenants t on t.tenant_id = d.tenant_id
+                       where d.tenant_id = $1 and d.day = $3::date), 0)::float8 as used`,
+          waitingSince,
+          iso(now).slice(0, 10),
+        );
+        return rows[0];
+      });
+      each.push({ tenantId, unattended: found?.unattended ?? 0, budgetUsed: found?.used ?? 0 });
+    }
+    const since = jobs?.since ?? null;
+    return { deadJobs: jobs?.dead ?? 0, dueJobs: jobs?.due ?? 0, oldestDueSeconds: since === null ? 0 : Math.max(0, (now.getTime() - new Date(since).getTime()) / 1000), tenants: each };
   }
 
   /** Creates the tenant, or changes its settings. */

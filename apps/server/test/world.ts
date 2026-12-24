@@ -13,7 +13,7 @@ import {
   seedDemo,
   type Demo,
   type DemoBusiness,
-  type Settings, type ConnectionParts } from "../src/index.ts";
+  type Settings, type ConnectionParts, type Telemetry } from "../src/index.ts";
 import { exampleBusiness, type Booking } from "../demo/example.ts";
 
 // Each test opens its own database and applies every migration: more than the usual 5 seconds on a slow machine.
@@ -56,7 +56,7 @@ export interface Visitor {
   conversation: () => Promise<{ status: string | null; messages: { id: string; author: string; text: string }[] }>;
 }
 
-export async function createWorld(settings: Partial<Settings> = {}, business?: DemoBusiness, more: { connections?: ConnectionParts } = {}) {
+export async function createWorld(settings: Partial<Settings> = {}, business?: DemoBusiness, more: { connections?: ConnectionParts; telemetry?: Telemetry } = {}) {
   const lines: string[] = [];
   const logger = createLogger({ level: "debug", sink: (line) => lines.push(line) });
   const database = await openTestDatabase(process.env.DATABASE_URL, logger);

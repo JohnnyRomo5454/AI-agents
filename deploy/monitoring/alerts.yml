@@ -1,0 +1,64 @@
+# Alerts of Prometheus. What to do with each one: docs/runbook.md. Their tests: alerts.test.yml.
+# Every worker sends the same numbers of the queue, so those take the highest and not the sum.
+groups:
+  - name: ai-agents
+    rules:
+      - alert: DeadJobs
+        expr: max(ai_agents_jobs_dead) > 0
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $value }} jobs failed for good: a message, a document or a send was not done"
+
+      - alert: QueueBehind
+        expr: max(ai_agents_jobs_oldest_due_age_seconds) > 60
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "The work waits {{ $value | humanizeDuration }}: the workers do not keep up, or they are stopped"
+
+      - alert: NoWorker
+        expr: absent(ai_agents_jobs_due)
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "No worker is sending numbers: nobody may be answering"
+
+      - alert: ProviderDown
+        expr: >
+          sum by (model_provider) (rate(ai_agents_model_duration_seconds_count{outcome="error"}[5m]))
+          / sum by (model_provider) (rate(ai_agents_model_duration_seconds_count[5m])) > 0.5
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "More than half of the calls to the model {{ $labels.model_provider }} fail"
+
+      - alert: SendingFails
+        expr: sum(rate(ai_agents_job_duration_seconds_count{type="send",outcome="error"}[10m])) > 0
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: "Messages are not leaving by WhatsApp or Telegram"
+
+      - alert: SpendingUnusuallyFast
+        # More than half of the budget of a day in one hour.
+        expr: >
+          max by (tenant_id) (ai_agents_budget_used_ratio)
+          - max by (tenant_id) (ai_agents_budget_used_ratio offset 1h) > 0.5
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.tenant_id }} spent half of its daily budget in an hour"
+
+      - alert: BudgetNearlySpent
+        expr: max by (tenant_id) (ai_agents_budget_used_ratio) > 0.9
+        for: 1m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.tenant_id }} has used {{ $value | humanizePercentage }} of today's budget: when it is gone, its assistant only offers a person"
+
+      - alert: ConversationsUnattended
+        expr: max(ai_agents_conversations_unattended) > 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $value }} customers have waited more than 10 minutes for a person"

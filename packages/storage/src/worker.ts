@@ -23,6 +23,8 @@ export interface WorkerOptions {
   retryDelayMs?: number;
   /** How long `stop` waits for the running jobs before cancelling them. Default 30 seconds. */
   stopMs?: number;
+  /** Around each job, to measure it. It must run the job and let its error through. */
+  around?: (job: Job, work: () => Promise<void>) => Promise<void>;
 }
 
 type Handler = (job: Job, signal: AbortSignal) => Promise<void>;
@@ -61,6 +63,7 @@ export class PostgresJobWorker implements JobWorker {
       timeoutMs: 10 * 60_000,
       retryDelayMs: 5000,
       stopMs: 30_000,
+      around: (_, work) => work(),
       ...options,
     };
   }
@@ -162,7 +165,7 @@ export class PostgresJobWorker implements JobWorker {
     try {
       const handler = this.#handlers.get(job.type);
       if (handler === undefined) throw new AppError("not_supported", `Nobody handles the jobs "${job.type}"`);
-      const work = storage.insideTenant(job.tenantId, async () => handler(job, signal));
+      const work = storage.insideTenant(job.tenantId, async () => this.#options.around(job, () => handler(job, signal)));
       await Promise.race([work, ignoredSignal(signal, done.signal)]);
       // It ended well although it was told to stop: the work is done, and saying so avoids repeating it.
     } catch (error) {
