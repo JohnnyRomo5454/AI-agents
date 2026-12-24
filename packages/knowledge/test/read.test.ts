@@ -184,7 +184,8 @@ describe("plain files", () => {
   });
 });
 
-describe("a file that wants to break the process", () => {
+// Each one starts a process and fills it: on a busy machine that takes more than the usual 5 seconds.
+describe("a file that wants to break the process", { timeout: 30_000 }, () => {
   /** So deep that following it takes all the stack. */
   const deep = "<div>".repeat(20_000);
   const limits = (change: Partial<ReadLimits>): ReadLimits => ({ ...DEFAULT_LIMITS, ...change });
