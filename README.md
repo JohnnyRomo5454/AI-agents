@@ -6,6 +6,8 @@ Three AI agents on one engine, designed to answer from the documents of a busine
 
 > 🇪🇸 Agentes de IA para empresas: atienden la web, contestan el teléfono y leen documentos. Todo se puede probar sin cuentas ni llaves.
 
+**[Call the live demo](https://johnnyromo5454.github.io/agents/)** ([en español](https://johnnyromo5454.github.io/agents/#es)). Call an invented business, write to it, or give it an invoice with a mistake. That page follows a small set of fixed rules in your browser: it shows how the agents behave, and does not run the code below.
+
 | Agent | What it does | Status |
 |---|---|---|
 | [**Website support**](agents/support/README.md) | Answers customers from the documents of the business, with the source of each answer | ✅ Works in the demo, with a mock model |
@@ -135,7 +137,7 @@ TypeScript runs directly on Node, with no build step. Only what goes to a browse
 
 I build agents like these for your business, connected to your documents, your calendar and your CRM.
 
-**Contact me on Upwork:** [UPWORK_LINK]
+**[Contact me](https://johnnyromo5454.github.io/#hire)**
 
 ---
 
