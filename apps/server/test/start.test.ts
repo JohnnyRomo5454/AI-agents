@@ -4,6 +4,32 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { readConfig, readPanel, start } from "../src/index.ts";
 
+describe("the configuration of the accounts to connect", () => {
+  const app = { GOOGLE_CLIENT_ID: "client-id", GOOGLE_CLIENT_SECRET: "client-secret" };
+
+  it("asks for the two halves of an app, and for where the panel is", () => {
+    expect(() => readConfig({ GOOGLE_CLIENT_ID: "client-id" })).toThrow("GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET go together");
+    expect(() => readConfig({ INTUIT_CLIENT_SECRET: "client-secret" })).toThrow("INTUIT_CLIENT_ID and INTUIT_CLIENT_SECRET go together");
+    expect(() => readConfig(app)).toThrow("PUBLIC_URL is missing");
+  });
+
+  it("offers in the panel the providers that have an app, with the way back to the panel", async () => {
+    const running = await start(readConfig({ ...app, PUBLIC_URL: "https://panel.bright-home.test", PORT: "0", LOG_LEVEL: "error" }));
+    try {
+      const { url = "", demo } = running;
+      const login = await fetch(`${url}/v1/panel/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(demo?.owner) });
+      const { csrfToken } = (await login.json()) as { csrfToken: string };
+      const headers = { cookie: login.headers.get("set-cookie")?.split(";")[0] ?? "", "x-csrf-token": csrfToken, "content-type": "application/json" };
+      const list = await (await fetch(`${url}/v1/panel/connections`, { headers })).json();
+      expect(list).toEqual({ connections: [{ provider: "google", status: "disconnected" }] });
+      const started = (await (await fetch(`${url}/v1/panel/connections/start`, { method: "POST", headers, body: JSON.stringify({ provider: "google" }) })).json()) as { url: string };
+      expect(new URL(started.url).searchParams.get("redirect_uri")).toBe("https://panel.bright-home.test/panel/connected");
+    } finally {
+      await running.stop();
+    }
+  }, 60_000);
+});
+
 describe("starting the programs", () => {
   it("starts everything without accounts, converses over HTTP and stops", async () => {
     const running = await start(readConfig({ PORT: "0", LOG_LEVEL: "error" }));

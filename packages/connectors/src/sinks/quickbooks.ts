@@ -4,7 +4,7 @@
  * know is not created: the document goes back to a person.
  *
  * API: https://developer.intuit.com/app/developer/qbo/docs/api/accounting/all-entities/bill
- * [VERIFICAR: the page could not be opened]. To verify against a sandbox company: the fields of the bill, the
+ * [VERIFICAR: the page was not opened]. To verify against a sandbox company: the fields of the bill, the
  * `requestid` parameter that makes a repeated create give the same bill, the minor version, the escaping of a
  * quote in a query and what a currency other than the one of the company needs.
  */

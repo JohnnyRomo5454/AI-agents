@@ -4,7 +4,7 @@ What the assistants can use of what a business already has. The code is in
 [`packages/connectors`](../packages/connectors/src).
 
 **Everything here is tested against stand-ins written for this repository, with no accounts.** None of it has been
-tried against the real service. What could not be checked in the official documentation is listed
+tried against the real service. What was not checked against the official documentation is listed
 [below](#to-check-with-a-real-account) and marked `[VERIFICAR]` in the code.
 
 ## Catalog

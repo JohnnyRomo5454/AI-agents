@@ -4,7 +4,7 @@
  * sheet that somebody sorted add nothing twice. Rows and columns are found by their names, never by their place.
  *
  * API: https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets.values [VERIFICAR: the
- * page could not be opened; the names of the parameters come from the official package `googleapis` 191.0.0].
+ * page was not opened; the names of the parameters come from the official package `googleapis` 191.0.0].
  */
 import type { Clock, Coordinator, DocumentSink, ProcessedDocument, TenantId } from "@ai-agents/contracts";
 import { z } from "zod";
