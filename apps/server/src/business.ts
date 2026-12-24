@@ -45,6 +45,8 @@ export async function createBusiness({ runtime, knowledge }: Assembly, input: z.
       about,
       languages: ["en", "es"],
       collections: ["public"],
+      // No CRM and no orders are connected on the first day: what they would do is for a person.
+      tools: ["search_knowledge"],
       greeting: {
         en: `Hi! I'm the AI assistant of ${name}. I can answer questions about it, or pass you to a person. How can I help?`,
         es: `¡Hola! Soy el asistente de IA de ${name}. Puedo responder preguntas sobre la empresa o pasarte con una persona. ¿En qué te ayudo?`,

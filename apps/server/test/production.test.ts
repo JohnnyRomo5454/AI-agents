@@ -64,6 +64,41 @@ describe("the first day of a business", () => {
     expect((await world.request("/v1/widget/session", world.json({ key: created.widgetKey }, { origin: SITE }))).status).toBe(403);
   });
 
+  /** What the assistant said, and how the conversation ended. */
+  async function askForAQuote(world: Awaited<ReturnType<typeof createWorld>>, key: string): Promise<{ said: string; status: string }> {
+    await world.worker.runDue();
+    const session = (await (await world.request("/v1/widget/session", world.json({ key }, { origin: "https://juniper-dental.test" }))).json()) as { token: string };
+    const headers = { authorization: `Bearer ${session.token}`, origin: "https://juniper-dental.test" };
+    for (const [index, text] of ["I want a quote for a cleaning", "I'm Laura Gómez, 512-555-0142", "yes"].entries()) {
+      await world.request("/v1/widget/messages", world.json({ id: `m${index}`, text }, headers));
+      await world.run();
+    }
+    const { status, messages } = (await (await world.request("/v1/widget/conversation", { headers })).json()) as { status: string; messages: { author: string; text: string }[] };
+    return { status, said: messages.filter(({ author }) => author === "agent").map(({ text }) => text).join("\n") };
+  }
+
+  it("a request that no CRM would receive is never said to be sent: a person is called", async () => {
+    const world = await createWorld({}, brightHome);
+    const created = await createBusiness(world.assembly, juniper);
+    const { said, status } = await askForAQuote(world, created.widgetKey);
+    expect(said).not.toMatch(/has your request|send your request/);
+    expect(status).toBe("waiting_human");
+  });
+
+  it("an assistant that was installed asking for the CRM does not say it either", async () => {
+    const world = await createWorld({}, brightHome);
+    const created = await createBusiness(world.assembly, juniper);
+    await world.runtime.storage.forServer(juniper.id as never, async ({ agents }) => {
+      const saved = await agents.get("support");
+      if (saved === null) throw new Error("It was not created");
+      const { version: _version, tenantId: _tenantId, ...blueprint } = saved;
+      await agents.save({ ...blueprint, tools: ["search_knowledge", "check_order_or_job", "create_lead"] });
+    });
+    const conversation = await askForAQuote(world, created.widgetKey);
+    expect(conversation.said).toContain("Do you confirm?");
+    expect(conversation.said).not.toMatch(/has your request/);
+  });
+
   it("done twice changes nothing: the same key, and the password of the first time", async () => {
     const world = await createWorld({}, brightHome);
     const first = await createBusiness(world.assembly, juniper);

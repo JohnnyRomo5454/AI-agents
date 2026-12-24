@@ -1,6 +1,7 @@
 import { buildSystemPrompt, sensitiveTopic } from "@ai-agents/agent-engine";
 import { describe, expect, it } from "vitest";
 import { BRIGHT_HOME, brightHomeBlueprint } from "../bright-home/index.ts";
+import { createSupportBlueprint } from "../blueprint.ts";
 import { ruleWords } from "../bright-home/model.ts";
 
 describe("the blueprint", () => {
@@ -17,6 +18,15 @@ describe("the blueprint", () => {
 
   it.each(["I will talk to my lawyer", "Voy a poner una demanda", "My mother got hurt with the wet floor"])("%o goes to a person", (text) => {
     expect(sensitiveTopic(text, brightHomeBlueprint.handoff.sensitiveTopics)).toBeDefined();
+  });
+
+  it("of a business with nothing connected does not offer what it cannot do", () => {
+    const text = { en: "Hi", es: "Hola" };
+    const { tools, instructions, purpose } = createSupportBlueprint({ name: "Juniper", about: "A clinic.", languages: ["en"], collections: ["public"], tools: ["search_knowledge"], greeting: text, handoffMessage: text });
+    expect(tools).toEqual(["search_knowledge"]);
+    expect(instructions).toContain("You cannot send or book anything");
+    expect(instructions).toContain("You cannot see orders");
+    expect(`${instructions} ${purpose}`).not.toMatch(/send it to the team|ask for its code|passes their requests/);
   });
 
   it("reads only the public documents", () => {

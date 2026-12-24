@@ -64,6 +64,14 @@ WhatsApp and Telegram are connected with `docker compose run --rm -e CHANNEL=...
 
 To try it on your own computer, leave out `SITE_ADDRESS`, `HTTP_PORT` and `HTTPS_PORT`: it is at `http://localhost:8080`. Without HTTPS the panel only works on `localhost`, because its cookie asks for it.
 
+### What is not connected on the first day
+
+The assistant of a new business answers from its documents and passes everything else to a person, who sees it waiting in the panel. It does not take requests or look up orders: nothing would receive them ([test](../apps/server/test/production.test.ts)).
+
+- **A CRM, orders or a calendar** are connected in code: the tools of the business in [`start`](../apps/server/src/start.ts), as [the invented company](../apps/server/src/demo/bright-home.ts) does, and their names in its assistant. The adapters are in [Connections](connectors.md).
+- **The search** uses the fake embeddings, which find the same words and a few synonyms, not the meaning. For real ones, see [Providers](providers.md#embeddings).
+- **The alerts** go to the log of the server. Nobody receives them by email or phone.
+
 ### The model
 
 Without more, it answers with the fake model, which costs nothing and repeats what the documents say. For a real one, add to `.env`:
