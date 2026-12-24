@@ -2,7 +2,7 @@
 export { CalCalendar, type CalCalendarOptions } from "./calendar/cal.ts";
 export { GoogleCalendar, type GoogleCalendarOptions } from "./calendar/google.ts";
 export type { CalendarRules, OpenHours } from "./calendar/rules.ts";
-export { MemoryCoordinator, withLock, type Coordinator, type LockOptions } from "./coordinator.ts";
+export { MemoryCoordinator, withLock, type LockOptions } from "./coordinator.ts";
 export { guardedFetch, isPublicAddress, type Address, type GuardOptions, type Resolve, type Transport } from "./http/guarded.ts";
 export { call, DEFAULT_TIMEOUT_MS, type Call, type CallOptions, type Fetch } from "./http/request.ts";
 export { MemoryCalendar, type MemoryCalendarOptions } from "./memory-calendar.ts";

@@ -8,10 +8,9 @@
  * out, and that the list without a status brings cancelled bookings too.
  */
 import { createHash } from "node:crypto";
-import { AppError, type Booking, type CalendarPort, type Clock, type Slot, type TenantId, type Timestamp } from "@ai-agents/contracts";
+import { AppError, type Booking, type CalendarPort, type Clock, type Coordinator, type Slot, type TenantId, type Timestamp } from "@ai-agents/contracts";
 import type { Random } from "@ai-agents/core";
 import { z } from "zod";
-import type { Coordinator } from "../coordinator.ts";
 import { call, type CallOptions } from "../http/request.ts";
 import type { AccessSession } from "../oauth/session.ts";
 import { newCode } from "./code.ts";

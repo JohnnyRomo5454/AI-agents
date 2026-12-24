@@ -10,5 +10,6 @@ export * from "./knowledge.ts";
 export * from "./voice.ts";
 export * from "./document.ts";
 export * from "./business.ts";
+export * from "./connections.ts";
 export * from "./storage.ts";
 export * from "./eval.ts";

@@ -2,16 +2,7 @@
  * What several processes of the server have to agree on when a system outside has no way to say it: who is doing
  * a thing right now, and what was already done. In memory for one process; the server keeps it in the database.
  */
-import { AppError, type Clock, type TenantId } from "@ai-agents/contracts";
-
-export interface Coordinator {
-  /** True when `holder` has `name` from now on, for `ttlMs`, unless it releases it first. */
-  take(tenantId: TenantId, name: string, holder: string, ttlMs: number): Promise<boolean>;
-  /** Does nothing if somebody else has it by now. */
-  release(tenantId: TenantId, name: string, holder: string): Promise<void>;
-  isDone(tenantId: TenantId, key: string): Promise<boolean>;
-  markDone(tenantId: TenantId, key: string): Promise<void>;
-}
+import { AppError, type Clock, type Coordinator, type TenantId } from "@ai-agents/contracts";
 
 export interface LockOptions {
   /** A name for this run, different from any other one. */
