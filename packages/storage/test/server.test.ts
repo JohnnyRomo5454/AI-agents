@@ -1,6 +1,6 @@
 import type { TenantId } from "@ai-agents/contracts";
 import { describe, expect, it } from "vitest";
-import { talkTo, useStorage } from "./helpers.ts";
+import { person, talkTo, useStorage } from "./helpers.ts";
 
 const t = useStorage();
 
@@ -33,6 +33,7 @@ describe("what only the server uses", () => {
       expect(await server.deliveries.of(conversationId, messageId)).toEqual([]);
       await server.deliveries.set("d1", "sent");
       expect(await server.events.after("u1", "support", 0, 10)).toEqual([]);
+      expect(await server.events.afterEach([{ channelUserId: "u1", agentId: "support", after: 0 }], 10)).toEqual([[]]);
       await server.events.removeLive(conversationId, "r");
       expect(await server.widgetKeys.get("w1")).toBeNull();
       expect(await server.connections.get("c1")).toBeNull();
@@ -49,6 +50,25 @@ describe("what only the server uses", () => {
       expect(await server.sessions.get("hash")).toMatchObject({ csrfToken: "csrf" });
       expect((await server.apiKeys.get("k1"))?.revokedAt).toBeUndefined();
       expect((await server.users.byEmail("OWNER@a.test"))?.role).toBe("owner");
+    });
+  });
+
+  it("reads the news of many visitors at once, the same as one by one", async () => {
+    const tenantId = await t.newTenant();
+    await t.storage.forServer(tenantId, async (store, server) => {
+      const [one, two] = [await store.conversations.create({ ...person("v1"), channel: "web" }), await store.conversations.create({ ...person("v2"), channel: "web" })];
+      for (const text of ["a", "b", "c"]) {
+        await server.events.add(one.id, "message", { text: `${text}1` });
+        await server.events.add(two.id, "message", { text: `${text}2` });
+      }
+      const all = await server.events.after("v1", "support", 0, 10);
+      const second = all[1]?.seq ?? 0;
+      const asked = [["v2", 0], ["nobody", 0], ["v1", second], ["v1", 0]] as const;
+      const news = await server.events.afterEach(asked.map(([channelUserId, after]) => ({ channelUserId, agentId: "support", after })), 2);
+      expect(news.map((events) => events.map(({ data }) => (data as { text: string }).text))).toEqual([["a2", "b2"], [], ["c1"], ["a1", "b1"]]);
+      for (const [index, [visitor, after]] of asked.entries()) expect(news[index]).toEqual(await server.events.after(visitor, "support", after, 2));
+      expect(await server.events.afterEach([{ channelUserId: "v1", agentId: "another", after: 0 }], 10)).toEqual([[]]);
+      expect(await server.events.afterEach([], 10)).toEqual([]);
     });
   });
 

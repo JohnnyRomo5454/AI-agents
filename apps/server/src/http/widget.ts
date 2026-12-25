@@ -1,13 +1,14 @@
 /** The public door of the website: a key per agent, the allowed sites and a signed visitor. */
 import { AppError, type TenantId } from "@ai-agents/contracts";
 import { readVisitorToken, signVisitorToken, WebChannel, type VisitorClaims } from "@ai-agents/channels";
+import type { LiveEvent } from "@ai-agents/storage";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import { receive } from "../flow/receive.ts";
 import { toWeb, type Runtime } from "../runtime.ts";
 import { splitTenant, withTenant } from "../secrets.ts";
 import { addressOf, limit, limitAddress } from "./limits.ts";
-import { OpenStreams } from "./streams.ts";
+import { News, OpenStreams, type Follower } from "./streams.ts";
 import type { AppContext, Routes } from "./routes.ts";
 
 export const widgetKey = (tenantId: TenantId, id: string): string => `wk.${withTenant(tenantId, id)}`;
@@ -26,6 +27,7 @@ export function widgetRoutes(routes: Routes, runtime: Runtime, closing: AbortSig
   const { storage, clock, serverSecret, settings } = runtime;
 
   const streams = new OpenStreams();
+  const news = new News({ storage, pollMs: settings.streamPollMs });
 
   /** The owner can remove a widget, or one of its sites, long before the tokens that it gave run out. */
   const isStillAllowed = ({ tenantId, agentId, origin }: VisitorClaims): Promise<boolean> =>
@@ -130,26 +132,35 @@ export function widgetRoutes(routes: Routes, runtime: Runtime, closing: AbortSig
       // Some proxies keep an answer until it ends, and this one does not end.
       context.header("x-accel-buffering", "no");
       return streamSSE(context, async (stream) => {
+        let chat: Follower | undefined;
+        const end = (): void => chat?.close();
+        const isOpen = (): boolean => !stream.aborted && !closing.aborted;
+        const send = async (events: LiveEvent[]): Promise<boolean> => {
+          for (const { seq, type, data } of events) {
+            await stream.writeSSE({ id: String(seq), event: type, data: JSON.stringify(data) });
+            after = seq;
+          }
+          return events.length > 0;
+        };
+        stream.onAbort(end);
+        closing.addEventListener("abort", end, { once: true });
         try {
-          let open = true;
-          stream.onAbort(() => void (open = false));
-          let quietMs = 0;
-          while (open && !closing.aborted && clock.now().getTime() < expiresAt * 1000) {
-            const events = await storage.forServer(tenantId, (_, server) => server.events.after(visitorId, agentId, after, 100));
-            for (const { seq, type, data } of events) {
-              await stream.writeSSE({ id: String(seq), event: type, data: JSON.stringify(data) });
-              after = seq;
-            }
-            if (events.length > 0) continue;
-            await stream.sleep(settings.streamPollMs);
-            quietMs += settings.streamPollMs;
-            if (quietMs >= HEARTBEAT_MS) {
-              if (!(await isStillAllowed(claims))) return;
-              await stream.write(": ping\n\n");
-              quietMs = 0;
-            }
+          // First what the visitor missed. From then on, its news come together with those of the other chats.
+          let missed = true;
+          while (missed && isOpen()) {
+            missed = await send(await storage.forServer(tenantId, (_, server) => server.events.after(visitorId, agentId, after, 100)));
+          }
+          chat = news.follow(tenantId, { channelUserId: visitorId, agentId, after });
+          while (isOpen()) {
+            const leftMs = expiresAt * 1000 - clock.now().getTime();
+            if (leftMs <= 0) return;
+            if (await send(await chat.next(Math.min(HEARTBEAT_MS, leftMs)))) continue;
+            if (!isOpen() || !(await isStillAllowed(claims))) return;
+            await stream.write(": ping\n\n");
           }
         } finally {
+          closing.removeEventListener("abort", end);
+          end();
           done();
         }
       });

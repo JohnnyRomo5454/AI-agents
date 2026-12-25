@@ -413,6 +413,27 @@ export function serverOf(tenant: Tenant) {
       return rows.map((row) => ({ seq: Number(row.seq), type: row.type, data: row.data }));
     },
 
+    /** The same for many visitors at once, so a thousand open chats are one question and not a thousand. In their order. */
+    async afterEach(visitors: readonly { channelUserId: string; agentId: string; after: number }[], limit: number): Promise<LiveEvent[][]> {
+      const news: LiveEvent[][] = visitors.map(() => []);
+      if (visitors.length === 0) return news;
+      const { rows } = await tenant.query<{ place: number; seq: string; type: string; data: unknown }>(
+        `select v.place, e.seq, e.type, e.data
+         from jsonb_to_recordset($2::jsonb) as v (place int, visitor text, agent text, after bigint)
+         cross join lateral (
+           select e.seq, e.type, e.data from conversation_events e
+           join conversations c on c.tenant_id = e.tenant_id and c.id = e.conversation_id
+           where e.tenant_id = $1 and c.channel = 'web' and c.channel_user_id = v.visitor and c.agent_id = v.agent and e.seq > v.after
+           order by e.seq limit $3::int
+         ) e
+         order by v.place, e.seq`,
+        json(visitors.map(({ channelUserId, agentId, after }, place) => ({ place, visitor: channelUserId, agent: agentId, after }))),
+        limit,
+      );
+      for (const { place, seq, type, data } of rows) news[place]?.push({ seq: Number(seq), type, data });
+      return news;
+    },
+
     /** Where to go on from after reading the messages: before the pieces of an answer that is still being written. */
     async cursor(channelUserId: string, agentId: string): Promise<number> {
       const { rows } = await tenant.query<{ cursor: string | null }>(

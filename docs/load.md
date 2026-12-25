@@ -14,10 +14,10 @@ Measured on one machine with **4 cores of an Intel Xeon at 2.10 GHz and 16 GB**,
 
 | | Message taken (p95) | Answer on screen (p50) | Answer on screen (p95) | Answers per second |
 |---|---|---|---|---|
-| Before: 5 messages at once per worker | 0.06 s | 90 s | 105 s | 4.8 |
-| Now: 50 messages at once per worker | 1.7 s | 10 s | 16 s | 29 |
+| 5 messages at once per worker | 0.06 s | 90 s | 105 s | 4.8 |
+| 50 messages at once per worker | 1.7 s | 10 s | 16 s | 29 |
 
-No message was lost or refused in any run. The times include the 1.5 seconds that the server waits in case the customer goes on writing, and the model itself.
+Both were measured before the third change of [the list below](#what-stops-it-first). No message was lost or refused in any run. The times include the 1.5 seconds that the server waits in case the customer goes on writing, and the model itself.
 
 These numbers say how the engine behaves with a slow model. They say nothing about a real provider: its speed and its limits of requests per minute are its own.
 
@@ -37,10 +37,20 @@ Workers take turns between businesses, so the others finish long before the one 
 
 1. **How many messages a worker answers at once** was the first limit: 5, while almost all the time is spent waiting for the model. It is now `WORKER_CONCURRENCY`, 50 by default.
 2. **An answer that was written waited for the unanswered questions** of its business, because sending it was one more job in the same line. Sending has its own worker now. [Test](../apps/server/test/production.test.ts).
-3. **Now it is the processor:** the four cores are at 100% during the run. About half of the transactions are the open chats asking the database for news, several times per second each.
+3. **Then it was the open chats**, each one asking the database for its news several times per second: half of all the transactions. Now one question brings the news of all the open chats of a business. [Test](../apps/server/test/streams.test.ts).
+4. **Now it is the processor:** its cores are at 100% during the run.
+
+The third change was measured before and after with the first test of this page, on a smaller machine: **2 cores of an Intel Xeon at 2.10 GHz and 8 GB**, also with everything on it.
+
+| | Transactions | Processor used by the server | Message taken (p95) | Answer on screen (p95) | Answers per second |
+|---|---|---|---|---|---|
+| 50 businesses, one question per chat | 88,900 | 19 s | 7.4 s | 34 s | 15 |
+| 50 businesses, one question per business | 43,400 | 11 s | 2.3 s | 26 s | 19 |
+| 5 businesses, one question per chat | 90,600 | 20 s | 6.9 s | 34 s | 14 |
+| 5 businesses, one question per business | 35,800 | 7 s | 1.9 s | 22 s | 21 |
 
 ## With more customers
 
 - Add cores, or move Postgres to its own machine: the server and the workers share nothing in memory, so more processes need no changes.
 - Count the connections: `DATABASE_POOL` (10) of each process, all together, must fit in the `max_connections` of Postgres.
-- The next improvement in the code would be one query per business for the news of all its open chats, instead of one per chat. It is not done.
+- The answers wait for the workers: more of them, on more cores, is what makes the wait shorter.
