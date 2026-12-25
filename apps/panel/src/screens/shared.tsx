@@ -28,7 +28,7 @@ export function Meter({ value, max, warnAt, label, children }: { value: number; 
   const share = max === 0 ? 1 : Math.min(1, value / max);
   return (
     <div>
-      <div className={share >= warnAt ? "meter warning" : "meter"} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={Math.min(value, max)}>
+      <div className={share >= warnAt ? "meter warning" : "meter"} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={Math.round(Math.min(value, max) * 100) / 100}>
         <span style={{ width: `${share * 100}%` }} />
       </div>
       <p className="muted">{children}</p>

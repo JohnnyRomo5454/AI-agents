@@ -1,9 +1,32 @@
 import { useApi } from "../api/hooks.ts";
 import { useFormat, useT } from "../i18n/index.tsx";
 import { Link, navigate, useLocation } from "../router.tsx";
+import { useCan } from "../session.tsx";
 import { StackedBars } from "../ui/chart.tsx";
+import { LEAST_COST } from "../ui/scale.ts";
 import { Card, Empty, Loaded, PageHeader } from "../ui/ui.tsx";
 import { Meter, PeriodPicker, periodOf } from "./shared.tsx";
+
+/** Where a new business starts. Once somebody wrote, an empty period is only that. */
+function NothingYet() {
+  const { t } = useT();
+  const isOwner = useCan("admin");
+  const ever = useApi("GET /v1/panel/conversations", { query: { limit: 1 } });
+  if (!isOwner || ever.data === undefined || ever.data.items.length > 0) return <Empty>{t.home.empty}</Empty>;
+  return (
+    <>
+      <h2>{t.home.firstTitle}</h2>
+      <ol className="first-steps">
+        {t.home.firstSteps.map(({ to, title, why }) => (
+          <li key={to}>
+            <Link to={to}>{title}</Link>
+            <p className="muted">{why}</p>
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
 
 export function Home() {
   const { t } = useT();
@@ -51,7 +74,7 @@ export function Home() {
               <div className="grid home-grid">
                 <Card className="span-2">
                   {totals.conversations === 0 ? (
-                    <Empty>{t.home.empty}</Empty>
+                    <NothingYet />
                   ) : (
                     <StackedBars
                       title={t.home.perDay}
@@ -89,9 +112,11 @@ export function Home() {
                     <strong>{format.usd(budget.spentTodayUsd)}</strong> {t.home.ofCap(format.usd(budget.dailyBudgetUsd))}
                   </Meter>
                 </Card>
-                <Card className="span-3">
-                  <StackedBars title={t.home.costPerDay} format={format.usd} series={[{ key: "cost", label: t.home.cost, color: "series-1" }]} bars={perDay.map((one) => ({ day: one.day, values: { cost: one.costUsd } }))} />
-                </Card>
+                {totals.costUsd >= LEAST_COST && (
+                  <Card className="span-3">
+                    <StackedBars title={t.home.costPerDay} format={format.usd} series={[{ key: "cost", label: t.home.cost, color: "series-1" }]} bars={perDay.map((one) => ({ day: one.day, values: { cost: one.costUsd } }))} />
+                  </Card>
+                )}
               </div>
             </>
           );

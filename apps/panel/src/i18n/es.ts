@@ -101,6 +101,12 @@ export const es: typeof en = {
     ofCap: (cap) => `de un tope diario de ${cap}`,
     capWarning: "El gasto de hoy está cerca del tope diario. Al llegar, los asistentes pasan las conversaciones a tu equipo.",
     empty: "Todavía no hay conversaciones en este periodo.",
+    firstTitle: "Tres pasos hasta tu primera conversación",
+    firstSteps: [
+      { to: "/knowledge", title: "Sube lo que tu asistente debe saber", why: "Precios, horarios, políticas. Solo responde lo que está ahí." },
+      { to: "/agents", title: "Pruébalo antes que tus clientes", why: "Escríbele aquí y cambia lo que no te guste. Nadie más lo ve." },
+      { to: "/settings?tab=channels", title: "Pon el chat en tu sitio web", why: "Es una línea para pegar. WhatsApp y Telegram también se conectan ahí." },
+    ],
   },
   chart: { showTable: "Ver como tabla", showChart: "Ver como gráfica", day: "Día", total: "Total" },
   inbox: {

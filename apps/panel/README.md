@@ -40,6 +40,7 @@ The activity is made by sending messages, calls and files through the same code 
 - Changing of business leaves nothing of the previous one on the screen.
 - Two people in one conversation or one document never write over each other without knowing.
 - A list of more than a thousand conversations loads by pages and keeps scrolling smoothly.
+- On the first day of a business, its owner reads what to do first, and each step leads to its screen.
 - A forgotten password is replaced by the owner, and its person changes it from a phone. The old one and its sessions stop working.
 - A document is corrected and approved with the keyboard, an action is approved, a conversation is answered from a phone, an assistant is published and taken back, and an unanswered question gets its answer.
 

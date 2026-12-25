@@ -10,6 +10,7 @@ import { join } from "node:path";
 import axe from "axe-core";
 import { chromium, devices, type Browser, type BrowserContextOptions, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
+import { createBusiness } from "@ai-agents/server";
 import { buildPanel } from "../demo/build.ts";
 import { openWorld, type World } from "../demo/world.ts";
 
@@ -253,6 +254,44 @@ describe("changing of business", () => {
     expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual([]);
     expect(names.length).toBeGreaterThan(0);
     expect(await page.locator("body").textContent()).not.toContain("JOB-");
+  });
+});
+
+describe("the first day of a business", () => {
+  it("shows its owner what to do first, and no chart of nothing", async () => {
+    const { password } = await createBusiness(world.assembly, {
+      id: "juniper-dental",
+      name: "Juniper Dental",
+      about: "A dental clinic on Alder Street that opens from Monday to Friday.",
+      ownerName: "Ana Ruiz",
+      ownerEmail: "ana@juniper-dental.test",
+      site: "https://juniper-dental.test",
+    });
+    const context = await browser.newContext({ locale: "en-US", viewport: { width: 1360, height: 860 } });
+    onTestFinished(() => context.close());
+    const page = await context.newPage();
+    await page.goto(`${url}/panel/`);
+    await page.getByLabel("Business").fill("juniper-dental");
+    await page.getByLabel("Email").fill("ana@juniper-dental.test");
+    await page.getByLabel("Password").fill(password ?? "");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("heading", { name: "Three steps to your first conversation" }).waitFor();
+    expect(await page.locator(".who").innerText()).toContain("Ana Ruiz");
+    expect(await page.locator(".chart").count()).toBe(0);
+    expect(await accessibility(page)).toEqual([]);
+    await page.screenshot({ path: join(SHOTS, "computer-first-day.png") });
+    for (const [step, screen] of [
+      ["Upload what your assistant should know", "Knowledge"],
+      ["Try it before your customers do", "Assistants"],
+      ["Put the chat on your website", "Settings"],
+    ] as const) {
+      await open(page, "/");
+      await page.getByRole("link", { name: step }).click();
+      await page.getByRole("heading", { level: 1, name: screen }).waitFor();
+    }
+    await page.getByText("Paste this line before the end of the page:").waitFor();
+    await open(page, "/costs");
+    await page.getByText("Nothing was spent in this period.").waitFor();
   });
 });
 

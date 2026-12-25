@@ -218,6 +218,10 @@ dialog::backdrop { background: rgb(10 12 16 / 0.55); }
 .stat-note { color: var(--muted); font-size: 0.82rem; min-height: 1.3em; }
 .definition { font-size: 0.85rem; color: var(--muted); margin-bottom: 1rem; max-width: 90ch; }
 .waiting li { padding: 0.35rem 0; font-weight: 560; }
+.first-steps { list-style: none; counter-reset: step; margin: 0.9rem 0 0; padding: 0; display: grid; gap: 1.1rem; }
+.first-steps li { counter-increment: step; position: relative; padding-left: 2.9rem; min-height: 2rem; }
+.first-steps li::before { content: counter(step); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--accent-soft); color: var(--link); font-weight: 700; }
+.first-steps a { font-weight: 640; }
 .meter { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; margin: 0.6rem 0 0.4rem; border: 1px solid var(--border); }
 .meter span { display: block; height: 100%; background: var(--series-1); border-radius: 999px; }
 .meter.warning span { background: var(--series-2); }

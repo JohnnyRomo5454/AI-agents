@@ -13,6 +13,8 @@ export const businessSchema = z.object({
   /** One sentence about what it does. It is also its first document. */
   about: z.string().trim().min(10).max(500),
   ownerEmail: z.email().max(200),
+  /** What the team reads when they attend a conversation. */
+  ownerName: z.string().trim().min(1).max(100).default("Owner"),
   /** The only site where its chat can be used. */
   site: z.url().transform((value) => new URL(value).origin),
   dailyBudgetUsd: z.coerce.number().positive().max(10_000).default(5),
@@ -28,7 +30,7 @@ export interface CreatedBusiness {
 export async function createBusiness({ runtime, knowledge }: Assembly, input: z.input<typeof businessSchema>): Promise<CreatedBusiness> {
   const parsed = businessSchema.safeParse(input);
   if (!parsed.success) throw new AppError("invalid_input", `The business is not valid. ${z.prettifyError(parsed.error)}`);
-  const { id, name, about, ownerEmail, site, dailyBudgetUsd } = parsed.data;
+  const { id, name, about, ownerEmail, ownerName, site, dailyBudgetUsd } = parsed.data;
   const tenantId = id as TenantId;
   const { storage, token } = runtime;
 
@@ -60,7 +62,7 @@ export async function createBusiness({ runtime, knowledge }: Assembly, input: z.
     if ((await agents.get(blueprint.id)) === null) await agents.save(blueprint);
     if ((await server.widgetKeys.list()).every((widget) => widget.id !== "site")) await server.widgetKeys.save({ id: "site", agentId: blueprint.id, allowedOrigins: [site] });
     if ((await server.users.byEmail(ownerEmail)) !== null) return false;
-    await server.users.save({ id: runtime.ids("user"), email: ownerEmail, name: "Owner", passwordHash, role: "owner" });
+    await server.users.save({ id: runtime.ids("user"), email: ownerEmail, name: ownerName, passwordHash, role: "owner" });
     return true;
   });
   return { widgetKey: widgetKey(tenantId, "site"), ...(isNew ? { password } : {}) };

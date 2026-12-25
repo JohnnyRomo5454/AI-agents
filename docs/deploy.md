@@ -48,7 +48,7 @@ docker compose up -d --wait
 docker compose run --rm \
   -e BUSINESS_ID=juniper-dental -e BUSINESS_NAME="Juniper Dental" \
   -e BUSINESS_ABOUT="A dental clinic on Alder Street that opens from Monday to Friday." \
-  -e OWNER_EMAIL=owner@juniper-dental.test -e SITE_URL=https://juniper-dental.test \
+  -e OWNER_NAME="Ana Ruiz" -e OWNER_EMAIL=owner@juniper-dental.test -e SITE_URL=https://juniper-dental.test \
   server node apps/server/src/admin.ts create-business
 ```
 

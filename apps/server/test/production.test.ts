@@ -46,7 +46,7 @@ describe("a variable written wrong", () => {
 });
 
 describe("the first day of a business", () => {
-  const juniper = { id: "juniper-dental", name: "Juniper Dental", about: "A dental clinic on Alder Street that opens from Monday to Friday.", ownerEmail: "owner@juniper-dental.test", site: "https://juniper-dental.test/contact" };
+  const juniper = { id: "juniper-dental", name: "Juniper Dental", about: "A dental clinic on Alder Street that opens from Monday to Friday.", ownerName: "Ana Ruiz", ownerEmail: "owner@juniper-dental.test", site: "https://juniper-dental.test/contact" };
 
   it("its owner can come in, and its chat answers from what was said about it", async () => {
     const world = await createWorld({}, brightHome);
@@ -54,6 +54,7 @@ describe("the first day of a business", () => {
     await world.worker.runDue();
     const login = await world.request("/v1/panel/login", world.json({ business: juniper.id, email: juniper.ownerEmail, password: created.password }));
     expect(login.status).toBe(200);
+    expect(await login.json()).toMatchObject({ user: { name: "Ana Ruiz", role: "owner" } });
 
     const session = (await (await world.request("/v1/widget/session", world.json({ key: created.widgetKey }, { origin: "https://juniper-dental.test" }))).json()) as { token: string };
     const headers = { authorization: `Bearer ${session.token}`, origin: "https://juniper-dental.test" };

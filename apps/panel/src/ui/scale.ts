@@ -5,6 +5,9 @@ export function ceiling(max: number): number {
   return [1, 2, 2.5, 5, 10].map((step) => step * power).find((value) => value >= max) ?? max;
 }
 
+/** Anything under this is written as `$0.00`: a chart of it would be bars without a size. */
+export const LEAST_COST = 0.0005;
+
 /** Every day from `since` to `until`, both included, as `2026-07-20`. */
 export function daysBetween(since: string, until: string): string[] {
   const days: string[] = [];

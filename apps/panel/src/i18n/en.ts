@@ -101,6 +101,12 @@ export const en = {
     ofCap: (cap: string) => `of a ${cap} daily cap`,
     capWarning: "Today's spending is close to the daily cap. When it is reached, the assistants pass conversations to your team.",
     empty: "No conversations in this period yet.",
+    firstTitle: "Three steps to your first conversation",
+    firstSteps: [
+      { to: "/knowledge", title: "Upload what your assistant should know", why: "Prices, opening hours, policies. It only answers what is there." },
+      { to: "/agents", title: "Try it before your customers do", why: "Write to it here and change what you don't like. Nobody else sees it." },
+      { to: "/settings?tab=channels", title: "Put the chat on your website", why: "It is one line to paste. WhatsApp and Telegram are connected there too." },
+    ],
   },
   chart: { showTable: "Show as table", showChart: "Show as chart", day: "Day", total: "Total" },
   inbox: {

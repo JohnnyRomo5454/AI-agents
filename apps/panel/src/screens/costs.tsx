@@ -5,7 +5,7 @@ import { useFormat, useT } from "../i18n/index.tsx";
 import { navigate, useLocation } from "../router.tsx";
 import { useCan } from "../session.tsx";
 import { StackedBars, type Series } from "../ui/chart.tsx";
-import { daysBetween } from "../ui/scale.ts";
+import { daysBetween, LEAST_COST } from "../ui/scale.ts";
 import { Button, Card, Empty, Input, Loaded, PageHeader, Problem } from "../ui/ui.tsx";
 import { Meter, PeriodPicker, periodOf } from "./shared.tsx";
 
@@ -70,7 +70,7 @@ export function Costs() {
                   </Meter>
                 </Card>
               </div>
-              {lines.length === 0 ? (
+              {totalUsd < LEAST_COST ? (
                 <Card>
                   <Empty icon="costs">{t.costs.empty}</Empty>
                 </Card>

@@ -1,7 +1,7 @@
 /**
  * What is done by hand on a server:
  *   node apps/server/src/admin.ts migrate
- *   node apps/server/src/admin.ts create-business   (with BUSINESS_ID, BUSINESS_NAME, BUSINESS_ABOUT, OWNER_EMAIL and SITE_URL)
+ *   node apps/server/src/admin.ts create-business   (with BUSINESS_ID, BUSINESS_NAME, BUSINESS_ABOUT, OWNER_NAME, OWNER_EMAIL and SITE_URL)
  *   node apps/server/src/admin.ts new-password      (with TENANT_ID and EMAIL, for an owner who forgot theirs)
  *   node apps/server/src/admin.ts dead-jobs         (with TENANT_ID)
  *   node apps/server/src/admin.ts retry-job         (with TENANT_ID and JOB_ID)
@@ -50,6 +50,7 @@ try {
         name: env.BUSINESS_NAME ?? "",
         about: env.BUSINESS_ABOUT ?? "",
         ownerEmail: env.OWNER_EMAIL ?? "",
+        ...(env.OWNER_NAME === undefined ? {} : { ownerName: env.OWNER_NAME }),
         site: env.SITE_URL ?? "",
         ...(env.DAILY_BUDGET_USD === undefined ? {} : { dailyBudgetUsd: env.DAILY_BUDGET_USD }),
       });
