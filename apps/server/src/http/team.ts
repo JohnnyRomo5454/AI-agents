@@ -11,6 +11,7 @@ import type { AppContext, Routes } from "./routes.ts";
 import * as answers from "./schemas.ts";
 
 const loginBody = z.object({ business: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/), email: z.string().max(200), password: z.string().min(1).max(200) });
+const passwordBody = z.object({ current: z.string().min(1).max(200), next: z.string().min(12, "it needs 12 characters or more").max(200) });
 const listQuery = z.object({ status: z.enum(["ai", "waiting_human", "human", "closed"]).optional(), cursor: z.string().max(500).optional(), limit: z.coerce.number().int().min(1).max(200).optional() });
 const takeBody = z.object({ force: z.boolean().optional() });
 const replyBody = z.object({ text: z.string().trim().min(1).max(4000) });
@@ -51,6 +52,22 @@ export function teamRoutes(routes: Routes, runtime: Runtime): void {
     const session = getCookie(context, SESSION_COOKIE);
     if (session !== undefined) await storage.forServer(tenantId, (_, server) => server.sessions.delete(sha256(session)));
     deleteCookie(context, SESSION_COOKIE, { path: "/" });
+  });
+
+  routes.add({ method: "post", path: "/v1/panel/password", summary: "Changes your own password, and ends your other sessions", door: "staff", body: passwordBody, answer: answers.ok }, async (context, { body }) => {
+    const { tenantId, actor } = await authorize(runtime, context, "read");
+    const session = getCookie(context, SESSION_COOKIE);
+    const user = (await storage.forServer(tenantId, (_, server) => server.users.list())).find(({ id }) => actor === `user:${id}`);
+    if (user === undefined || session === undefined) throw new AppError("forbidden", "Only a person who logged in has a password");
+    // Everybody who tries a demo comes in with the same one.
+    if (runtime.demoAccounts.some(({ business, email }) => business === tenantId && email === user.email)) throw new AppError("conflict", "The accounts of the demo keep their password");
+    // Guessing it from an open session counts like guessing it at the door.
+    await limitLogin(runtime, tenantId, user.email);
+    if (!(await checkPassword(body.current, user.passwordHash))) throw new AppError("forbidden", "The current password is not right");
+    const passwordHash = await hashPassword(body.next);
+    await storage.forServer(tenantId, (_, server) => server.users.setPassword(user.id, passwordHash, sha256(session)));
+    runtime.logger.info("A password was changed", { tenantId, actor });
+    return { ok: true };
   });
 
   routes.add({ method: "get", path: "/v1/panel/me", summary: "Who is logged in", door: "staff", answer: answers.me }, async (context) => {

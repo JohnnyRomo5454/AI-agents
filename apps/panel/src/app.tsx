@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { setCsrfToken } from "./api/client.ts";
 import { useApi } from "./api/hooks.ts";
 import { navigate, useLocation } from "./router.tsx";
@@ -46,7 +46,12 @@ export function App({ onNewSession }: { onNewSession: () => void }) {
   const { parts } = useLocation();
   const client = useQueryClient();
   const me = useApi("GET /v1/panel/me", { every: 60_000 });
-  const isLoggedOut = me.error !== null && me.error.status === 401;
+  // It asks again after a wrong password and every minute. Until there is an answer, the last one counts: otherwise
+  // the login would start over, without what was typed and without saying what was wrong.
+  const wasLoggedOut = useRef(false);
+  if (me.error?.status === 401) wasLoggedOut.current = true;
+  else if (me.error === null && me.data !== undefined) wasLoggedOut.current = false;
+  const isLoggedOut = wasLoggedOut.current;
   const data = isLoggedOut ? undefined : me.data;
   setCsrfToken(data?.csrfToken ?? null);
 

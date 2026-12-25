@@ -256,6 +256,73 @@ describe("changing of business", () => {
   });
 });
 
+describe("a forgotten password", () => {
+  it("is replaced by the owner, and changed by its person from a phone", async () => {
+    const owner = await signIn("Harbor Dental · Owner");
+    await open(owner, "/settings");
+    await owner.getByRole("tab", { name: "Team" }).click();
+    await owner.getByRole("button", { name: "Add a person" }).click();
+    await owner.getByLabel("Name").fill("Noa");
+    await owner.getByLabel("Email").fill("noa@harbor-dental.test");
+    await owner.getByRole("button", { name: "Add", exact: true }).click();
+    const first = await owner.locator(".secret code").innerText();
+    await owner.getByRole("dialog").getByRole("button", { name: "Close" }).last().click();
+
+    await owner.getByRole("button", { name: "New password: Noa" }).click();
+    await owner.getByRole("dialog").getByRole("button", { name: "New password" }).click();
+    const second = await owner.locator(".secret code").innerText();
+    expect(second).not.toBe(first);
+    expect(await accessibility(owner)).toEqual([]);
+
+    const context = await browser.newContext({ ...devices["iPhone 13"], locale: "es-ES" });
+    onTestFinished(() => context.close());
+    const noa = await context.newPage();
+    const enter = async (password: string) => {
+      await noa.goto(`${url}/panel/`);
+      await noa.getByLabel("Negocio").fill("harbor-dental");
+      await noa.getByLabel("Correo").fill("noa@harbor-dental.test");
+      await noa.getByLabel("Contraseña").fill(password);
+      await noa.getByRole("button", { name: "Entrar", exact: true }).click();
+    };
+    await enter(first);
+    await noa.getByText("El negocio, el correo o la contraseña no son correctos").waitFor();
+    // What was typed stays, to correct it.
+    expect(await noa.getByLabel("Correo").inputValue()).toBe("noa@harbor-dental.test");
+    await enter(second);
+    await noa.getByTestId("stat-conversations").waitFor();
+    await noa.getByRole("button", { name: "Menú" }).click();
+    await noa.getByRole("button", { name: "Cambiar contraseña" }).click();
+    const dialog = noa.getByRole("dialog");
+    const change = async (current: string, next: string, again = next) => {
+      await dialog.getByLabel("Contraseña actual").fill(current);
+      await dialog.getByLabel("Contraseña nueva", { exact: true }).fill(next);
+      await dialog.getByLabel("Repite la contraseña nueva").fill(again);
+      await dialog.getByRole("button", { name: "Cambiar contraseña" }).click();
+    };
+    await change(second, "una frase bien larga", "otra frase distinta");
+    expect(await dialog.getByRole("alert").innerText()).toContain("Las dos no son iguales.");
+    await change("no es esta", "una frase bien larga");
+    await dialog.getByText("La contraseña actual no es correcta").waitFor();
+    expect(await accessibility(noa)).toEqual([]);
+    await noa.screenshot({ path: join(SHOTS, "phone-change-password.png") });
+    await change(second, "una frase bien larga");
+    await dialog.getByText("Listo. Tus otras sesiones se cerraron.").waitFor();
+    await context.clearCookies();
+    await enter("una frase bien larga");
+    await noa.getByTestId("stat-conversations").waitFor();
+  });
+
+  it("does not touch the accounts that everybody uses in the demo", async () => {
+    const page = await signIn("Bright Home · View only", { expected: [403, 409] });
+    await page.getByRole("button", { name: "Change password" }).click();
+    await page.getByLabel("Current password").fill("whatever it is");
+    await page.getByLabel("New password", { exact: true }).fill("a much better one");
+    await page.getByLabel("Repeat the new password").fill("a much better one");
+    await page.getByRole("dialog").getByRole("button", { name: "Change password" }).click();
+    await page.getByText("The accounts of the demo keep their password").waitFor();
+  });
+});
+
 describe("two people at the same time", () => {
   it("never both answer the same conversation without knowing", async () => {
     const [owner, team] = await Promise.all([signIn("Bright Home · Owner", { expected: [409] }), signIn("Bright Home · Team member")]);

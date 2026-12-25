@@ -1,7 +1,7 @@
 /** Every text of the panel. The other languages must have exactly these keys: the types check it. */
 export const en = {
   locale: "en-US",
-  app: { name: "Assistant Panel", skip: "Skip to content", menu: "Menu", closeMenu: "Close menu", language: "Language", logOut: "Log out", switchBusiness: "Switch business" },
+  app: { name: "Assistant Panel", skip: "Skip to content", menu: "Menu", closeMenu: "Close menu", language: "Language", logOut: "Log out", switchBusiness: "Switch business", changePassword: "Change password" },
   nav: { home: "Home", inbox: "Inbox", documents: "Documents", knowledge: "Knowledge", agents: "Assistants", calls: "Calls", costs: "Costs", settings: "Settings" },
   roles: { owner: "Owner", agent: "Team member", viewer: "View only" },
   login: {
@@ -14,6 +14,15 @@ export const en = {
     demo: "Demo accounts",
     demoNote: "Everything in this demo is invented.",
     enterAs: (business: string, role: string) => `${business} · ${role}`,
+  },
+  password: {
+    title: "Change your password",
+    current: "Current password",
+    next: "New password",
+    hint: "12 characters or more.",
+    again: "Repeat the new password",
+    different: "The two are not the same.",
+    done: "Done. Your other sessions were closed.",
   },
   common: {
     loading: "Loading",
@@ -335,6 +344,8 @@ export const en = {
     invite: "Add a person",
     memberName: "Name",
     passwordOnce: "Their password, shown only now:",
+    newPassword: "New password",
+    newPasswordBody: (name: string) => `The password that ${name} has stops working, and their sessions end.`,
     you: "you",
     removeMember: (name: string) => `${name} loses access at once.`,
     keyName: "Name of the integration",

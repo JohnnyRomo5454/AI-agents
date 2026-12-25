@@ -2,6 +2,7 @@
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
 import { ApiError } from "../api/client.ts";
 import { useT } from "../i18n/index.tsx";
+import { problemText } from "../i18n/problems.ts";
 import { Icon, type IconName } from "./icons.tsx";
 
 type Variant = "primary" | "secondary" | "danger" | "ghost";
@@ -76,7 +77,7 @@ export function Empty({ icon = "inbox", children }: { icon?: IconName; children:
 
 /** Why something is not there: no permission, gone, or a failure that can be tried again. */
 export function ErrorState({ error, retry }: { error: unknown; retry?: () => void }) {
-  const { t } = useT();
+  const { t, lang } = useT();
   const status = error instanceof ApiError ? error.status : -1;
   if (status === 403) return <NoPermission />;
   const isGone = status === 404;
@@ -84,7 +85,7 @@ export function ErrorState({ error, retry }: { error: unknown; retry?: () => voi
     <div className="empty error-state" role="alert">
       <Icon name="alert" size={28} />
       <h2>{isGone ? t.errors.notFoundTitle : t.errors.title}</h2>
-      <p>{isGone ? t.errors.notFound : status === 0 ? t.errors.offline : error instanceof Error ? error.message : ""}</p>
+      <p>{isGone ? t.errors.notFound : status === 0 ? t.errors.offline : error instanceof Error ? problemText(error.message, lang) : ""}</p>
       {retry !== undefined && !isGone && <Button onClick={retry}>{t.common.retry}</Button>}
     </div>
   );
@@ -117,11 +118,11 @@ export function Loaded<T>({ query, rows, children }: { query: Loadable<T>; rows?
 
 /** What went wrong with a change, next to the button that asked for it. */
 export function Problem({ error }: { error: Error | null }) {
-  const { t } = useT();
+  const { t, lang } = useT();
   if (error === null) return null;
   return (
     <p className="problem" role="alert">
-      <Icon name="alert" size={14} /> {error instanceof ApiError && error.status === 0 ? t.errors.offline : error.message}
+      <Icon name="alert" size={14} /> {error instanceof ApiError && error.status === 0 ? t.errors.offline : problemText(error.message, lang)}
     </p>
   );
 }

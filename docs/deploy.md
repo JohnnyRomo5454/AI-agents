@@ -85,6 +85,17 @@ Then `docker compose up -d --wait`. The other names and variables are in [.env.e
 
 A variable with its name written wrong stops the program, which says which one you meant. So does a missing one that is needed: `docker compose logs server`.
 
+### A forgotten password
+
+An owner gives a new one to anybody of the team, in Settings → Team. For an owner, whoever has the server:
+
+```bash
+docker compose run --rm -e TENANT_ID=juniper-dental -e EMAIL=owner@juniper-dental.test \
+  server node apps/server/src/admin.ts new-password
+```
+
+It prints the new one, only that time, and ends the sessions that were open with the old one. Everybody can then choose their own in the panel, with **Change password**.
+
 ## Copies
 
 ```bash

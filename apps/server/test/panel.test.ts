@@ -3,6 +3,7 @@ import type { ProcessedDocument, TenantId } from "@ai-agents/contracts";
 import { samples } from "@ai-agents/document-reader/testing";
 import { describe, expect, it } from "vitest";
 import { brightHome } from "../src/index.ts";
+import { replacePassword } from "../src/passwords.ts";
 import { hashPassword } from "../src/secrets.ts";
 import { createWorld, type World } from "./world.ts";
 
@@ -336,6 +337,58 @@ describe("the team, the widget and the channels", () => {
     expect((await owner.post("/v1/panel/team/demo-owner/role", { role: "viewer" })).status).toBe(409);
     expect((await world.request(`/v1/panel/team/${id}`, { method: "DELETE", headers: owner.headers })).status).toBe(204);
     expect((await noa.get("/v1/panel/conversations")).status).toBe(401);
+  });
+
+  it("lets everybody change their own password, and nobody without knowing it", async () => {
+    const { world, owner } = await office();
+    const vera = await colleague(world, "Vera", "viewer");
+    const account = { business: world.tenantId, email: "vera@bright-home.test" };
+    const enter = (password: string) => world.request("/v1/panel/login", world.json({ ...account, password }));
+    const { password } = await body<{ password: string }>(owner.post("/v1/panel/team/Vera/password"));
+    // The new one from the owner ended the session she had.
+    expect((await vera.get("/v1/panel/conversations")).status).toBe(401);
+
+    const [here, elsewhere] = [await world.staff({ widgetKey: "", owner: { ...account, password } }), await world.staff({ widgetKey: "", owner: { ...account, password } })];
+    const change = (current: string, next: string) => here.post("/v1/panel/password", { current, next });
+    expect((await change("not this one", "a much better one")).status).toBe(403);
+    expect((await change(password, "short")).status).toBe(400);
+    expect((await elsewhere.get("/v1/panel/conversations")).status).toBe(200);
+    expect((await change(password, "a much better one")).status).toBe(200);
+    expect((await here.get("/v1/panel/conversations")).status).toBe(200);
+    expect((await elsewhere.get("/v1/panel/conversations")).status).toBe(401);
+    expect((await enter(password)).status).toBe(401);
+    expect((await enter("a much better one")).status).toBe(200);
+  });
+
+  it("does not let anybody guess a password from an open session", async () => {
+    const { world, owner } = await office();
+    const guess = () => owner.post("/v1/panel/password", { current: "wrong", next: "a much better one" });
+    const tries = [];
+    for (let n = 0; n <= world.runtime.settings.limits.loginsPerMinute; n += 1) tries.push((await guess()).status);
+    expect(new Set(tries)).toEqual(new Set([403, 429]));
+    expect(tries.at(-1)).toBe(429);
+  });
+
+  it("gives a new password only to others of the same team, and never to the accounts of a demo", async () => {
+    const { world, owner } = await office();
+    expect((await owner.post("/v1/panel/team/demo-owner/password")).status).toBe(409);
+    expect((await owner.post("/v1/panel/team/nobody/password")).status).toBe(404);
+    const agent = await colleague(world, "Ari", "agent");
+    expect((await agent.post("/v1/panel/team/demo-owner/password")).status).toBe(403);
+    const { key } = await body<{ key: string }>(owner.post("/v1/panel/api-keys", { name: "CRM", scopes: ["read", "write"] }), 201);
+    const withKey = { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ current: "x", next: "a much better one" }) };
+    expect((await world.request("/v1/panel/password", withKey)).status).toBe(403);
+    world.runtime.demoAccounts.push({ businessName: "Bright Home", role: "owner", ...world.demo.owner });
+    expect((await owner.post("/v1/panel/password", { current: world.demo.owner.password, next: "a much better one" })).status).toBe(409);
+  });
+
+  it("lets whoever installs it open the door again to an owner who forgot", async () => {
+    const { world } = await office();
+    const { business, email } = world.demo.owner;
+    const password = await replacePassword(world.runtime, world.tenantId, { email });
+    expect((await world.request("/v1/panel/login", world.json({ business, email, password }))).status).toBe(200);
+    expect((await world.request("/v1/panel/login", world.json(world.demo.owner))).status).toBe(401);
+    await expect(replacePassword(world.runtime, world.tenantId, { email: "nobody@example.test" })).rejects.toMatchObject({ code: "not_found" });
   });
 
   it("shows the widget key and never the keys of a channel", async () => {

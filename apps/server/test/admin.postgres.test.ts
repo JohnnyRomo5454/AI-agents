@@ -36,6 +36,9 @@ describe("the commands of the administrator", () => {
       expect(run("retry-job", { TENANT_ID: tenantId, JOB_ID: id }).stdout).toContain("queued again");
       expect(run("dead-jobs", { TENANT_ID: tenantId }).stdout).toContain("No job failed for good.");
 
+      expect(run("new-password", { TENANT_ID: tenantId, EMAIL: "Owner@juniper-dental.test" }).stdout).toMatch(/New password, shown only now: \S{12,16}/);
+      expect(run("new-password", { TENANT_ID: tenantId, EMAIL: "nobody@example.test" }).stderr).toContain("There is no such person in the team");
+
       // A business written wrong must not look like one with nothing to fix.
       const nobody = run("dead-jobs", { TENANT_ID: "juniper-dentl" });
       expect([nobody.status, nobody.stdout]).toEqual([1, ""]);

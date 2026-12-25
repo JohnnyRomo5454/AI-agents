@@ -557,6 +557,11 @@ export function serverOf(tenant: Tenant) {
       const { rows } = await tenant.query<UserRow>("select id, email, name, role, password_hash from panel_users where tenant_id = $1 order by created_at, id");
       return rows.map(toUser);
     },
+    /** Whoever knew the old one is out: their sessions end, except the one that changes it. */
+    async setPassword(id: string, passwordHash: string, keepSession = ""): Promise<void> {
+      await tenant.query("update panel_users set password_hash = $3 where tenant_id = $1 and id = $2", id, passwordHash);
+      await tenant.query("delete from panel_sessions where tenant_id = $1 and user_id = $2 and token_hash <> $3", id, keepSession);
+    },
     /** Their sessions end with them. */
     async remove(id: string): Promise<boolean> {
       const { count } = await tenant.query("delete from panel_users where tenant_id = $1 and id = $2", id);

@@ -4,6 +4,7 @@ import { createSupportBlueprint } from "@ai-agents/support";
 import { z } from "zod";
 import type { Assembly } from "./create.ts";
 import { widgetKey } from "./http/widget.ts";
+import { newPassword } from "./passwords.ts";
 import { hashPassword } from "./secrets.ts";
 
 export const businessSchema = z.object({
@@ -37,7 +38,7 @@ export async function createBusiness({ runtime, knowledge }: Assembly, input: z.
   if (isSomebodyElses) throw new AppError("conflict", `The business ${id} already exists, with other people. Choose another BUSINESS_ID, or add people from its panel`);
   // Before the assistant: it cannot be saved with a collection that does not exist.
   await knowledge.ingest(tenantId, { title: `About ${name}`, collection: "public", type: "markdown", content: new TextEncoder().encode(`# About ${name}\n\n${about}\n`) });
-  const password = token().replace(/\W/g, "").slice(0, 16);
+  const password = newPassword(token);
   const passwordHash = await hashPassword(password);
   const isNew = await storage.forServer(tenantId, async ({ agents }, server) => {
     const blueprint = createSupportBlueprint({

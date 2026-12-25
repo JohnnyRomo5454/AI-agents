@@ -77,11 +77,14 @@ function Business({ data }: { data: Data }) {
   );
 }
 
+type Member = Data["team"][number];
+
 function Team({ data }: { data: Data }) {
   const { t } = useT();
   const me = useMe();
   const [adding, setAdding] = useState(false);
-  const [removing, setRemoving] = useState<Data["team"][number] | null>(null);
+  const [removing, setRemoving] = useState<Member | null>(null);
+  const [forgot, setForgot] = useState<Member | null>(null);
   const changeRole = useChange(({ id, role }: { id: string; role: Role }) => call("POST /v1/panel/team/{id}/role", { params: { id }, body: { role } }));
   const remove = useChange((id: string) => call("DELETE /v1/panel/team/{id}", { params: { id } }), () => setRemoving(null));
   return (
@@ -121,9 +124,14 @@ function Team({ data }: { data: Data }) {
                 </td>
                 <td>
                   {!person.isMe && (
-                    <Button variant="ghost" onClick={() => setRemoving(person)} aria-label={`${t.common.remove} ${person.name}`}>
-                      {t.common.remove}
-                    </Button>
+                    <div className="row">
+                      <Button variant="ghost" onClick={() => setForgot(person)} aria-label={`${t.settings.newPassword}: ${person.name}`}>
+                        {t.settings.newPassword}
+                      </Button>
+                      <Button variant="ghost" onClick={() => setRemoving(person)} aria-label={`${t.common.remove} ${person.name}`}>
+                        {t.common.remove}
+                      </Button>
+                    </div>
                   )}
                 </td>
               </tr>
@@ -132,10 +140,39 @@ function Team({ data }: { data: Data }) {
         </table>
       </section>
       {adding && <Invite onClose={() => setAdding(false)} />}
+      {forgot !== null && <NewPassword person={forgot} onClose={() => setForgot(null)} />}
       {removing !== null && (
         <Confirm title={t.common.remove} body={t.settings.removeMember(removing.name)} action={t.common.remove} danger busy={remove.isPending} error={remove.error} onConfirm={() => remove.mutate(removing.id)} onClose={() => setRemoving(null)} />
       )}
     </>
+  );
+}
+
+/** The only moment when a password can be read. */
+function PasswordOnce({ value, onClose }: { value: string; onClose: () => void }) {
+  const { t } = useT();
+  return (
+    <>
+      <Secret label={t.settings.passwordOnce} value={value} />
+      <div className="row end">
+        <Button onClick={onClose}>{t.common.close}</Button>
+      </div>
+    </>
+  );
+}
+
+/** For somebody who forgot theirs: nobody can read the one they had. */
+function NewPassword({ person, onClose }: { person: Member; onClose: () => void }) {
+  const { t } = useT();
+  const give = useChange(() => call("POST /v1/panel/team/{id}/password", { params: { id: person.id } }));
+  const title = `${t.settings.newPassword}: ${person.name}`;
+  if (give.data === undefined) {
+    return <Confirm title={title} body={t.settings.newPasswordBody(person.name)} action={t.settings.newPassword} busy={give.isPending} error={give.error} onConfirm={() => give.mutate(undefined)} onClose={onClose} />;
+  }
+  return (
+    <Dialog title={title} onClose={onClose}>
+      <PasswordOnce value={give.data.password} onClose={onClose} />
+    </Dialog>
   );
 }
 
@@ -148,12 +185,7 @@ function Invite({ onClose }: { onClose: () => void }) {
   return (
     <Dialog title={t.settings.invite} onClose={onClose}>
       {invite.data !== undefined ? (
-        <>
-          <Secret label={t.settings.passwordOnce} value={invite.data.password} />
-          <div className="row end">
-            <Button onClick={onClose}>{t.common.close}</Button>
-          </div>
-        </>
+        <PasswordOnce value={invite.data.password} onClose={onClose} />
       ) : (
         <form
           onSubmit={(event) => {

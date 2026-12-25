@@ -3,6 +3,7 @@ import { AppError, type TenantId } from "@ai-agents/contracts";
 import { z } from "zod";
 import { connectChannel, connectionSchema } from "../connect-channel.ts";
 import type { Runtime } from "../runtime.ts";
+import { newPassword, replacePassword } from "../passwords.ts";
 import { hashPassword } from "../secrets.ts";
 import { authorize } from "./auth.ts";
 import { budgetOf } from "./panel.ts";
@@ -64,7 +65,7 @@ export function settingsRoutes(routes: Routes, runtime: Runtime): void {
   routes.add({ method: "post", path: "/v1/panel/team", summary: "Adds somebody to the team. Their password is shown only once", door: "staff", body: memberBody, answer: answers.newMember, status: 201 }, async (context, { body }) => {
     const { tenantId } = await authorize(runtime, context, "admin");
     const id = runtime.ids("user");
-    const password = token().replace(/\W/g, "").slice(0, 16);
+    const password = newPassword(token);
     const passwordHash = await hashPassword(password);
     await storage.forServer(tenantId, async (_, server) => {
       await server.users.lock();
@@ -93,6 +94,15 @@ export function settingsRoutes(routes: Routes, runtime: Runtime): void {
     const { tenantId, actor } = await authorize(runtime, context, "admin");
     await changeMember(tenantId, actor, param("id"), body.role);
     return { ok: true };
+  });
+
+  routes.add({ method: "post", path: "/v1/panel/team/:id/password", summary: "Gives a new password to somebody who forgot theirs, and ends their sessions. It is shown only once", door: "staff", answer: answers.newPassword }, async (context, { param }) => {
+    const { tenantId, actor } = await authorize(runtime, context, "admin");
+    const id = param("id");
+    if (actor === `user:${id}`) throw new AppError("conflict", "Change your own password with the one you have");
+    const password = await replacePassword(runtime, tenantId, { id });
+    runtime.logger.info("Somebody of the team got a new password", { tenantId, actor, userId: id });
+    return { password };
   });
 
   routes.add({ method: "delete", path: "/v1/panel/team/:id", summary: "Removes somebody from the team, and ends their sessions", door: "staff", status: 204 }, async (context, { param }) => {

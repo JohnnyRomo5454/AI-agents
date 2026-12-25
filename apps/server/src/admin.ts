@@ -2,6 +2,7 @@
  * What is done by hand on a server:
  *   node apps/server/src/admin.ts migrate
  *   node apps/server/src/admin.ts create-business   (with BUSINESS_ID, BUSINESS_NAME, BUSINESS_ABOUT, OWNER_EMAIL and SITE_URL)
+ *   node apps/server/src/admin.ts new-password      (with TENANT_ID and EMAIL, for an owner who forgot theirs)
  *   node apps/server/src/admin.ts dead-jobs         (with TENANT_ID)
  *   node apps/server/src/admin.ts retry-job         (with TENANT_ID and JOB_ID)
  */
@@ -11,8 +12,10 @@ import { boot } from "./boot.ts";
 import { createBusiness } from "./business.ts";
 import { readConfig } from "./config.ts";
 import { brightHome } from "./demo/bright-home.ts";
+import { replacePassword } from "./passwords.ts";
 
-const COMMANDS = ["migrate", "create-business", "dead-jobs", "retry-job"];
+const COMMANDS = ["migrate", "create-business", "new-password", "dead-jobs", "retry-job"];
+const OF_A_BUSINESS = ["new-password", "dead-jobs", "retry-job"];
 const [command = ""] = process.argv.slice(2);
 try {
   if (!COMMANDS.includes(command)) throw new AppError("invalid_input", `The command is one of: ${COMMANDS.join(", ")}`);
@@ -22,10 +25,14 @@ try {
   const { db, assembly } = await boot(config, brightHome);
   try {
     const tenantId = (process.env.TENANT_ID ?? "") as TenantId;
-    if (command === "dead-jobs" || command === "retry-job") {
+    if (OF_A_BUSINESS.includes(command)) {
       if (tenantId === "") throw new AppError("invalid_input", "TENANT_ID is missing: the id of the business");
       // A name written wrong would look like a business with nothing to fix.
       if ((await assembly.runtime.storage.getTenant(tenantId)) === null) throw new AppError("not_found", `There is no business ${tenantId}`);
+    }
+    if (command === "new-password") {
+      const password = await replacePassword(assembly.runtime, tenantId, { email: process.env.EMAIL ?? "" });
+      console.log(`New password, shown only now: ${password}`);
     }
     if (command === "dead-jobs") {
       const { items } = await assembly.runtime.storage.forTenant(tenantId, (store) => store.jobs.listDead({}));

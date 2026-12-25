@@ -40,6 +40,7 @@ The activity is made by sending messages, calls and files through the same code 
 - Changing of business leaves nothing of the previous one on the screen.
 - Two people in one conversation or one document never write over each other without knowing.
 - A list of more than a thousand conversations loads by pages and keeps scrolling smoothly.
+- A forgotten password is replaced by the owner, and its person changes it from a phone. The old one and its sessions stop working.
 - A document is corrected and approved with the keyboard, an action is approved, a conversation is answered from a phone, an assistant is published and taken back, and an unanswered question gets its answer.
 
 The screenshots of that run stay in `.data/screenshots/panel`. Who may do what through each door is [tested on the API](../server/test/panel.test.ts).
@@ -47,7 +48,7 @@ The screenshots of that run stay in `.data/screenshots/panel`. Who may do what t
 ## What is not there
 
 - No sign-up of a new business, and no payments. A business and its first owner are created with code, as [the demo does](../server/src/demo/seed.ts).
-- Signing in is with email and password. There is no Google login and no password reset by email.
+- Signing in is with email and password. There is no Google login and no reset by email: everybody changes their own password, an owner gives a new one to whoever forgot it, and [whoever installs it](../../docs/deploy.md#a-forgotten-password) gives one to an owner.
 - The names of the fields of a document are in English also when the panel is in Spanish.
 - Lists refresh every few seconds. They are not pushed the instant something happens.
 - The warning of the daily cap shows on the home screen and goes to the log of the server. No email or message is sent.

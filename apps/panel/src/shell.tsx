@@ -3,6 +3,7 @@ import { call } from "./api/client.ts";
 import { useT, type Lang } from "./i18n/index.tsx";
 import { Link } from "./router.tsx";
 import { ExpiredAccounts } from "./screens/accounts.tsx";
+import { ChangePassword } from "./screens/password.tsx";
 import { useMe } from "./session.tsx";
 import { Icon } from "./ui/icons.tsx";
 
@@ -25,6 +26,7 @@ export function Shell({ screen, onLeave, children }: { screen: string; onLeave: 
   const { t } = useT();
   const me = useMe();
   const [open, setOpen] = useState(false);
+  const [isChanging, setChanging] = useState(false);
   const isOwner = me.permissions.includes("admin");
   useEffect(() => setOpen(false), [screen]);
   const leave = (): void => {
@@ -71,6 +73,9 @@ export function Shell({ screen, onLeave, children }: { screen: string; onLeave: 
             <small>{me.role === null ? "" : t.roles[me.role]}</small>
           </p>
           <LanguagePicker />
+          <button type="button" className="link-button" onClick={() => setChanging(true)}>
+            {t.app.changePassword}
+          </button>
           <button type="button" className="link-button" onClick={leave}>
             {t.app.switchBusiness}
           </button>
@@ -88,6 +93,7 @@ export function Shell({ screen, onLeave, children }: { screen: string; onLeave: 
         <ExpiredAccounts />
         {children}
       </main>
+      {isChanging && <ChangePassword onClose={() => setChanging(false)} />}
     </div>
   );
 }

@@ -14,6 +14,16 @@ export interface Api {
     body: never;
     answer: void;
   };
+  "POST /v1/panel/password": {
+    query: never;
+    body: {
+      current: string;
+      next: string;
+    };
+    answer: {
+      ok: true;
+    };
+  };
   "GET /v1/panel/me": {
     query: never;
     body: never;
@@ -786,6 +796,13 @@ export interface Api {
     };
     answer: {
       ok: true;
+    };
+  };
+  "POST /v1/panel/team/{id}/password": {
+    query: never;
+    body: never;
+    answer: {
+      password: string;
     };
   };
   "DELETE /v1/panel/team/{id}": {

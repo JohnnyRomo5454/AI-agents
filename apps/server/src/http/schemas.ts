@@ -229,6 +229,7 @@ export const settings = object({
 });
 
 export const newMember = object({ id: text, password: text });
+export const newPassword = object({ password: text });
 export const newKey = object({ id: text, key: text });
 export const newId = object({ id: text });
 export const newChannel = object({ id: text, path: text });

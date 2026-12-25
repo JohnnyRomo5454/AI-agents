@@ -2,7 +2,7 @@ import type { en } from "./en.ts";
 
 export const es: typeof en = {
   locale: "es-MX",
-  app: { name: "Panel de asistentes", skip: "Ir al contenido", menu: "Menú", closeMenu: "Cerrar menú", language: "Idioma", logOut: "Salir", switchBusiness: "Cambiar de negocio" },
+  app: { name: "Panel de asistentes", skip: "Ir al contenido", menu: "Menú", closeMenu: "Cerrar menú", language: "Idioma", logOut: "Salir", switchBusiness: "Cambiar de negocio", changePassword: "Cambiar contraseña" },
   nav: { home: "Inicio", inbox: "Bandeja", documents: "Documentos", knowledge: "Conocimiento", agents: "Asistentes", calls: "Llamadas", costs: "Costos", settings: "Ajustes" },
   roles: { owner: "Dueño", agent: "Equipo", viewer: "Solo lectura" },
   login: {
@@ -15,6 +15,15 @@ export const es: typeof en = {
     demo: "Cuentas de demostración",
     demoNote: "Todo en esta demostración es inventado.",
     enterAs: (business, role) => `${business} · ${role}`,
+  },
+  password: {
+    title: "Cambiar tu contraseña",
+    current: "Contraseña actual",
+    next: "Contraseña nueva",
+    hint: "12 caracteres o más.",
+    again: "Repite la contraseña nueva",
+    different: "Las dos no son iguales.",
+    done: "Listo. Tus otras sesiones se cerraron.",
   },
   common: {
     loading: "Cargando",
@@ -335,6 +344,8 @@ export const es: typeof en = {
     invite: "Agregar una persona",
     memberName: "Nombre",
     passwordOnce: "Su contraseña, que solo se muestra ahora:",
+    newPassword: "Contraseña nueva",
+    newPasswordBody: (name) => `La contraseña que tiene ${name} deja de servir y sus sesiones se cierran.`,
     you: "tú",
     removeMember: (name) => `${name} pierde el acceso de inmediato.`,
     keyName: "Nombre de la integración",
