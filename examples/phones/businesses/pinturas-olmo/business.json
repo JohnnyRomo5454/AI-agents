@@ -1,0 +1,24 @@
+{
+  "$help": "Lo mínimo: contesta, toma el recado y avisa. Todo lo que no está escrito aquí, está apagado.",
+  "name": "Pinturas Olmo",
+  "about": "Pinta casas, cercas y locales en Surrey y Langley.",
+  "languages": ["es", "en"],
+  "timeZone": "America/Vancouver",
+  "isRecorded": false,
+  "knows": [
+    "Pintan por dentro y por fuera: casas, cercas, garajes y locales.",
+    "Trabajan en Surrey, Langley, Delta y White Rock.",
+    "La visita para medir y cotizar es gratis.",
+    "El precio lo da el equipo después de medir. No se da por teléfono.",
+    "Usan pinturas de bajo olor si hay niños o mascotas.",
+    "No hacen techos ni papel tapiz."
+  ],
+  "line": { "number": "+16045550160", "voiceId": "REPLACE_WITH_VOICE_ID" },
+  "team": {
+    "language": "es",
+    "phone": "+16045550119",
+    "hours": { "lun-vie": "8:00-17:00", "sab": "9:00-13:00" },
+    "closedDays": ["12-25", "01-01"]
+  },
+  "notices": { "telegram": { "chatId": "5550119" } }
+}

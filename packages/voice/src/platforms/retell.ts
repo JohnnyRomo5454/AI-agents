@@ -1,9 +1,10 @@
 /**
- * Retell. Sources, read on 2026-12-24:
- * - Signature: verified against `lib/webhook_auth.js` of the official package https://www.npmjs.com/package/retell-sdk/v/6.2.31
+ * Retell. Sources, read on 2026-12-24 and 2026-12-26:
+ * - Signature: verified against `lib/webhook_auth.js` of the official package https://www.npmjs.com/package/retell-sdk/v/6.2.32
  * - Call object and configuration: the types of the same package.
  * - Bodies of a custom function and of the webhooks, which can arrive more than once:
  *   https://docs.retellai.com/build/single-multi-prompt/custom-function and https://docs.retellai.com/features/webhook
+ * - What `{{current_time_…}}` becomes in the instructions: https://docs.retellai.com/build/dynamic-variables
  */
 import { createHash } from "node:crypto";
 import type { Clock, RawRequest, TranscriptTurn, VoiceEvent, VoicePlatform, VoiceToolReply } from "@ai-agents/contracts";
@@ -22,7 +23,23 @@ export interface RetellOptions {
   /** Of the exported agent. */
   language?: readonly string[];
   voiceId?: string;
+  agent?: RetellAgentOptions;
   clock?: Clock;
+}
+
+export interface RetellAgentOptions {
+  /** Only for the console of Retell. */
+  name?: string;
+  /** With it, the model knows what day and what time it is there. */
+  timeZone?: string;
+  /** Then the call ends, whoever is speaking: nobody pays for a call that was forgotten. */
+  maxMinutes?: number;
+  /** Names that the transcription should expect: the business, its services, its streets. */
+  keywords?: readonly string[];
+  /** One of the models of Retell. Without it, the one that Retell gives. */
+  model?: string;
+  /** Days after which Retell deletes its copy of the call. */
+  keepDays?: number;
 }
 
 const SIGNATURE = /^v=(\d{1,16}),d=([0-9a-f]{64})$/;
@@ -30,6 +47,10 @@ const SIGNATURE = /^v=(\d{1,16}),d=([0-9a-f]{64})$/;
 const TOLERANCE_MS = 5 * 60_000;
 /** Its own name: an agent can have a tool `end_call` that writes down why it ended. */
 const HANG_UP = "hang_up";
+/** The gateway answers in less than 3 seconds, and the same request twice is one. */
+const TOOL_TIMEOUT_MS = 8000;
+/** Nobody speaks: it asks once, and then hangs up. The least that Retell takes is 10 seconds. */
+const SILENCE_MS = 30_000;
 
 const utterance = z.object({ role: z.string(), content: z.string().optional(), words: z.array(z.object({ start: z.number().optional() })).optional() });
 const invocation = z.object({ role: z.string(), name: z.string().optional(), arguments: z.string().optional(), tool_call_id: z.string().optional() });
@@ -168,6 +189,10 @@ export class RetellVoice implements VoicePlatform {
       url: webhookUrl,
       parameters: parametersOf(inputSchema),
       args_at_root: false,
+      speak_during_execution: false,
+      speak_after_execution: true,
+      timeout_ms: TOOL_TIMEOUT_MS,
+      max_retry: 1,
     }));
     const transfers = Object.entries(this.#options.transfers ?? {}).map(([name, number]) => ({
       type: "transfer_call",
@@ -176,17 +201,26 @@ export class RetellVoice implements VoicePlatform {
       transfer_destination: { type: "predefined", number },
       transfer_option: { type: "cold_transfer" },
     }));
-    const language = this.#options.language ?? ["en-US"];
+    const { language = ["en-US"], agent = {} } = this.#options;
+    const { name, timeZone, maxMinutes, keywords = [], model, keepDays } = agent;
     return {
       llm: {
-        general_prompt: systemPrompt,
+        ...(model === undefined ? {} : { model_config: { type: "cascading", primary: { model } } }),
+        general_prompt: timeZone === undefined ? systemPrompt : `${systemPrompt}\n\n# Now\nIt is {{current_time_${timeZone}}}.`,
+        start_speaker: "agent",
         begin_message: greeting,
         general_tools: [...functions, ...transfers, { type: "end_call", name: HANG_UP, description: "Hang up. Only when a tool result tells you to, or after the caller says goodbye." }],
       },
       agent: {
+        ...(name === undefined ? {} : { agent_name: name }),
         response_engine: { type: "retell-llm", llm_id: "REPLACE_WITH_LLM_ID" },
         voice_id: this.#options.voiceId ?? "REPLACE_WITH_VOICE_ID",
         language: language.length === 1 ? language[0] : language,
+        ...(timeZone === undefined ? {} : { timezone: timeZone }),
+        ...(maxMinutes === undefined ? {} : { max_call_duration_ms: Math.round(maxMinutes * 60_000) }),
+        end_call_after_silence_ms: SILENCE_MS,
+        ...(keywords.length === 0 ? {} : { boosted_keywords: [...keywords] }),
+        ...(keepDays === undefined ? {} : { data_storage_retention_days: keepDays }),
         webhook_url: webhookUrl,
         webhook_events: ["call_started", "call_ended"],
       },

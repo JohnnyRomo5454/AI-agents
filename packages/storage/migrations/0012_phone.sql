@@ -24,6 +24,20 @@ select isolate_by_tenant('customer_texts', 'select, insert, update, delete');
 create index customer_texts_contact on customer_texts (tenant_id, contact, kind, at);
 create index customer_texts_conversation on customer_texts (tenant_id, conversation_id);
 
+-- The visits whose customer said yes to texts about them. Without a row here, nobody is written to about a visit.
+create table visit_texts (
+  tenant_id text not null,
+  -- The code of the visit in the calendar.
+  visit text not null,
+  -- The call in which they said it.
+  conversation_id text not null,
+  at timestamptz not null,
+  primary key (tenant_id, visit),
+  foreign key (tenant_id, conversation_id) references conversations on delete cascade
+);
+select isolate_by_tenant('visit_texts', 'select, insert, update, delete');
+create index visit_texts_conversation on visit_texts (tenant_id, conversation_id);
+
 -- Who asked for no more texts. It is kept when everything else about them is deleted: otherwise they would be written to
 -- again. It is only a hash.
 create table text_opt_outs (

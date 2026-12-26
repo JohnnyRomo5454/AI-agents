@@ -10,6 +10,7 @@ export {
   VISIT_TOOLS,
   type CallToolDeps,
   type CountAttempt,
+  type MayText,
   type ReceptionistToolDeps,
   type Service,
   type VisitResult,

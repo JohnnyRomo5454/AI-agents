@@ -1,0 +1,48 @@
+{
+  "$help": "Todo encendido: agenda en Google Calendar, recuerda la visita, pide la reseña, guarda cada llamada en una hoja y manda un resumen los lunes.",
+  "name": "Limpieza Arce",
+  "about": "Limpia casas y oficinas en Burnaby y Vancouver.",
+  "languages": ["es", "en"],
+  "timeZone": "America/Vancouver",
+  "isRecorded": true,
+  "knows": [
+    "Trabajan en Burnaby, Vancouver y New Westminster.",
+    "La limpieza estándar empieza en 120 dólares y la profunda en 240 dólares.",
+    "El precio final lo confirma el equipo antes de empezar.",
+    "Llevan sus productos. Si el cliente prefiere los suyos, puede dejarlos a la vista.",
+    "Se paga con tarjeta o transferencia al terminar.",
+    "No limpian alfombras ni ventanas altas."
+  ],
+  "rules": ["Si preguntan por limpieza de fin de contrato, toma un recado: el equipo la cotiza aparte."],
+  "line": { "number": "+16045550150", "voiceId": "REPLACE_WITH_VOICE_ID" },
+  "team": {
+    "language": "es",
+    "phone": "+16045550100",
+    "hours": { "lun-vie": "8:00-18:00", "sab": "9:00-14:00" },
+    "closedDays": ["12-25", "01-01", "07-01"],
+    "onDuty": { "phone": "+16045550101" }
+  },
+  "notices": {
+    "telegram": { "chatId": "5550100" },
+    "email": { "to": ["dueno@limpieza-arce.test"], "from": "Limpieza Arce <llamadas@limpieza-arce.test>" }
+  },
+  "limit": { "minutesPerMonth": 300, "whenReached": { "callsGoTo": "+16045550101" } },
+  "visits": {
+    "calendar": { "google": "limpieza-arce@group.calendar.test" },
+    "services": [
+      { "name": "Limpieza estándar", "minutes": 120, "es": "una limpieza estándar", "en": "a standard cleaning" },
+      { "name": "Limpieza profunda", "minutes": 240, "es": "una limpieza profunda", "en": "a deep cleaning" }
+    ],
+    "hours": { "lun-vie": "8:00-19:00", "sab": "9:00-14:00" },
+    "lastStart": "15:00",
+    "lateChange": { "hours": 24, "es": "cuarenta dólares", "en": "forty dollars" }
+  },
+  "texts": {
+    "by": { "sms": "+16045550151" },
+    "missedCall": true,
+    "reminder": { "hoursBefore": 24 },
+    "review": { "hoursAfter": 3, "link": "https://g.page/r/limpieza-arce-demo/review" }
+  },
+  "sheet": { "id": "1demo-sheet-of-limpieza-arce-00000", "tab": "Llamadas" },
+  "weeklySummary": { "day": "mon", "at": "8:00" }
+}

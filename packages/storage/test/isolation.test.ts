@@ -49,6 +49,7 @@ async function fill(tenantId: TenantId) {
     await server.panel.noteUnanswered({ conversationId, question: "secret", topic: "secret" });
     await server.phone.startText({ id: "x1", conversationId, contact: "secret", kind: "review" });
     await server.phone.stopTexts("secret");
+    await server.phone.agreeToTexts("secret", conversationId);
   });
   await t.storage.connections.save(tenantId, { provider: "google", status: "active", secrets: "secret", expiresAt: at, updatedAt: at });
   await t.storage.connections.addPending(tenantId, "hash", { provider: "google", verifier: "secret", expiresAt: "2027-01-01T00:00:00.000Z" });
@@ -158,11 +159,13 @@ describe("one tenant with the ids of another", () => {
       expect(await phone.between("2000-01-01T00:00:00Z", "2100-01-01T00:00:00Z")).toEqual([]);
       expect(await phone.lastText("secret", "review")).toBeNull();
       expect(await phone.wantsNoTexts("secret")).toBe(false);
+      expect(await phone.agreedToTexts("secret")).toBeNull();
       await phone.allowTexts("secret");
       await phone.endText("x1", "refused");
       await phone.forgetText("x1");
     });
     await expect(t.storage.forServer(mine, (_, { phone }) => phone.startText({ id: "x2", conversationId, contact: "c", kind: "review" }))).rejects.toMatchObject({ code: "not_found" });
+    await expect(t.storage.forServer(mine, (_, { phone }) => phone.agreeToTexts("secret", conversationId))).rejects.toMatchObject({ code: "not_found" });
     expect(await t.storage.calls.get(mine, "c1")).toBeNull();
     expect(await t.storage.approvals.get(ref)).toBeNull();
     expect(await t.storage.approvals.take(ref, "a")).toBeNull();

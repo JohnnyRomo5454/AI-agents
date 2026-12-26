@@ -36,6 +36,19 @@ async function open({ rules, now = NOW, ...more }: { rules?: CalendarRules; now?
 }
 const written = ({ options }: Pick<FoundTimes, "options">): string[] => options.map(({ date, time }) => `${date} ${time}`);
 
+describe("texts about a visit", () => {
+  it("are part of what they say yes to, and only for a business that sends them", async () => {
+    const world = await open({ sendsTexts: true });
+    expect(world.describe("book_visit", { ...LAURA, mayText: true })).toMatch(/12 Elm Street; and send you text messages about this visit$/);
+    expect(world.describe("book_visit", { ...LAURA, mayText: true }, "es")).toMatch(/y escribirte mensajes de texto sobre esta visita$/);
+    expect(world.describe("book_visit", { ...LAURA, mayText: false })).not.toContain("text");
+    // A model that did not ask has to say it.
+    expect(world.accepts("book_visit", LAURA)).toBe(false);
+    const without = await open();
+    expect(without.describe("book_visit", { ...LAURA, mayText: true })).not.toContain("text");
+  });
+});
+
 describe("find_times", () => {
   it("offers three times at most, that are not all the same", async () => {
     const { match, options } = await (await open()).find("next week");

@@ -1,0 +1,34 @@
+{
+  "$help": "Toma recados, y pasa lo urgente a la persona de guardia a cualquier hora.",
+  "name": "Techos Cumbre",
+  "about": "Repairs and replaces roofs in Dallas and Fort Worth.",
+  "languages": ["es", "en"],
+  "timeZone": "America/Chicago",
+  "isRecorded": true,
+  "knows": [
+    "They repair and replace shingle, metal and flat roofs.",
+    "They work in Dallas, Fort Worth, Arlington and Irving.",
+    "The inspection is free, and it takes about 45 minutes.",
+    "They help with the photos and the report for the insurance. The insurance decides what it pays.",
+    "They do not clean gutters."
+  ],
+  "rules": [
+    "If water is coming in, ask for the address and a phone first, take the message as urgent, and then pass the call to a person."
+  ],
+  "line": { "number": "+12145550160", "voiceId": "REPLACE_WITH_VOICE_ID" },
+  "team": {
+    "language": "es",
+    "phone": "+12145550110",
+    "hours": { "mon-fri": "7:00-18:00" },
+    "closedDays": ["12-25", "01-01", "07-04", "2027-11-25"],
+    "onDuty": {
+      "phone": "+12145550111",
+      "for": ["water is coming in", "leaking into", "roof came off", "entrando agua", "entra agua", "se está metiendo el agua", "se cayó el techo", "se voló el techo"]
+    }
+  },
+  "notices": {
+    "of": "needs_somebody",
+    "whatsapp": { "to": ["+12145550111"], "template": { "name": "aviso_de_llamada", "language": "es" } }
+  },
+  "limit": { "minutesPerMonth": 500, "whenReached": "keep_answering" }
+}

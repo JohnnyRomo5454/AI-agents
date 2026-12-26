@@ -195,6 +195,17 @@ describe("the exported configuration", () => {
     expect(JSON.stringify(exported)).not.toContain(VAPI_SECRET);
   });
 
+  it("tells the model what time it is there, and ends a call that nobody hangs up", () => {
+    const agent = { name: "Arce", timeZone: "America/Vancouver", maxMinutes: 10, keywords: ["Arce"], model: "tell-1", keepDays: 90 };
+    expect(new RetellVoice({ apiKey: "", agent }).exportAssistant(input)).toMatchObject({
+      llm: { general_prompt: "You are an AI assistant.\n\n# Now\nIt is {{current_time_America/Vancouver}}.", start_speaker: "agent", model_config: { type: "cascading", primary: { model: "tell-1" } } },
+      agent: { agent_name: "Arce", timezone: "America/Vancouver", max_call_duration_ms: 600_000, end_call_after_silence_ms: 30_000, boosted_keywords: ["Arce"], data_storage_retention_days: 90 },
+    });
+    const vapiAgent = new VapiVoice({ auth: { sharedSecret: "s" }, timeZone: "America/Vancouver", maxMinutes: 10 }).exportAssistant(input) as { assistant: { maxDurationSeconds: number; model: { messages: { content: string }[] } } };
+    expect(vapiAgent.assistant.maxDurationSeconds).toBe(600);
+    expect(vapiAgent.assistant.model.messages[0]?.content).toContain('{{"now" | date: "%A, %B %d, %Y, %I:%M %p", "America/Vancouver"}}');
+  });
+
   it("refuses tools that are not tools", () => {
     expect(() => retell().exportAssistant({ ...input, tools: [{ title: "no" }] })).toThrow(expect.objectContaining({ code: "invalid_input" }));
   });

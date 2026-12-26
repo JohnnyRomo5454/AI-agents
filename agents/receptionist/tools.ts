@@ -31,6 +31,8 @@ export interface VisitToolDeps extends AgendaDeps {
   services: readonly Service[];
   /** To move or cancel a visit with less time than this costs `fee`, and it is said before doing it. */
   lateChange?: { hours: number; fee: Record<Language, string> };
+  /** The business can write to who has a visit. Then they are asked, and nobody gets a text without having said yes to it. */
+  sendsTexts?: boolean;
 }
 
 export type ReceptionistToolDeps = VisitToolDeps & CallToolDeps;
@@ -52,6 +54,11 @@ export interface VisitsFound {
   visits: (TimeOption & { code: string; service: string; status: Booking["status"] })[];
   problem?: Problem;
   notice?: string;
+}
+
+/** What `book_visit` has besides, when the business sends texts. */
+export interface MayText {
+  mayText?: boolean;
 }
 
 const HOUR = 60 * 60_000;
@@ -104,7 +111,7 @@ export const createReceptionistTools = (deps: ReceptionistToolDeps): Tool[] => [
 
 /** To book, see, move and cancel visits in the calendar of the business. */
 export function createVisitTools(deps: VisitToolDeps): Tool[] {
-  const { calendar, clock, countAttempt, services, lateChange } = deps;
+  const { calendar, clock, countAttempt, services, lateChange, sendsTexts = false } = deps;
   const agenda = new Agenda(deps);
   const service = z.enum(services.map(({ id }) => id));
   const nameOf = (id: string, language: Language): string => services.find((one) => one.id === id)?.name[language] ?? id;
@@ -178,15 +185,18 @@ export function createVisitTools(deps: VisitToolDeps): Tool[] {
         address: line(160).describe("Where the visit is"),
         email: email.optional().describe("Only if they want the confirmation in writing"),
         isAnotherVisit: z.boolean().optional().describe("Only when they have one of this service in this call and want two"),
+        ...(sendsTexts ? { mayText: z.boolean().describe("Ask it before booking: whether they want a text message that reminds them of this visit. false when they did not say") } : {}),
       }),
       effect: "external",
       approval: "customer",
-      describe: ({ service: what, startsAt, name, phone, address, email: other }, language) => {
+      describe: ({ service: what, startsAt, name, phone, address, email: other, ...rest }, language) => {
         const details = [
           `${language === "es" ? "a nombre de" : "for"} ${name}`,
           `${language === "es" ? "teléfono" : "phone"} ${sayPhone(phone, language)}`,
           `${language === "es" ? "en" : "at"} ${address}`,
           ...(other === undefined ? [] : [`${language === "es" ? "correo" : "email"} ${spellEmail(other, language)}`]),
+          // Part of what they say yes to.
+          ...((rest as MayText).mayText === true ? [language === "es" ? "y escribirte mensajes de texto sobre esta visita" : "and send you text messages about this visit"] : []),
         ].join("; ");
         return language === "es" ? `reservar ${nameOf(what, "es")} ${say(startsAt, "es")}; ${details}` : `book ${nameOf(what, "en")} ${say(startsAt, "en")}; ${details}`;
       },

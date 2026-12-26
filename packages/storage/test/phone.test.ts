@@ -72,6 +72,15 @@ describe("texts to customers", () => {
     expect(await start("m1")).toBe(true);
   });
 
+  it("about a visit need that they agreed, and the last call in which they did it counts", async () => {
+    const tenantId = await t.newTenant();
+    const [first, second] = [await talkTo(t.storage, tenantId, "u1"), await talkTo(t.storage, tenantId, "u2")];
+    expect(await phone(tenantId, (one) => one.agreedToTexts("481927"))).toBeNull();
+    await phone(tenantId, (one) => one.agreeToTexts("481927", first.id));
+    await phone(tenantId, (one) => one.agreeToTexts("481927", second.id));
+    expect(await phone(tenantId, (one) => one.agreedToTexts("481927"))).toBe(second.id);
+  });
+
   it("are deleted with the person, who is still not written to", async () => {
     const tenantId = await t.newTenant();
     const { id: conversationId } = await talkTo(t.storage, tenantId, "u9");

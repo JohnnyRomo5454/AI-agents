@@ -61,6 +61,22 @@ export function phoneOf(tenant: Tenant) {
       );
     },
 
+    /** They said yes, in that call, to texts about this visit. */
+    async agreeToTexts(visit: string, conversationId: string): Promise<void> {
+      await tenant.query(
+        `insert into visit_texts (tenant_id, visit, conversation_id, at) values ($1, $2, $3, $4::timestamptz)
+         on conflict (tenant_id, visit) do update set conversation_id = excluded.conversation_id, at = excluded.at`,
+        visit,
+        conversationId,
+        nowOf(tenant),
+      );
+    },
+    /** The call in which they agreed. */
+    async agreedToTexts(visit: string): Promise<string | null> {
+      const { rows } = await tenant.query<{ conversation_id: string }>("select conversation_id from visit_texts where tenant_id = $1 and visit = $2", visit);
+      return rows[0]?.conversation_id ?? null;
+    },
+
     /**
      * Says that a text is about to leave. False when it already was, or when that person asked for no more. Two workers
      * that get here at once: only one sends it.

@@ -3,6 +3,7 @@
  * - Shapes of the messages, of the tools and of the HMAC credential: the types of the official package
  *   https://www.npmjs.com/package/@vapi-ai/server-sdk/v/3.0.0
  * - That every message comes inside `message`, and the answer to a tool: https://docs.vapi.ai/server-url/events
+ * - The hour in the instructions: https://docs.vapi.ai/assistants/dynamic-variables
  * - What a credential signs with: https://docs.vapi.ai/server-url/server-authentication. It gives the settings and not
  *   the steps, so the first call of a real account has to prove the signature.
  */
@@ -20,6 +21,10 @@ export interface VapiOptions {
   transfers?: Readonly<Record<string, string>>;
   /** Of the exported assistant. */
   assistantName?: string;
+  /** With it, the model knows what day and what time it is there. */
+  timeZone?: string;
+  /** Then the call ends, whoever is speaking. */
+  maxMinutes?: number;
   model?: { provider: string; model: string };
   clock?: Clock;
 }
@@ -181,7 +186,8 @@ export class VapiVoice implements VoicePlatform {
    * goes into the assistant. https://docs.vapi.ai/api-reference/assistants/create
    */
   exportAssistant({ systemPrompt, greeting, tools, webhookUrl }: Parameters<VoicePlatform["exportAssistant"]>[0]): unknown {
-    const { auth, transfers, assistantName = "AI assistant", model } = this.#options;
+    const { auth, transfers, assistantName = "AI assistant", timeZone, maxMinutes, model } = this.#options;
+    const content = timeZone === undefined ? systemPrompt : `${systemPrompt}\n\n# Now\nIt is {{"now" | date: "%A, %B %d, %Y, %I:%M %p", "${timeZone}"}}.`;
     const functions = readAs("the export", tools, exportedTools).map(({ name, description, inputSchema }) => ({ type: "function", function: { name, description, parameters: parametersOf(inputSchema) } }));
     const destinations = Object.entries(transfers ?? {}).map(([name, number]) => ({ type: "number", number, description: name }));
     const credential =
@@ -205,10 +211,11 @@ export class VapiVoice implements VoicePlatform {
       assistant: {
         name: assistantName,
         firstMessage: greeting,
+        ...(maxMinutes === undefined ? {} : { maxDurationSeconds: Math.round(maxMinutes * 60) }),
         model: {
           provider: model?.provider ?? "REPLACE_WITH_MODEL_PROVIDER",
           model: model?.model ?? "REPLACE_WITH_MODEL",
-          messages: [{ role: "system", content: systemPrompt }],
+          messages: [{ role: "system", content }],
           tools: [...functions, ...(destinations.length === 0 ? [] : [{ type: "transferCall", destinations }]), { type: "endCall" }],
         },
         server: { url: webhookUrl, ...(credential === undefined ? {} : { credentialId: "REPLACE_WITH_CREDENTIAL_ID" }) },
