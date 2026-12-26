@@ -1,0 +1,38 @@
+name: Windows
+
+on:
+  push:
+    branches: [windows-trial]
+
+permissions:
+  contents: read
+
+jobs:
+  phone:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run demo:phone
+      - run: npm run phone -- new trial --es
+      - run: npx vitest run apps/server/test/phone-commands.test.ts apps/server/test/phone-file.test.ts apps/server/test/phone.test.ts
+      - run: npx vitest run apps/server packages/core packages/voice packages/storage scripts
+        if: always()
+      - shell: pwsh
+        if: always()
+        run: |
+          $env:BUSINESSES_DIR = "./businesses"
+          $env:PUBLIC_URL = "https://trial.example.com"
+          node -e "const f='businesses/trial/business.json',fs=require('fs'),b=JSON.parse(fs.readFileSync(f));b.line={voiceId:'x'};b.team.phone='+16045550219';b.notices={telegram:{chatId:'987654321'}};fs.writeFileSync(f,JSON.stringify(b));fs.writeFileSync('businesses/trial/.env','RETELL_API_KEY=key_trial_1234567890\nTELEGRAM_BOT_TOKEN=123456:AAtrial\n')"
+          $server = Start-Process npm.cmd -ArgumentList "run","dev" -PassThru -RedirectStandardOutput out.txt -RedirectStandardError err.txt
+          Start-Sleep -Seconds 25
+          Get-Content out.txt | Select-Object -Last 12
+          Get-Content err.txt
+          (Invoke-WebRequest http://localhost:3000/health -UseBasicParsing).StatusCode
