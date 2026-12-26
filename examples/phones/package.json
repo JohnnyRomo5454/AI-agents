@@ -1,0 +1,16 @@
+{
+  "name": "@ai-agents/phones-example",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Three invented businesses whose phone is answered by an assistant, from a file each. Their calls are written beforehand; the rest runs.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "demo": "node demo.ts"
+  },
+  "devDependencies": {
+    "@ai-agents/core": "*",
+    "@ai-agents/server": "*",
+    "@ai-agents/voice": "*"
+  }
+}

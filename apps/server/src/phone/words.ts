@@ -3,11 +3,11 @@ import type { CallRecord, CallReport, CallResult, Language, TextMessage } from "
 import { addDays, cleanText, toLocal, writtenDate, writtenMoment, writtenPhone, type LocalDate } from "@ai-agents/core";
 import type { CallFacts } from "@ai-agents/voice";
 
-/** One thing that the team should know. The four parts are also the four values of the template of WhatsApp. */
+/** One thing that the team should know. The title, who and when, what, and what is next are also the four values of the template of WhatsApp. */
 export interface Notice {
   title: string;
-  /** Who and when. */
   who: string;
+  when?: string;
   what: string;
   /** What somebody has to do. */
   next: string;
@@ -42,6 +42,7 @@ const WORDS = {
     said: "They said",
     careful: "Careful",
     correction: "Correction",
+    urgent: "Urgent",
     assistant: "Your phone assistant",
   },
   es: {
@@ -55,6 +56,7 @@ const WORDS = {
     said: "Dijo",
     careful: "Ojo",
     correction: "Corrección",
+    urgent: "Urgente",
     assistant: "Tu asistente telefónico",
   },
 } as const;
@@ -75,6 +77,7 @@ export const isImportant = ({ result, nextSteps, warnings }: CallReport): boolea
   nextSteps.length > 0 || warnings.length > 0 || !(["answered", "wrong_number", "no_answer", "nothing"] satisfies CallResult[] as readonly CallResult[]).includes(result);
 
 const sentence = (text: string): string => (/[.!?…"]$/.test(text) ? text : `${text}.`);
+const capital = (text: string): string => `${text.slice(0, 1).toUpperCase()}${text.slice(1)}`;
 
 export interface CallNoticeOptions {
   language: Language;
@@ -83,10 +86,9 @@ export interface CallNoticeOptions {
   isCorrection?: boolean;
 }
 
-/** `contact` is what they said in the call; the number that they called from proves nothing. */
-export function callNotice(call: CallRecord, contact: CallFacts["contact"], { language, timeZone, isCorrection = false }: CallNoticeOptions): Notice {
+/** The contact is what they said in the call; the number that they called from proves nothing. */
+export function callNotice(call: CallRecord, { report, contact, isUrgent }: Pick<CallFacts, "report" | "contact" | "isUrgent">, { language, timeZone, isCorrection = false }: CallNoticeOptions): Notice {
   const words = WORDS[language];
-  const report = call.report ?? { result: "nothing" as const, reason: "", summary: "", done: [], nextSteps: [], warnings: [] };
   const clean = (text: string): string => withoutLinks(cleanText(text), language);
   const from = call.from === "" ? words.hidden : writtenPhone(call.from);
   const phone = contact.phone === undefined ? undefined : writtenPhone(contact.phone);
@@ -94,14 +96,15 @@ export function callNotice(call: CallRecord, contact: CallFacts["contact"], { la
   const email = contact.email;
   const moment = writtenMoment(toLocal(call.startedAt, timeZone), language);
   const who = [...(contact.name === undefined ? [] : [clean(contact.name)]), phones, ...(email === undefined ? [] : [email])].join(", ");
-  const title = TITLES[report.result][language];
+  const title = [...(isCorrection ? [words.correction] : []), ...(isUrgent && report.result !== "emergency" ? [words.urgent] : []), TITLES[report.result][language]].join(". ");
   const more = [
     ...(report.reason === "" ? [] : [`${words.said}: "${clean(report.reason)}"`]),
     ...(report.warnings.length === 0 ? [] : [`${words.careful}: ${report.warnings.map(clean).join(" ")}`]),
   ].join("\n\n");
   return {
-    title: isCorrection ? `${words.correction}. ${title}` : title,
-    who: `${who}. ${sentence(`${moment}, ${minutesOf(call.ended?.durationSeconds ?? 0, language)}`)}`,
+    title,
+    who,
+    when: capital(`${moment}, ${minutesOf(call.ended?.durationSeconds ?? 0, language)}`),
     what: report.done.length === 0 ? words.nothingDone : report.done.map((one) => sentence(clean(one))).join(" "),
     next: report.nextSteps.length === 0 ? words.nothingToDo : report.nextSteps.map((one) => sentence(clean(one))).join(" "),
     ...(more === "" ? {} : { more }),
@@ -109,10 +112,10 @@ export function callNotice(call: CallRecord, contact: CallFacts["contact"], { la
 }
 
 /** As each messenger takes it. */
-export function toMessage({ title, who, what, long = what, next, more }: Notice, language: Language, business: string): Omit<TextMessage, "to" | "idempotencyKey"> {
+export function toMessage({ title, who, when, what, long = what, next, more }: Notice, language: Language, business: string): Omit<TextMessage, "to" | "idempotencyKey"> {
   const words = WORDS[language];
-  const text = [title, who, long, ...(next === words.nothingToDo ? [] : [`${words.next}: ${next}`]), ...(more === undefined ? [] : [more])].join("\n\n");
-  return { subject: `${title} - ${business}`, text, values: [title, who, what, next] };
+  const text = [title, when === undefined ? who : `${who}\n${when}`, long, ...(next === words.nothingToDo ? [] : [`${words.next}: ${next}`]), ...(more === undefined ? [] : [more])].join("\n\n");
+  return { subject: `${title} - ${business}`, text, values: [title, when === undefined ? who : `${sentence(who)} ${when}`, what, next] };
 }
 
 // ---------------------------------------------------------------- how much it was used

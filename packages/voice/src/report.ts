@@ -11,6 +11,8 @@ export interface CallNote {
   /** "Booked a deep cleaning on Tuesday, July 21 at 15:00 for Laura Gómez (code 481927)." */
   done?: string;
   nextStep?: string;
+  /** Somebody has to see it before the other ones. */
+  isUrgent?: true;
   contact?: { name?: string; phone?: string; email?: string };
   /** When the action already created it in the CRM. */
   leadId?: string;
@@ -38,6 +40,8 @@ export interface ReportDeps {
 
 export interface CallFacts {
   report: CallReport;
+  /** An emergency, or something that they said that cannot wait. */
+  isUrgent: boolean;
   contact: NonNullable<CallNote["contact"]>;
   leadId?: string;
 }
@@ -139,6 +143,7 @@ export function factsOf(call: CallRecord, deps: ReportDeps): CallFacts {
   const leadId = notes.findLast((note) => note.leadId !== undefined)?.leadId;
   return {
     report: { result, reason, summary, done: things, nextSteps: [...new Set(nextSteps)], warnings },
+    isUrgent: isEmergency || notes.some((note) => note.isUrgent === true),
     contact: Object.assign({}, ...notes.map((note) => note.contact ?? {})) as CallFacts["contact"],
     ...(leadId === undefined ? {} : { leadId }),
   };

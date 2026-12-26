@@ -142,7 +142,7 @@ export function createReceptionistVoice({ services, today }: VoiceTextDeps): Rec
           team === "es"
             ? [`Dejó un recado: "${said}".`, isUrgent ? "Llámale ahora: dijo que es urgente." : "Llámale."]
             : [`Took a message: "${said}".`, isUrgent ? "Call them back now: they said that it is urgent." : "Call them back."];
-        return { result: "message", done, nextStep, contact: contactOf(input), leadId };
+        return { result: "message", done, nextStep, ...(isUrgent ? { isUrgent } : {}), contact: contactOf(input), leadId };
       },
     },
     report_emergency: { say: () => "", note: (_, __, team) => ({ result: "emergency", done: team === "es" ? "Avisó de una emergencia." : "They reported an emergency." }), then: () => "emergency" },

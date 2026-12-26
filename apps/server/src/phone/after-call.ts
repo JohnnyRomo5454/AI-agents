@@ -170,7 +170,7 @@ async function noticeOfCall({ storage }: PhoneRuntime, line: PhoneLine, { payloa
   await storage.forServer(line.tenantId, async (store, server) => {
     const told = await server.phone.tell(callId, hash);
     if (told === "same") return;
-    await tell(store, line, callNotice(call, facts.contact, { language: file.team.language, timeZone: file.timeZone, isCorrection: told === "again" }), `${callId}:${hash}`, call.conversationId);
+    await tell(store, line, callNotice(call, facts, { language: file.team.language, timeZone: file.timeZone, isCorrection: told === "again" }), `${callId}:${hash}`, call.conversationId);
   });
 }
 

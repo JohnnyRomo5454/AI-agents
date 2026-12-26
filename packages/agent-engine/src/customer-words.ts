@@ -6,16 +6,24 @@ const words = (list: string): ReadonlySet<string> => new Set(list.split(" "));
 
 /** Phrases that mean yes or no as a whole, and would mean something else word by word. */
 const PHRASES: readonly (readonly [RegExp, string])[] = [
-  [/\b(?:go ahead|sounds good|that works|that's (?:right|correct|fine)|of course|do it|book it|confirm it|i confirm|all good)\b/g, " yes "],
-  [/\b(?:de acuerdo|esta bien|por supuesto|me parece bien|claro que si|hazlo|reservalo|confirmalo|asi es)\b/g, " yes "],
+  // How it sounds on the phone: "mm-hmm", "uh-huh", and "uh-uh", which is a no.
+  [/\b(?:m+[- ]?h+m+|u+h?[- ]?h+u+h+)\b/g, " yes "],
+  [/\bn?u+h[- ]u+h\b/g, " no "],
+  [/\b(?:go ahead|(?:sounds|looks) good|that works|(?:that's|that is|it's|it is) (?:right|correct|fine|good|perfect)|of course|(?:please |let's )?do it|please do|book it|confirm it|i confirm(?: it)?|all good)\b/g, " yes "],
+  [/\byes,? (?:i do|it is)\b(?! not\b)/g, " yes "],
+  [/^(?:i do|it is)\W*$/, " yes "],
+  [/\b(?:de acuerdo|(?:asi )?(?:esta|es) (?:todo )?(?:bien|correcto|perfecto)|todo (?:bien|correcto|perfecto)|por supuesto|me parece bien|me sirve|claro que si|lo confirmo|hazlo|hagalo|reserva(?:lo|la)|agenda(?:lo|la)|confirmalo|asi es|eso es|dejalo asi)\b/g, " yes "],
   [/\b(?:not now|ahora no|mejor no|claro que no|para nada|do not|don't|cancel it|cancel that|cancelalo|cancelala)\b/g, " no "],
   [/[👍✅👌]/gu, " yes "],
   [/[👎❌🚫]/gu, " no "],
 ];
-const YES = words("yes yeah yep yup sure ok okay okey confirm confirmed correct perfect fine absolutely si claro dale va vale listo confirmo confirmado correcto adelante perfecto sip");
+const YES = words("yes yeah yep yup sure ok okay okey confirm confirmed correct perfect fine absolutely exactly si claro dale va vale listo confirmo confirmado correcto adelante perfecto sip aja aha orale sale andale andele exacto exactamente afirmativo");
 const NO = words("no nope nah cancel cancelar cancela nop negativo");
-/** Politeness: says nothing about the decision. */
-const FILLER = words("please thanks thank you very much gracias muchas por favor porfa porfavor great genial sir maam senor senora");
+/** Politeness, and what people say while they think: nothing about the decision. */
+const FILLER = words(
+  "please thanks thank you very much gracias muchas por favor porfa porfavor great genial sir maam ma'am senor senora senorita joven amigo amiga " +
+    "um uh eh em mm mmm hmm ah ay oh oye oiga mira mire well so then and y pues pos bueno este entonces eso",
+);
 
 /**
  * Whether an answer accepts or rejects exactly what was asked. Anything with more to say is "other":
