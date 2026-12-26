@@ -24,6 +24,8 @@ export interface Service {
 export interface CallToolDeps {
   crm: CrmPort;
   source?: string;
+  /** What the team reads. With it, a message is written in that language, whatever the caller speaks. */
+  teamLanguage?: Language;
 }
 
 export interface VisitToolDeps extends AgendaDeps {
@@ -268,13 +270,19 @@ export function createVisitTools(deps: VisitToolDeps): Tool[] {
   ];
 }
 
-export function createCallTools({ crm, source = "ai-agent:voice" }: CallToolDeps): Tool[] {
+const WRITTEN_IN: Record<Language, string> = { en: "in English", es: "in Spanish" };
+
+export function createCallTools({ crm, source = "ai-agent:voice", teamLanguage }: CallToolDeps): Tool[] {
+  const about =
+    teamLanguage === undefined
+      ? "What they need, with their words"
+      : `What they need, ${WRITTEN_IN[teamLanguage]} even if they speak another language: it is what the team reads. Stay close to their words, and leave names, addresses and numbers as they said them`;
   return [
     defineTool({
       name: "take_message",
       description: "Leaves a message for the team: when nobody can talk, when it is something that you cannot do, or when they prefer it. Repeat their phone before you use it. With a correction, use it again.",
       input: z.object({
-        about: line(500).describe("What they need, with their words"),
+        about: line(500).describe(about),
         name: line(80).optional(),
         phone: phoneOf.optional().describe("Where to call them. Without it, the team only has the number that they called from"),
         isUrgent: z.boolean().optional(),

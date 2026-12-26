@@ -76,7 +76,8 @@ export const CALLS: readonly DemoCall[] = [
       { caller: "Water is coming in through my living room ceiling!" },
       { agent: "I'm sorry. What is the address, and a phone where they can reach you?" },
       { caller: "22 Cedar Lane, Dallas. Two one four, five five five, zero one three four." },
-      { asks: "take_message", with: { about: "Water is coming in through the living room ceiling, at 22 Cedar Lane, Dallas", phone: "214 555 0134", isUrgent: true } },
+      // She speaks English, and this team reads Spanish.
+      { asks: "take_message", with: { about: "Le entra agua por el techo de la sala, en 22 Cedar Lane, Dallas", phone: "214 555 0134", isUrgent: true } },
       { caller: "Can I talk to somebody right now?" },
       { asks: "request_human", with: { reason: "customer_asked" } },
     ],

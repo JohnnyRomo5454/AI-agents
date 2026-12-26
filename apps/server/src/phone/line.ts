@@ -152,7 +152,7 @@ export function isUrgentFor(topics: readonly string[]): ((said: string) => boole
 }
 
 function toolsOf(file: BusinessFile, { clock, countAttempt }: LineDeps, calendar: CalendarPort | undefined): Tool[] {
-  const { visits, timeZone, texts } = file;
+  const { visits, timeZone, texts, team } = file;
   const late = visits?.lateChange;
   return [
     ...(calendar === undefined
@@ -167,7 +167,7 @@ function toolsOf(file: BusinessFile, { clock, countAttempt }: LineDeps, calendar
           sendsTexts: texts?.reminder !== undefined || texts?.review !== undefined,
           ...(late === undefined ? {} : { lateChange: { hours: late.hours, fee: { es: late.es ?? late.en ?? "", en: late.en ?? late.es ?? "" } } }),
         })),
-    ...createCallTools({ crm: inboxCrm }),
+    ...createCallTools({ crm: inboxCrm, teamLanguage: team.language }),
   ];
 }
 

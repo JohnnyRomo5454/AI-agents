@@ -3,9 +3,10 @@ import type { Language, TenantId, ToolContext } from "@ai-agents/contracts";
 import { ManualClock } from "@ai-agents/core";
 import { memoryAttempts, MemoryCrm } from "@ai-agents/support/bright-home";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { BRIGHT_HOME, brightHomeCalendar, brightHomeServices, LATE_CHANGE, STARTS_BETWEEN, TIME_ZONE } from "../bright-home/index.ts";
 import { MARCUS, NOW, openCalendar, RAMONA } from "../demo/world.ts";
-import { createReceptionistTools, createReceptionistVoice, type FoundTimes, type ReceptionistToolDeps, type VisitResult, type VisitsFound } from "../index.ts";
+import { createCallTools, createReceptionistTools, createReceptionistVoice, type FoundTimes, type ReceptionistToolDeps, type VisitResult, type VisitsFound } from "../index.ts";
 
 const FRIDAY_AT_TWO = "2026-07-24T19:00:00.000Z";
 const LAURA = { service: "Repair visit", startsAt: FRIDAY_AT_TWO, name: "Laura Gómez", phone: "512-555-0142", address: "12 Elm Street" };
@@ -241,6 +242,17 @@ describe("take_message", () => {
     expect(second.leadId).toBe(first.leadId);
     expect(world.crm.leads).toMatchObject([{ firstName: "Laura", lastName: "Gómez", phone: LAURA.phone, source: "ai-agent:voice" }]);
     expect(world.crm.notes.map(({ body }) => body)).toEqual(["Message by phone from Laura Gómez, 512-555-0142: The key does not open", "URGENT. Message by phone from Laura Gómez, 512-555-0143: The key does not open"]);
+  });
+
+  it("asks for it in the language that the team reads, and otherwise with the words of the caller", () => {
+    const asked = (teamLanguage?: Language): string => {
+      const tool = createCallTools({ crm: new MemoryCrm(), ...(teamLanguage === undefined ? {} : { teamLanguage }) }).find(({ name }) => name === "take_message");
+      const about = z.toJSONSchema(tool?.input as z.ZodType, { io: "input" }).properties?.about;
+      return typeof about === "object" ? (about.description ?? "") : "";
+    };
+    expect(asked("es")).toContain("in Spanish even if they speak another language");
+    expect(asked("en")).toContain("in English even if they speak another language");
+    expect(asked()).toBe("What they need, with their words");
   });
 });
 

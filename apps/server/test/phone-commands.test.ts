@@ -176,8 +176,10 @@ describe("create", () => {
     const { agent, llm } = retell.agent(agentId) ?? {};
     expect(agent).toMatchObject({ agent_name: "Limpieza Arce", voice_id: "fake-Lucia", language: ["es-419", "en-US"], timezone: "America/Vancouver", max_call_duration_ms: 600_000, is_published: true, webhook_url: "https://calls.ioni.ca/v1/voice/retell/arce" });
     expect(llm).toMatchObject({ is_published: true, start_speaker: "agent", begin_message: expect.stringContaining("Soy el asistente de IA. Esta llamada se graba.") as string });
-    const tools = (llm?.general_tools as { name: string; type: string }[]).map(({ name }) => name);
-    expect(tools).toEqual(["find_times", "book_visit", "check_visit", "change_visit", "cancel_visit", "take_message", "report_emergency", "end_call", "confirm_action", "request_human", "transfer_to_team", "transfer_to_on_duty", "hang_up"]);
+    const tools = llm?.general_tools as { name: string; type: string; parameters?: { properties: Record<string, { description?: string }> } }[];
+    // Its team reads Spanish: an owner who does not read English gets what an English caller said.
+    expect(tools.find(({ name }) => name === "take_message")?.parameters?.properties.about?.description).toContain("in Spanish even if they speak another language");
+    expect(tools.map(({ name }) => name)).toEqual(["find_times", "book_visit", "check_visit", "change_visit", "cancel_visit", "take_message", "report_emergency", "end_call", "confirm_action", "request_human", "transfer_to_team", "transfer_to_on_duty", "hang_up"]);
     expect(retell.numbers.get(NUMBER)).toMatchObject({ nickname: "Limpieza Arce", inbound_agents: [{ agent_id: agentId, agent_version: "latest_published", weight: 1 }], inbound_webhook_url: "https://calls.ioni.ca/v1/voice/retell/arce/incoming", fallback_number: "+16047770100" });
     expect((await phone("check", "arce")).text).toContain("Está en la cuenta y tiene un asistente.");
   });

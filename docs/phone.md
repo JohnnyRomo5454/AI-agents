@@ -15,7 +15,7 @@ npm run demo:phone -- --es    # the same, told in Spanish
 
 | | What happens | By default |
 |---|---|---|
-| **A notice for the team** | Who called, what was done and what is left to do, by Telegram, email or WhatsApp, in the language of the team. If something changes after they hang up, another one says that it is a correction | At least one place |
+| **A notice for the team** | Who called, what was done and what is left to do, by Telegram, email or WhatsApp, in the language of the team whatever the caller spoke, with one sentence of theirs as they said it. If something changes after they hang up, another one says that it is a correction | At least one place |
 | **A visit** | In Google Calendar or Cal.com, only after the caller heard everything and said yes | Off: it takes messages |
 | **Urgent things** | What the business attends at any hour, such as a leak for a roofer, goes to who is on duty | Off |
 | **A text for a missed call** | They hung up before saying what they needed. One a day at most | Off |
