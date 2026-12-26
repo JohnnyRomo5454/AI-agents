@@ -44,6 +44,8 @@ const messageSchema = z.object({
   toolCallList: z.array(toolCall).optional(),
   artifact,
   endedReason: z.string().optional(),
+  /** In dollars. */
+  cost: z.number().nonnegative().optional(),
   startedAt: z.iso.datetime().optional(),
   endedAt: z.iso.datetime().optional(),
 });
@@ -145,6 +147,7 @@ export class VapiVoice implements VoicePlatform {
           transcript: transcriptOf(message.artifact?.messages ?? []),
           durationSeconds: seconds,
           ...(recordingUrl === undefined ? {} : { recordingUrl }),
+          ...(message.cost === undefined ? {} : { costUsd: message.cost }),
         },
       ];
     }

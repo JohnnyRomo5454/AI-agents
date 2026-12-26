@@ -47,6 +47,7 @@ export function retellBody(event: VoiceEvent): unknown {
       duration_ms: event.durationSeconds * 1000,
       disconnection_reason: REASONS[event.endedBy],
       transcript_object: retellTranscript(event.transcript),
+      ...(event.costUsd === undefined ? {} : { call_cost: { combined_cost: event.costUsd * 100, product_costs: [], total_duration_seconds: event.durationSeconds, total_duration_unit_price: 0 } }),
     },
   };
 }

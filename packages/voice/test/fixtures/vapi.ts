@@ -46,6 +46,7 @@ export function vapiMessage(event: VoiceEvent): unknown {
     endedReason: REASONS[event.endedBy],
     startedAt: new Date(Date.parse(event.at) - event.durationSeconds * 1000).toISOString(),
     endedAt: event.at,
+    ...(event.costUsd === undefined ? {} : { cost: event.costUsd }),
     artifact: { messages: vapiMessages(event.transcript) },
   };
 }

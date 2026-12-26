@@ -6,6 +6,7 @@ export * from "./run-memory.ts";
 export * from "./guard.ts";
 export * from "./conversation.ts";
 export * from "./channel.ts";
+export * from "./messenger.ts";
 export * from "./knowledge.ts";
 export * from "./voice.ts";
 export * from "./document.ts";

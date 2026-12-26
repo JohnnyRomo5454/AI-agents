@@ -22,6 +22,7 @@ const events: Record<string, VoiceEvent> = {
   "a request with what was said": { type: "tool_requested", callId: "c1", toolCallId: "t1", tool: "find_times", input: { service: "Limpieza", when: "mañana" }, transcript },
   "a request without input": { type: "tool_requested", callId: "c1", toolCallId: "t2", tool: "confirm_action", input: {}, transcript },
   "the end of a call": { type: "call_ended", callId: "c1", at: AT, endedBy: "caller", transcript, durationSeconds: 61 },
+  "what a call cost": { type: "call_ended", callId: "c1", at: AT, endedBy: "caller", transcript, durationSeconds: 120, costUsd: 0.25 },
 };
 const fails = (work: () => unknown, code: string): Promise<void> => assert.rejects(async () => void (await work()), (error) => error instanceof AppError && error.code === code);
 

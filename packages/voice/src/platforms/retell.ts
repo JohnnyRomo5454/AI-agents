@@ -42,6 +42,8 @@ const callSchema = z.object({
   duration_ms: z.number().optional(),
   recording_url: z.string().optional(),
   disconnection_reason: z.string().optional(),
+  /** In cents. The types do not say whether it is already there when a call ends. */
+  call_cost: z.object({ combined_cost: z.number().nonnegative() }).optional(),
   transcript_object: z.array(utterance).optional(),
   transcript_with_tool_calls: z.array(invocation).optional(),
 });
@@ -131,6 +133,7 @@ export class RetellVoice implements VoicePlatform {
           transcript: transcriptOf(call) ?? [],
           durationSeconds: Math.max(0, Math.round(milliseconds / 1000)),
           ...(call.recording_url === undefined ? {} : { recordingUrl: call.recording_url }),
+          ...(call.call_cost === undefined ? {} : { costUsd: call.call_cost.combined_cost / 100 }),
         },
       ];
     }

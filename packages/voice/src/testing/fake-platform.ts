@@ -16,6 +16,7 @@ const eventSchema = z.discriminatedUnion("type", [
     transcript: z.array(turn),
     durationSeconds: z.number(),
     recordingUrl: z.string().optional(),
+    costUsd: z.number().optional(),
   }),
 ]);
 const bodySchema = z.object({ events: z.array(eventSchema) });

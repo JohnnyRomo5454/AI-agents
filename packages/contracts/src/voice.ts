@@ -36,6 +36,8 @@ export type VoiceEvent =
       transcript: TranscriptTurn[];
       durationSeconds: number;
       recordingUrl?: string;
+      /** What the platform charges for the call, when it says it. */
+      costUsd?: number;
     };
 
 export interface TranscriptTurn {
