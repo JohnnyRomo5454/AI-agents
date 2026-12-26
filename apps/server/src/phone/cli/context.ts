@@ -1,6 +1,7 @@
 /** What every command of `npm run phone` gets. */
 import type { Language } from "@ai-agents/contracts";
 import type { Fetch } from "@ai-agents/connectors";
+import type { OpenTunnel } from "./tunnel.ts";
 
 export interface Context {
   /** Where the businesses are. */
@@ -15,6 +16,11 @@ export interface Context {
   fetch?: typeof fetch;
   /** Waits for a line of whoever is writing. Undefined when they are done. */
   ask?: (prompt: string) => Promise<string | undefined>;
+  /** The same, without showing what is written. */
+  askSecret?: (prompt: string) => Promise<string | undefined>;
+  /** Gives this computer an address that Retell can call. */
+  openTunnel?: OpenTunnel;
+  wait?: (ms: number) => Promise<void>;
 }
 
 export const using = ({ fetch }: Context): { fetch?: typeof fetch } => (fetch === undefined ? {} : { fetch });

@@ -104,7 +104,7 @@ jobs:
       - run: npm ci
       - run: npm run demo:phone
       - run: npm run phone -- new trial
-      - run: npx vitest run apps/server/test/phone-commands.test.ts apps/server/test/phone-file.test.ts apps/server/test/phone.test.ts scripts
+      - run: npx vitest run apps/server/test/phone-commands.test.ts apps/server/test/phone-file.test.ts apps/server/test/phone-talk.test.ts apps/server/test/phone.test.ts scripts
       - name: The server starts, and answers
         shell: pwsh
         run: |

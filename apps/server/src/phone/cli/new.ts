@@ -12,6 +12,19 @@ const EXAMPLES = join(import.meta.dirname, "../../../../../examples/phones/busin
 /** The least that a phone needs. */
 const SMALLEST = "pinturas-olmo";
 
+/** Its folder, with an example and the place of each key. */
+export async function copyExample(context: Context, id: string, like = SMALLEST): Promise<void> {
+  const { folder, say } = context;
+  const path = join(folder, id);
+  const text = await readFile(join(EXAMPLES, like, FILE), "utf8");
+  const needed = neededKeys(mustReadBusinessFile(text, like));
+  await mkdir(path, { recursive: true, mode: 0o700 });
+  await writeFile(join(path, FILE), text);
+  const keys = needed.filter(({ name }) => name !== GOOGLE_FILE);
+  const head = say(`# Las llaves de ${id}. Las que dejes vacías se toman de ${join(folder, KEYS_FILE)}, si están ahí.`, `# The keys of ${id}. The ones that you leave empty are taken from ${join(folder, KEYS_FILE)}, if they are there.`);
+  await writeFile(join(path, KEYS_FILE), `${[head, ...keys.flatMap(({ name }) => [`# ${whereIs(name, context)}`, `${name}=`])].join("\n")}\n`, { mode: 0o600 });
+}
+
 export async function newBusiness(context: Context, id: string, like = SMALLEST): Promise<number> {
   const { folder, print, say } = context;
   if (!isBusinessId(id)) {
@@ -28,14 +41,7 @@ export async function newBusiness(context: Context, id: string, like = SMALLEST)
     print(say(`Ya existe ${path}. No cambié nada.`, `${path} already exists. Nothing was changed.`));
     return 1;
   }
-  const text = await readFile(join(EXAMPLES, like, FILE), "utf8");
-  const needed = neededKeys(mustReadBusinessFile(text, like));
-  await mkdir(path, { recursive: true, mode: 0o700 });
-  await writeFile(join(path, FILE), text);
-  const keys = needed.filter(({ name }) => name !== GOOGLE_FILE);
-  const head = say(`# Las llaves de ${id}. Las que dejes vacías se toman de ${join(folder, KEYS_FILE)}, si están ahí.`, `# The keys of ${id}. The ones that you leave empty are taken from ${join(folder, KEYS_FILE)}, if they are there.`);
-  await writeFile(join(path, KEYS_FILE), `${[head, ...keys.flatMap(({ name }) => [`# ${whereIs(name, context)}`, `${name}=`])].join("\n")}\n`, { mode: 0o600 });
-
+  await copyExample(context, id, like);
   print(say(`Listo: ${path}`, `Done: ${path}`));
   print(say(`\n1. Abre ${FILE} y cambia todo: es de una empresa inventada.\n2. Escribe las llaves en ${KEYS_FILE}.\n3. npm run phone -- check ${id}`, `\n1. Open ${FILE} and change everything: it is of an invented company.\n2. Write the keys in ${KEYS_FILE}.\n3. npm run phone -- check ${id}`));
   return 0;

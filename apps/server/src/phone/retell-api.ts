@@ -3,7 +3,8 @@
  * https://www.npmjs.com/package/retell-sdk/v/6.2.32, read on 2026-12-26. Nothing here was tried with a real account.
  */
 import { AppError } from "@ai-agents/contracts";
-import { call, type Fetch } from "@ai-agents/connectors";
+import { exchange, type Fetch } from "@ai-agents/connectors";
+import { cleanText, HttpError, toAppError } from "@ai-agents/core";
 import { z } from "zod";
 
 const API = "https://api.retellai.com";
@@ -33,6 +34,13 @@ const numberSchema = z.object({
   inbound_agents: z.array(z.object({ agent_id: z.string() })).nullish(),
 });
 export type RetellNumber = z.infer<typeof numberSchema>;
+
+const refusal = z.object({ message: z.string().optional(), error_message: z.string().optional() });
+function reasonOf(body: unknown): string {
+  const { message, error_message: other } = refusal.safeParse(body).data ?? {};
+  const words = cleanText(message ?? other ?? (body === undefined ? "" : JSON.stringify(body)));
+  return words === "" ? "" : `: ${words.slice(0, 400)}`;
+}
 
 export class RetellApi {
   readonly #options: RetellApiOptions;
@@ -85,9 +93,12 @@ export class RetellApi {
   async #send<T>(method: "GET" | "POST" | "PATCH", path: string, body: object | undefined, answer: z.ZodType<T>): Promise<T> {
     const { apiKey, fetch, timeoutMs } = this.#options;
     const headers = { authorization: `Bearer ${apiKey}`, ...(body === undefined ? {} : { "content-type": "application/json" }) };
-    const given = await call({ method, url: `${API}${path}`, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }, { ...(fetch === undefined ? {} : { fetch }), ...(timeoutMs === undefined ? {} : { timeoutMs }) });
-    const read = answer.safeParse(given);
-    if (!read.success) throw new AppError("unavailable", `Retell answered something else to ${path.split(/[/?]/)[1] ?? ""}: ${read.error.issues.map(({ path: at }) => at.join(".") || "all of it").join(", ")}`);
+    const given = await exchange({ method, url: `${API}${path}`, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }, { ...(fetch === undefined ? {} : { fetch }), ...(timeoutMs === undefined ? {} : { timeoutMs }) });
+    const asked = path.split(/[/?]/)[1] ?? "";
+    // Its own words: they are about what was asked to create, and whoever creates it has to read them.
+    if (!given.ok) throw toAppError(new HttpError(given.status, `Retell answered ${given.status} to ${asked}${reasonOf(given.body)}`));
+    const read = answer.safeParse(given.body);
+    if (!read.success) throw new AppError("unavailable", `Retell answered something else to ${asked}: ${read.error.issues.map(({ path: at }) => at.join(".") || "all of it").join(", ")}`);
     return read.data;
   }
 }

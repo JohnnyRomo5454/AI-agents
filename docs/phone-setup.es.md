@@ -19,39 +19,20 @@ Los precios de Retell son los de [su página](https://www.retellai.com/pricing) 
 
 ## Primero, gratis, desde tu computadora
 
-Hablas con el asistente por el micrófono, sin servidor, sin número y sin pagar: Retell da [US$10 de saldo](https://www.retellai.com/pricing) a una cuenta nueva. Necesitas Node 22 y [cloudflared](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/), que le da a tu computadora una dirección https, sin crear una cuenta.
+Hablas con el asistente por el micrófono, sin servidor, sin número y sin pagar: Retell da [US$10 de saldo](https://www.retellai.com/pricing) a una cuenta nueva.
 
-1. En la carpeta del proyecto:
+1. Instala [Node 22](https://nodejs.org) y [cloudflared](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/), que le da a tu computadora una dirección https sin crear una cuenta. En Windows, `winget install --id Cloudflare.cloudflared`; en Mac, `brew install cloudflared`.
+2. En la carpeta del proyecto:
 
    ```bash
    npm ci
-   npm run phone -- new prueba --es
+   npm run phone -- talk --es
    ```
-2. En `businesses/prueba/business.json`, quita `number` y pon tu teléfono en `team.phone`. La llave y la voz de [Retell](#3-retell), y las de [Telegram](#4-los-avisos-por-telegram), como se explica más abajo, con `npm run phone --` en lugar de `docker compose run --rm phone`.
-3. Abre la dirección y déjala abierta. Termina en `trycloudflare.com`:
+3. Te pide la llave de Retell, crea el asistente de una empresa de limpieza inventada y te dice dónde tocar para hablar.
 
-   ```bash
-   cloudflared tunnel --url http://localhost:3000
-   ```
-4. En otra terminal, enciende el servidor con ella:
+Al colgar, la pantalla muestra lo que se dijo y lo que habría llegado, también días después. No se reserva ni se envía nada. Con tu propio negocio: `npm run phone -- talk mi-negocio --es`.
 
-   ```bash
-   BUSINESSES_DIR=./businesses PUBLIC_URL=https://la-tuya.trycloudflare.com npm run dev
-   ```
-
-   En Windows, en PowerShell:
-
-   ```powershell
-   $env:BUSINESSES_DIR = "./businesses"; $env:PUBLIC_URL = "https://la-tuya.trycloudflare.com"; npm run dev
-   ```
-5. En otra más, crea el asistente:
-
-   ```bash
-   npm run phone -- create prueba --url https://la-tuya.trycloudflare.com --es
-   ```
-6. En Retell, abre el asistente, y en **Test** elige **Audio** y **Run test**. Habla, y cuelga con **End the call**: el recado te llega a Telegram.
-
-Así [no se puede probar](https://docs.retellai.com/test/manual-testing) que pase la llamada a una persona, ni cómo suena una línea de teléfono. La dirección cambia cada vez: repite los pasos 4 y 5.
+Así [no se puede probar](https://docs.retellai.com/test/manual-testing) que pase la llamada a una persona, ni cómo suena una línea de teléfono.
 
 ## 1. Pregúntale al negocio
 

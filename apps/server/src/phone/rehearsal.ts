@@ -31,7 +31,9 @@ export interface Rehearsal {
   rows: Record<string, unknown>[];
   /** Signs what the platform delivers. */
   signingKey: string;
-  /** Delivers it, and gives back the answer. */
+  /** Delivers it, and gives back the answer as the platform would get it. */
+  request: (request: RawRequest) => Promise<Response>;
+  /** The same, already read. */
   deliver: (request: RawRequest) => Promise<unknown>;
   /** Lets the time pass until everything that the calls left waiting is done. */
   finish: () => Promise<void>;
@@ -45,13 +47,14 @@ export interface RehearsalOptions {
   now?: Date | string;
   /** The secrets and ids of the trial. By default, new ones. */
   repeatable?: true;
+  /** Of an account that is real: then the calls that it signs are answered. */
+  signingKey?: string;
 }
 
-export async function openRehearsal(business: BusinessFolder, { now = systemClock.now(), repeatable }: RehearsalOptions = {}): Promise<Rehearsal> {
+export async function openRehearsal(business: BusinessFolder, { now = systemClock.now(), repeatable, signingKey = "a-key-only-for-the-trial" }: RehearsalOptions = {}): Promise<Rehearsal> {
   const clock = new ManualClock(now);
   const written: Written[] = [];
   const rows: Record<string, unknown>[] = [];
-  const signingKey = "a-key-only-for-the-trial";
   const db = await openPglite();
   await migrate(db);
   let state = 20;
@@ -90,6 +93,7 @@ export async function openRehearsal(business: BusinessFolder, { now = systemCloc
   const worker = createWorker();
   const app: Hono<AppEnv> = createApp(runtime);
   const tenantId = business.id as TenantId;
+  const request = async ({ headers, body }: RawRequest): Promise<Response> => app.request(voicePath(line), { method: "POST", headers: headers, body: Buffer.from(body) });
 
   return {
     line,
@@ -97,8 +101,9 @@ export async function openRehearsal(business: BusinessFolder, { now = systemCloc
     written,
     rows,
     signingKey,
-    deliver: async ({ headers, body }) => {
-      const response = await app.request(voicePath(line), { method: "POST", headers: headers, body: Buffer.from(body) });
+    request,
+    deliver: async (one) => {
+      const response = await request(one);
       if (!response.ok) throw new Error(`The server answered ${response.status}`);
       return response.json();
     },

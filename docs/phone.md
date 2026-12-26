@@ -67,6 +67,7 @@ Hours are written as people write them, in either language: `{ "mon-fri": "8:00-
 ## The commands
 
 ```bash
+npm run phone -- talk                                   # talk with it through the microphone: free, without a server or a number
 npm run phone -- new my-business --like limpieza-arce   # its folder, with an example to change
 npm run phone -- check my-business                      # what is missing, and whether each account answers. It only looks
 npm run phone -- create my-business --dry-run           # what would be created in Retell
@@ -75,7 +76,7 @@ npm run phone -- notice my-business                     # a test notice to each 
 npm run phone -- usage my-business                      # calls, minutes and money of the month
 ```
 
-`voices` and `chats` find the voice and the number of a Telegram chat, and `try` is a call by writing, with a real model and the same instructions as the phone: it shows what would arrive days later, and sends nothing. With `--es` they speak Spanish.
+`talk` gives this computer [an address for a while](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) and makes an assistant of its own in Retell: it never touches the one that answers a phone. `voices` and `chats` find the voice and the number of a Telegram chat, and `try` is a call by writing, with a real model and the same instructions as the phone: it shows what would arrive days later, and sends nothing. With `--es` they speak Spanish.
 
 With Docker Compose they are `docker compose run --rm phone check my-business`.
 

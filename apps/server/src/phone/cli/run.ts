@@ -6,6 +6,7 @@ import { check } from "./check.ts";
 import type { Context } from "./context.ts";
 import { create } from "./create.ts";
 import { newBusiness } from "./new.ts";
+import { talk } from "./talk.ts";
 import { tryCall } from "./try.ts";
 
 const usageOf = ({ print, say }: Context): void => {
@@ -15,6 +16,7 @@ const usageOf = ({ print, say }: Context): void => {
 
   new <negocio> [--like limpieza-arce]   crea su carpeta con un ejemplo para cambiar
   check <negocio>                        dice qué falta, y si cada cuenta contesta
+  talk [negocio]                         habla con él por el micrófono, gratis y sin instalar un servidor
   try <negocio>                          una llamada de prueba, escribiendo
   create <negocio> [--dry-run]           crea su asistente en Retell, o lo cambia
   voices [negocio]                       las voces que hay
@@ -29,6 +31,7 @@ const usageOf = ({ print, say }: Context): void => {
 
   new <business> [--like limpieza-arce]   creates its folder with an example to change
   check <business>                        says what is missing, and whether each account answers
+  talk [business]                         talk with it through the microphone, free and without a server
   try <business>                          a trial call, by writing
   create <business> [--dry-run]           creates its assistant in Retell, or changes it
   voices [business]                       the voices that there are
@@ -65,6 +68,8 @@ export async function run(args: readonly string[], base: Omit<Context, "folder" 
       return newBusiness(context, own, values.like);
     case "check":
       return check(context, own, values.url);
+    case "talk":
+      return talk(context, id, { ...url, ...(values.like === undefined ? {} : { like: values.like }) });
     case "try":
       return tryCall(context, own);
     case "create":

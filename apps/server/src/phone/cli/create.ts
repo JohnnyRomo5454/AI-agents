@@ -16,21 +16,21 @@ import { withLine } from "./here.ts";
 const madeSchema = z.object({ platform: z.literal("retell"), llmId: z.string().optional(), agentId: z.string().optional() });
 type Made = z.infer<typeof madeSchema>;
 
-interface Exported {
+export interface Exported {
   llm: Record<string, unknown>;
   agent: Record<string, unknown> & { response_engine: { type: string; llm_id: string } };
 }
 
-async function madeFor({ path }: BusinessFolder): Promise<Made> {
-  const file = join(path, MADE_FILE);
+async function madeFor({ path }: BusinessFolder, name: string): Promise<Made> {
+  const file = join(path, name);
   return existsSync(file) ? madeSchema.parse(JSON.parse(await readFile(file, "utf8"))) : { platform: "retell" };
 }
 /** After each step: one that fails in the middle is continued, and nothing is made twice. */
-const keep = ({ path }: BusinessFolder, made: Made): Promise<void> => writeFile(join(path, MADE_FILE), `${JSON.stringify(made, null, 2)}\n`);
+const keep = ({ path }: BusinessFolder, name: string, made: Made): Promise<void> => writeFile(join(path, name), `${JSON.stringify(made, null, 2)}\n`);
 
-/** Gives the version that was published. */
-async function publish(api: RetellApi, business: BusinessFolder, { llm, agent }: Exported): Promise<{ agentId: string; version: number; isNew: boolean }> {
-  const made = await madeFor(business);
+/** Gives the version that was published. What it made is remembered in `file`, in the folder of the business. */
+export async function publish(api: RetellApi, business: BusinessFolder, { llm, agent }: Exported, file = MADE_FILE): Promise<{ agentId: string; version: number; isNew: boolean }> {
+  const made = await madeFor(business, file);
   let known = made.agentId === undefined ? undefined : await api.agent(made.agentId).catch((error: unknown) => {
     // Somebody deleted it in the console: another one is made.
     if (error instanceof AppError && error.code === "not_found") return undefined;
@@ -38,9 +38,9 @@ async function publish(api: RetellApi, business: BusinessFolder, { llm, agent }:
   });
   if (known === undefined) {
     const llmId = made.agentId === undefined && made.llmId !== undefined ? made.llmId : (await api.createLlm(llm)).llm_id;
-    await keep(business, { platform: "retell", llmId });
+    await keep(business, file, { platform: "retell", llmId });
     const created = await api.createAgent({ ...agent, response_engine: { ...agent.response_engine, llm_id: llmId } });
-    await keep(business, { platform: "retell", llmId, agentId: created.agent_id });
+    await keep(business, file, { platform: "retell", llmId, agentId: created.agent_id });
     await api.publish(created.agent_id, created.version);
     return { agentId: created.agent_id, version: created.version, isNew: true };
   }
@@ -50,7 +50,7 @@ async function publish(api: RetellApi, business: BusinessFolder, { llm, agent }:
     known = await api.agent(known.agent_id);
   }
   const { llm_id: llmId, version: llmVersion } = known.response_engine;
-  if (llmId === undefined) throw new AppError("conflict", `The agent ${known.agent_id} is of another kind now. Delete ${MADE_FILE} to make another one`);
+  if (llmId === undefined) throw new AppError("conflict", `The agent ${known.agent_id} is of another kind now. Delete ${file} to make another one`);
   await api.updateLlm(llmId, llmVersion ?? known.version, llm);
   const { response_engine: _, ...rest } = agent;
   await api.updateAgent(known.agent_id, known.version, rest);
