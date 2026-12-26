@@ -38,6 +38,12 @@ You talk with the assistant through the microphone, without a server, a number o
    ```bash
    BUSINESSES_DIR=./businesses PUBLIC_URL=https://yours.trycloudflare.com npm run dev
    ```
+
+   On Windows, in PowerShell:
+
+   ```powershell
+   $env:BUSINESSES_DIR = "./businesses"; $env:PUBLIC_URL = "https://yours.trycloudflare.com"; npm run dev
+   ```
 5. In one more, create the assistant:
 
    ```bash

@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
@@ -31,11 +31,11 @@ it("can be imported by its public name", async () => {
 /** Creates packages/<name> and returns the files written. Never touches a folder that exists. */
 export function createPackage(root: string, name: string): string[] {
   if (!NAME.test(name)) throw new Error(`"${name}" is not a valid name. Use lowercase words joined by hyphens: agent-engine`);
-  const folder = join("packages", name);
+  const folder = posix.join("packages", name);
   if (existsSync(join(root, folder))) throw new Error(`${folder} already exists`);
 
   return Object.entries(filesFor(name)).map(([file, content]) => {
-    const path = join(folder, file);
+    const path = posix.join(folder, file);
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), content);
     return path;

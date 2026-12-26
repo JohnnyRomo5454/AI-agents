@@ -89,6 +89,33 @@ jobs:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
 
   # The image, installed from nothing as the guide says: used, copied, destroyed, restored and used again.
+  # Whoever tries the phone from their own computer often has Windows (docs/phone-setup.md).
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run demo:phone
+      - run: npm run phone -- new trial
+      - run: npx vitest run apps/server/test/phone-commands.test.ts apps/server/test/phone-file.test.ts apps/server/test/phone.test.ts scripts
+      - name: The server starts, and answers
+        shell: pwsh
+        run: |
+          Start-Process npm.cmd -ArgumentList "run", "dev" -RedirectStandardOutput out.txt -RedirectStandardError err.txt
+          foreach ($try in 1..30) {
+            Start-Sleep -Seconds 2
+            try { if ((Invoke-WebRequest http://localhost:3000/health -UseBasicParsing).StatusCode -eq 200) { exit 0 } } catch { }
+          }
+          Get-Content out.txt, err.txt
+          exit 1
+
   containers:
     runs-on: ubuntu-latest
     timeout-minutes: 20
