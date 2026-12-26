@@ -94,7 +94,7 @@ export class FakeRetell {
 
   // ---------------------------------------------------------------- its account
 
-  /** The next requests get these answers. */
+  /** The next requests get these answers. 0 lets one through. */
   failNext(...statuses: number[]): void {
     this.#faults.push(...statuses);
   }
@@ -113,7 +113,7 @@ export class FakeRetell {
     const body = init?.body === undefined || init.body === null ? {} : (JSON.parse(init.body as string) as Body);
     const fault = this.#faults.shift();
     this.requests.push({ method, path: `${url.pathname}${url.search}`, body });
-    if (fault !== undefined) return reply(fault, { status: fault, message: "fault" });
+    if (fault !== undefined && fault !== 0) return reply(fault, { status: fault, message: "fault" });
     if (url.origin !== "https://api.retellai.com" || new Headers(init?.headers).get("authorization") !== `Bearer ${this.apiKey}`) return reply(401, { status: 401, message: "Invalid API key" });
     const [, action = "", id = ""] = /^\/([a-z-]+)(?:\/([^/]+))?$/.exec(url.pathname) ?? [];
     return this.#answer(`${method} /${action}`, decodeURIComponent(id), Number(url.searchParams.get("version") ?? -1), body);

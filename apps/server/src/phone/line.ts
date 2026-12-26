@@ -1,7 +1,7 @@
 /** The phone of one business, put together from its file: who answers, what it can do, and who is told. */
 import { AgentEngine, buildSystemPrompt, ToolRegistry, type EngineDeps } from "@ai-agents/agent-engine";
 import { EmailMessenger, readSms, SmsMessenger, TelegramMessenger, WhatsAppMessenger, type InboundSms } from "@ai-agents/channels";
-import { CalCalendar, googleSheet, GoogleCalendar, readServiceAccount, ServiceAccount, WebhookCrm, type AccessSession, type CalendarRules, type Fetch, type SheetTable } from "@ai-agents/connectors";
+import { CalCalendar, googleSheet, GoogleCalendar, MemoryCalendar, readServiceAccount, ServiceAccount, WebhookCrm, type AccessSession, type CalendarRules, type Fetch, type SheetTable } from "@ai-agents/connectors";
 import type { AgentBlueprint, CalendarPort, CallRecord, Clock, CrmPort, Guards, Messenger, RawRequest, TenantId, Tool, VoicePlatform } from "@ai-agents/contracts";
 import { fold, phrasePattern, sleep, systemRandom, toLocal, type Logger, type Random } from "@ai-agents/core";
 import { CALL_TOOLS, createCallTools, createReceptionistBlueprint, createReceptionistVoice, createVisitTools, VISIT_TOOLS, type Service } from "@ai-agents/receptionist";
@@ -18,6 +18,17 @@ export const PHONE_TOOLS: readonly string[] = [...VISIT_TOOLS, ...CALL_TOOLS];
 
 export type Provider = "telegram" | "email" | "whatsapp" | "sms" | "google" | "cal" | "crm" | "retell";
 
+/**
+ * Everything outside, replaced: to try the phone of a business before it has any account. The calendar is an empty one
+ * that lasts as long as the trial, and what would be written to somebody comes here.
+ */
+export interface Stage {
+  /** The key that signs the calls of the trial. */
+  signingKey: string;
+  messenger: (name: Messenger["name"]) => Messenger;
+  sheet: SheetTable;
+}
+
 export interface LineDeps {
   storage: PostgresStorage;
   guards: Guards;
@@ -29,6 +40,8 @@ export interface LineDeps {
   /** Names who has a sheet while it writes. */
   token: () => string;
   random?: Random;
+  /** Only in a trial. */
+  stage?: Stage;
   /** Stand-ins for the services outside. */
   fetch?: Partial<Record<Provider, typeof fetch>>;
   wait?: (ms: number) => Promise<void>;
@@ -158,8 +171,12 @@ function toolsOf(file: BusinessFile, { clock, countAttempt }: LineDeps, calendar
   ];
 }
 
-function teamOf({ notices }: BusinessFile, keys: Keys, { clock, fetch: fake = {}, wait }: LineDeps): Destination[] {
+function teamOf({ notices }: BusinessFile, keys: Keys, { clock, stage, fetch: fake = {}, wait }: LineDeps): Destination[] {
   const { telegram, email, whatsapp } = notices;
+  if (stage !== undefined) {
+    const all = (name: Messenger["name"], to: readonly string[] = []): Destination[] => to.map((one) => ({ messenger: stage.messenger(name), to: one }));
+    return [...all("telegram", telegram === undefined ? [] : [telegram.chatId]), ...all("email", email?.to), ...all("whatsapp", whatsapp?.to)];
+  }
   const using = (provider: Provider) => ({ clock, ...(fake[provider] === undefined ? {} : { fetch: fake[provider] }) });
   const found: Destination[] = [];
   if (telegram !== undefined) found.push({ messenger: new TelegramMessenger({ botToken: keyOf(keys, "TELEGRAM_BOT_TOKEN"), ...using("telegram"), ...(wait === undefined ? {} : { wait }) }), to: telegram.chatId });
@@ -174,10 +191,11 @@ function teamOf({ notices }: BusinessFile, keys: Keys, { clock, fetch: fake = {}
   return found;
 }
 
-function textsOf({ texts }: BusinessFile, keys: Keys, { clock, fetch: fake = {} }: LineDeps): PhoneLine["texts"] {
+function textsOf({ texts }: BusinessFile, keys: Keys, { clock, stage, fetch: fake = {} }: LineDeps): PhoneLine["texts"] {
   if (texts === undefined) return {};
   const { by } = texts;
-  const sms = "sms" in by ? new SmsMessenger({ accountSid: keyOf(keys, "TWILIO_ACCOUNT_SID"), authToken: keyOf(keys, "TWILIO_AUTH_TOKEN"), from: by.sms, clock, ...(fake.sms === undefined ? {} : { fetch: fake.sms }) }) : undefined;
+  const every = stage?.messenger("sms" in by ? "sms" : "whatsapp");
+  const sms = every !== undefined ? every : "sms" in by ? new SmsMessenger({ accountSid: keyOf(keys, "TWILIO_ACCOUNT_SID"), authToken: keyOf(keys, "TWILIO_AUTH_TOKEN"), from: by.sms, clock, ...(fake.sms === undefined ? {} : { fetch: fake.sms }) }) : undefined;
   const of = (kind: "missedCall" | "reminder" | "review"): Messenger | undefined => {
     if (texts[kind] === undefined || sms !== undefined) return texts[kind] === undefined ? undefined : sms;
     const template = "whatsapp" in by ? by.whatsapp[kind] : undefined;
@@ -194,16 +212,17 @@ const asFetch = (one: typeof fetch | undefined): { fetch?: Fetch } => (one === u
 /** `blueprint` is the one that was saved: each call says which version answered it. */
 export function openLine({ id, file, keys }: BusinessFolder, blueprint: AgentBlueprint, deps: LineDeps, afterCall: (line: PhoneLine, call: CallRecord, facts: CallFacts) => Promise<void>): PhoneLine {
   const tenantId = id as TenantId;
-  const { storage, guards, clock, logger, prices, expectedModel, token, random = systemRandom, fetch: fake = {} } = deps;
+  const { storage, guards, clock, logger, prices, expectedModel, token, random = systemRandom, stage, fetch: fake = {} } = deps;
   const { line: own, team, visits, name, timeZone, languages } = file;
   const { coordinator } = storage;
 
-  const google: AccessSession | undefined = keys[GOOGLE_FILE] === undefined ? undefined : new ServiceAccount({ key: readServiceAccount(keys[GOOGLE_FILE]), clock, ...asFetch(fake.google) });
+  const google: AccessSession | undefined = stage !== undefined || keys[GOOGLE_FILE] === undefined ? undefined : new ServiceAccount({ key: readServiceAccount(keys[GOOGLE_FILE]), clock, ...asFetch(fake.google) });
   const rules = calendarRules(file);
   let calendar: CalendarPort | undefined;
   if (visits !== undefined && rules !== undefined) {
     const shared = { rules: { [tenantId]: rules }, clock, random };
-    if (visits.calendar === "cal") {
+    if (stage !== undefined) calendar = new MemoryCalendar(shared);
+    else if (visits.calendar === "cal") {
       const eventTypes = Object.fromEntries(visits.services.flatMap(({ name: service, eventTypeId }) => (eventTypeId === undefined ? [] : [[service, eventTypeId]])));
       calendar = new CalCalendar({ ...shared, eventTypes: () => eventTypes, access: { use: (_, work) => work(keyOf(keys, "CAL_API_KEY")) }, coordinator, ...asFetch(fake.cal) });
     } else if (google !== undefined) {
@@ -228,7 +247,7 @@ export function openLine({ id, file, keys }: BusinessFolder, blueprint: AgentBlu
   });
 
   const transfers = { transfer_to_team: team.phone, ...(team.onDuty === undefined || team.onDuty.phone === team.phone ? {} : { transfer_to_on_duty: team.onDuty.phone }) };
-  const retell = own.platform === "retell" ? { apiKey: keyOf(keys, "RETELL_API_KEY") } : undefined;
+  const retell = own.platform === "retell" ? { apiKey: stage?.signingKey ?? keyOf(keys, "RETELL_API_KEY") } : undefined;
   const platform: VoicePlatform =
     retell !== undefined
       ? new RetellVoice({
@@ -239,11 +258,12 @@ export function openLine({ id, file, keys }: BusinessFolder, blueprint: AgentBlu
           ...(own.voiceId === undefined ? {} : { voiceId: own.voiceId }),
           agent: { name, timeZone, maxMinutes: own.maxMinutesPerCall, keywords: [name, ...servicesOf(file).map(({ id: service }) => service)], ...(own.model === undefined ? {} : { model: own.model }) },
         })
-      : new VapiVoice({ auth: { sharedSecret: keyOf(keys, "VAPI_SECRET") }, transfers, clock, assistantName: name, timeZone, maxMinutes: own.maxMinutesPerCall });
+      : new VapiVoice({ auth: { sharedSecret: stage?.signingKey ?? keyOf(keys, "VAPI_SECRET") }, transfers, clock, assistantName: name, timeZone, maxMinutes: own.maxMinutesPerCall });
 
   const alsoFor = isUrgentFor(team.onDuty?.for ?? []);
   const { sheet, crm } = file;
   const { number } = own;
+  const table = sheet === undefined ? undefined : (stage?.sheet ?? (google === undefined ? undefined : googleSheet({ tenantId, spreadsheetId: sheet.id, sheet: sheet.tab, keyColumn: "ID", access: google, coordinator, clock, token, sleep: (ms) => sleep(ms), ...asFetch(fake.google) })));
   const line: PhoneLine = {
     tenantId,
     file,
@@ -252,12 +272,10 @@ export function openLine({ id, file, keys }: BusinessFolder, blueprint: AgentBlu
     team: teamOf(file, keys, deps),
     texts: textsOf(file, keys, deps),
     ...(calendar === undefined ? {} : { calendar }),
-    ...(file.texts === undefined || !("sms" in file.texts.by) ? {} : { readText: (request, url) => readSms(request, { authToken: keyOf(keys, "TWILIO_AUTH_TOKEN"), url }) }),
-    ...(sheet === undefined || google === undefined
-      ? {}
-      : { sheet: googleSheet({ tenantId, spreadsheetId: sheet.id, sheet: sheet.tab, keyColumn: "ID", access: google, coordinator, clock, token, sleep: (ms) => sleep(ms), ...asFetch(fake.google) }) }),
-    ...(crm === undefined ? {} : { crm: new WebhookCrm({ target: () => ({ url: crm.url, secret: keyOf(keys, "CRM_WEBHOOK_SECRET"), ...(crm.notesUrl === undefined ? {} : { notesUrl: crm.notesUrl }) }), clock, ...asFetch(fake.crm) }) }),
-    ...(retell === undefined || number === undefined ? {} : { passCallsTo: (to) => new RetellApi({ ...retell, ...asFetch(fake.retell) }).passCallsTo(number, to) }),
+    ...(file.texts === undefined || stage !== undefined || !("sms" in file.texts.by) ? {} : { readText: (request, url) => readSms(request, { authToken: keyOf(keys, "TWILIO_AUTH_TOKEN"), url }) }),
+    ...(table === undefined ? {} : { sheet: table }),
+    ...(crm === undefined || stage !== undefined ? {} : { crm: new WebhookCrm({ target: () => ({ url: crm.url, secret: keyOf(keys, "CRM_WEBHOOK_SECRET"), ...(crm.notesUrl === undefined ? {} : { notesUrl: crm.notesUrl }) }), clock, ...asFetch(fake.crm) }) }),
+    ...(stage !== undefined ? { passCallsTo: async () => undefined } : retell === undefined || number === undefined ? {} : { passCallsTo: (to) => new RetellApi({ ...retell, ...asFetch(fake.retell) }).passCallsTo(number, to) }),
     exported: (webhookUrl) => platform.exportAssistant({ systemPrompt: buildSystemPrompt(blueprint), greeting: blueprint.greeting[blueprint.languages[0] ?? "en"], tools: engine.actionsOf(blueprint), webhookUrl }),
     gateway: new VoiceGateway({
       tenantId,

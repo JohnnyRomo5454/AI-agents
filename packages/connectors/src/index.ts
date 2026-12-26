@@ -4,7 +4,7 @@ export { GoogleCalendar, type GoogleCalendarOptions } from "./calendar/google.ts
 export type { CalendarRules, OpenHours } from "./calendar/rules.ts";
 export { MemoryCoordinator, withLock, type LockOptions } from "./coordinator.ts";
 export { guardedFetch, isPublicAddress, type Address, type GuardOptions, type Resolve, type Transport } from "./http/guarded.ts";
-export { call, DEFAULT_TIMEOUT_MS, type Call, type CallOptions, type Fetch } from "./http/request.ts";
+export { call, DEFAULT_TIMEOUT_MS, exchange, type Answer, type Call, type CallOptions, type Fetch } from "./http/request.ts";
 export { MemoryCalendar, type MemoryCalendarOptions } from "./memory-calendar.ts";
 export type { AccessSession } from "./oauth/session.ts";
 export { leadForm, WebhookCrm, type CrmWebhook, type WebhookCrmOptions } from "./crm-webhook.ts";

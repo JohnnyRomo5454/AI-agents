@@ -23,6 +23,7 @@
     "test": "vitest run",
     "test:browser": "vitest run --config vitest.browser.config.ts",
     "dev": "node apps/server/src/main.ts",
+    "phone": "node apps/server/src/phone/cli/main.ts",
     "demo:support": "npm run start --workspace @ai-agents/demo-site",
     "demo:connected": "npm run demo --workspace @ai-agents/connected-example",
     "demo:receptionist": "npm run demo:page --workspace @ai-agents/receptionist",

@@ -45,7 +45,7 @@ export interface ConnectionParts {
 }
 
 /** The phones that this server answers. */
-export interface PhoneParts extends Pick<LineDeps, "fetch" | "random"> {
+export interface PhoneParts extends Pick<LineDeps, "fetch" | "random" | "stage"> {
   businesses: readonly BusinessFolder[];
 }
 

@@ -193,6 +193,8 @@ describe("the doors of the phone", () => {
     const world = await createPhoneWorld({ businesses: { "pinturas-olmo": { ...business, line: { ...business.line, maxCallsPerHour: 3, blocked: ["+16045550199"] } } } });
     const accepts = async (from: string) => JSON.stringify(await world.deliver("pinturas-olmo/incoming")(world.retell.incoming(from, "", world.clock.now()))) === '{"call_inbound":{}}';
     expect(await accepts("+16045550199")).toBe(false);
+    // It passed a call to a phone that sends its calls back to it.
+    expect(await accepts("+16045550160")).toBe(false);
     expect([await accepts(LAURA), await accepts(LAURA), await accepts(LAURA), await accepts(LAURA)]).toEqual([true, true, true, false]);
     expect(await accepts("+16045550143")).toBe(true);
     // Behind a hidden number there can be many people.

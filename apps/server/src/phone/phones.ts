@@ -51,7 +51,8 @@ export class Phones {
 
   /** Whether a call is answered. Whoever calls again and again only spends the minutes of the business. */
   async accepts({ tenantId, file: { line } }: PhoneLine, from: string): Promise<boolean> {
-    if (line.blocked.includes(from)) return false;
+    // From its own number: the assistant passed a call to a phone that sends its calls back here.
+    if (from !== "" && (line.blocked.includes(from) || from === line.number)) return false;
     const isHidden = !from.startsWith("+");
     const calls = await this.#deps.countAttempt(tenantId, `phone-call:${isHidden ? "hidden" : from}`, 60 * 60_000);
     // Behind a hidden number there can be many people.
