@@ -3,6 +3,20 @@
 -- The minutes of a month, and the calls of a week.
 create index calls_started on calls (tenant_id, started_at);
 
+-- What the team was last told about a call, as a hash. When the record says something else later, it is a correction.
+alter table calls add column told text;
+
+-- How the line of a business was left. It is written here because the platform is only asked when something changes.
+create table phone_lines (
+  tenant_id text primary key references tenants,
+  -- Its calls go to this phone and not to the assistant: the month reached its limit.
+  passes_to text,
+  -- The last month, as "2026-12", in which the team was told each thing.
+  warned_for text,
+  reached_for text
+);
+select isolate_by_tenant('phone_lines', 'select, insert, update');
+
 -- One text to a customer: they called and nobody could help them, they have a visit, or they had one. It dies with the
 -- call that it comes from.
 create table customer_texts (

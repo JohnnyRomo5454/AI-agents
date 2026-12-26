@@ -34,6 +34,37 @@ describe("how much the phone was used", () => {
   });
 });
 
+describe("what the team was told", () => {
+  it("knows a repeat from a correction", async () => {
+    const tenantId = await t.newTenant();
+    await call(tenantId, "c1", at(0), {});
+    expect(await phone(tenantId, (one) => one.tell("c1", "h1"))).toBe("first");
+    expect(await phone(tenantId, (one) => one.tell("c1", "h1"))).toBe("same");
+    expect(await phone(tenantId, (one) => one.tell("c1", "h2"))).toBe("again");
+    // A call that was deleted has nothing to be told.
+    expect(await phone(tenantId, (one) => one.tell("none", "h1"))).toBe("same");
+  });
+
+  it("each thing of a month is told once, also with several workers", async () => {
+    const tenantId = await t.newTenant();
+    const claims = await Promise.all([1, 2, 3].map(() => phone(tenantId, (one) => one.isFirstOf("2026-07", "warned"))));
+    expect(claims.filter(Boolean)).toHaveLength(1);
+    expect(await phone(tenantId, (one) => one.isFirstOf("2026-07", "reached"))).toBe(true);
+    expect(await phone(tenantId, (one) => one.isFirstOf("2026-08", "warned"))).toBe(true);
+    expect(await phone(tenantId, (one) => one.isFirstOf("2026-08", "warned"))).toBe(false);
+  });
+
+  it("remembers where the calls go", async () => {
+    const tenantId = await t.newTenant();
+    expect(await phone(tenantId, (one) => one.passesTo())).toBeNull();
+    await phone(tenantId, (one) => one.setPassesTo("+16045550101"));
+    await phone(tenantId, (one) => one.isFirstOf("2026-07", "reached"));
+    expect(await phone(tenantId, (one) => one.passesTo())).toBe("+16045550101");
+    await phone(tenantId, (one) => one.setPassesTo(null));
+    expect(await phone(tenantId, (one) => one.passesTo())).toBeNull();
+  });
+});
+
 describe("texts to customers", () => {
   it("leave once, also when two workers have them at the same time", async () => {
     const tenantId = await t.newTenant();

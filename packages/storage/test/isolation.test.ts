@@ -50,6 +50,7 @@ async function fill(tenantId: TenantId) {
     await server.phone.startText({ id: "x1", conversationId, contact: "secret", kind: "review" });
     await server.phone.stopTexts("secret");
     await server.phone.agreeToTexts("secret", conversationId);
+    await server.phone.setPassesTo("secret");
   });
   await t.storage.connections.save(tenantId, { provider: "google", status: "active", secrets: "secret", expiresAt: at, updatedAt: at });
   await t.storage.connections.addPending(tenantId, "hash", { provider: "google", verifier: "secret", expiresAt: "2027-01-01T00:00:00.000Z" });
@@ -160,6 +161,8 @@ describe("one tenant with the ids of another", () => {
       expect(await phone.lastText("secret", "review")).toBeNull();
       expect(await phone.wantsNoTexts("secret")).toBe(false);
       expect(await phone.agreedToTexts("secret")).toBeNull();
+      expect(await phone.passesTo()).toBeNull();
+      expect(await phone.tell("c1", "hash")).toBe("same");
       await phone.allowTexts("secret");
       await phone.endText("x1", "refused");
       await phone.forgetText("x1");

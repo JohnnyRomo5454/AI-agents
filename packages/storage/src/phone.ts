@@ -61,6 +61,37 @@ export function phoneOf(tenant: Tenant) {
       );
     },
 
+    /**
+     * Says that the team is about to be told what a call was. `same`: they already were. `again`: they were told
+     * something else before, so this is a correction.
+     */
+    async tell(callId: string, hash: string): Promise<"first" | "again" | "same"> {
+      const { rows } = await tenant.query<{ told: string | null }>("select told from calls where tenant_id = $1 and id = $2 for update", callId);
+      const before = rows[0]?.told ?? null;
+      if (rows[0] === undefined || before === hash) return "same";
+      await tenant.query("update calls set told = $3 where tenant_id = $1 and id = $2", callId, hash);
+      return before === null ? "first" : "again";
+    },
+
+    /** Whoever asks first in that month gets true, and nobody else. */
+    async isFirstOf(month: string, thing: "warned" | "reached"): Promise<boolean> {
+      const column = thing === "warned" ? "warned_for" : "reached_for";
+      const { count } = await tenant.query(
+        `insert into phone_lines (tenant_id, ${column}) values ($1, $2)
+         on conflict (tenant_id) do update set ${column} = excluded.${column} where phone_lines.${column} is distinct from excluded.${column}`,
+        month,
+      );
+      return count > 0;
+    },
+    /** Where the calls go, when it is not to the assistant. */
+    async passesTo(): Promise<string | null> {
+      const { rows } = await tenant.query<{ passes_to: string | null }>("select passes_to from phone_lines where tenant_id = $1");
+      return rows[0]?.passes_to ?? null;
+    },
+    async setPassesTo(phone: string | null): Promise<void> {
+      await tenant.query("insert into phone_lines (tenant_id, passes_to) values ($1, $2) on conflict (tenant_id) do update set passes_to = excluded.passes_to", phone);
+    },
+
     /** They said yes, in that call, to texts about this visit. */
     async agreeToTexts(visit: string, conversationId: string): Promise<void> {
       await tenant.query(
