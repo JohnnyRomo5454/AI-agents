@@ -99,7 +99,7 @@ The team is told of its calls. Whoever runs the server is told of what failed fo
 
 ## To check with a real account
 
-Make one call of each kind before the phone of a customer is passed here:
+Talk to it first [from your computer](phone-setup.md#first-free-from-your-computer), for free. Then make one call of each kind before the phone of a customer is passed here:
 
 - That each request of a tool brings what was said until then. Without it nothing is booked ([voice](voice.md#retell-and-vapi)).
 - That Retell already says what a call cost when it ends. If not, the money of the month is counted with `usdPerMinute`.

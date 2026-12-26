@@ -29,6 +29,14 @@ describe("a call to a business that only takes messages", () => {
     expect([world.resend.sent, world.twilio.sent, world.whatsapp.sent, world.alerts.sent, await world.dead("pinturas-olmo")]).toEqual([[], [], [], [], []]);
   });
 
+  it("answers whoever tries it from the browser, before there is a number", async () => {
+    const { number: _, ...line } = OLMO["pinturas-olmo"].line ?? {};
+    const world = await createPhoneWorld({ businesses: { "pinturas-olmo": { ...OLMO["pinturas-olmo"], line } } });
+    await world.call("pinturas-olmo", { from: "", lines: messageOf("quiero pintar la cerca de mi casa") });
+    await world.pass(MINUTE);
+    expect(world.telegram.sent.map(({ text }) => text.split("\n").slice(0, 3))).toEqual([["Nuevo recado", "", "Laura Gómez, (604) 555-0142 (llamó desde un número oculto)"]]);
+  });
+
   it("does not offer what it cannot do", async () => {
     const world = await createPhoneWorld({ businesses: OLMO });
     const line = world.runtime.phones?.lineOf("pinturas-olmo");

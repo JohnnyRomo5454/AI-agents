@@ -34,6 +34,7 @@ const WORDS = {
   en: {
     hidden: "Hidden number",
     calledFrom: "called from",
+    aHiddenOne: "a hidden number",
     minutes: (count: number) => (count === 1 ? "1 minute" : `${count} minutes`),
     lessThanOne: "less than a minute",
     nothingToDo: "Nothing.",
@@ -48,6 +49,7 @@ const WORDS = {
   es: {
     hidden: "Número oculto",
     calledFrom: "llamó desde",
+    aHiddenOne: "un número oculto",
     minutes: (count: number) => (count === 1 ? "1 minuto" : `${count} minutos`),
     lessThanOne: "menos de un minuto",
     nothingToDo: "Nada.",
@@ -92,7 +94,7 @@ export function callNotice(call: CallRecord, { report, contact, isUrgent }: Pick
   const clean = (text: string): string => withoutLinks(cleanText(text), language);
   const from = call.from === "" ? words.hidden : writtenPhone(call.from);
   const phone = contact.phone === undefined ? undefined : writtenPhone(contact.phone);
-  const phones = phone === undefined || phone === from ? from : `${phone} (${words.calledFrom} ${from})`;
+  const phones = phone === undefined || phone === from ? from : `${phone} (${words.calledFrom} ${call.from === "" ? words.aHiddenOne : from})`;
   const email = contact.email;
   const moment = writtenMoment(toLocal(call.startedAt, timeZone), language);
   const who = [...(contact.name === undefined ? [] : [clean(contact.name)]), phones, ...(email === undefined ? [] : [email])].join(", ");

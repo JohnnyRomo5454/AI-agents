@@ -35,7 +35,10 @@ export function retellBody(event: VoiceEvent): unknown {
     };
   }
   if (event.type === "call_started") {
-    return { event: "call_started", call: { call_id: event.callId, ...(event.from === "" ? {} : { from_number: event.from }), to_number: event.to, direction: "inbound", start_timestamp: Date.parse(event.at) } };
+    const call = { call_id: event.callId, start_timestamp: Date.parse(event.at) };
+    // From the browser of whoever tries the assistant, without numbers: https://docs.retellai.com/api-references/create-web-call
+    if (event.to === "") return { event: "call_started", call: { ...call, call_type: "web_call", access_token: "for-the-browser" } };
+    return { event: "call_started", call: { ...call, call_type: "phone_call", ...(event.from === "" ? {} : { from_number: event.from }), to_number: event.to, direction: "inbound" } };
   }
   const end = Date.parse(event.at);
   return {
