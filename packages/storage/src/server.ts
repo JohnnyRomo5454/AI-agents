@@ -13,6 +13,7 @@ import {
 } from "@ai-agents/contracts";
 import { CONVERSATION_COLUMNS, toConversation, type ConversationRow } from "./conversations.ts";
 import { panelOf } from "./panel.ts";
+import { phoneOf } from "./phone.ts";
 import { iso, json, nowOf, plainText, withoutNulls, type Tenant } from "./tenant.ts";
 
 export interface StoredMessage extends Message {
@@ -644,7 +645,7 @@ export function serverOf(tenant: Tenant) {
     },
   };
 
-  return { inbox, deliveries, events, widgetKeys, connections, routes, users, sessions, apiKeys, limits, panel: panelOf(tenant) };
+  return { inbox, deliveries, events, widgetKeys, connections, routes, users, sessions, apiKeys, limits, panel: panelOf(tenant), phone: phoneOf(tenant) };
 }
 
 export type ServerStore = ReturnType<typeof serverOf>;
