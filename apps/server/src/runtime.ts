@@ -6,6 +6,7 @@ import type { DocumentProcess, DocumentReview } from "@ai-agents/documents";
 import { TelegramChannel, WebChannel, WhatsAppChannel } from "@ai-agents/channels";
 import type { Knowledge } from "@ai-agents/knowledge";
 import type { Evaluated } from "./evaluations.ts";
+import type { Phones } from "./phone/phones.ts";
 import type { Alerts, IdGenerator, Logger } from "@ai-agents/core";
 import type { ChannelConnection, PostgresStorage, ServerStore, StoredMessage } from "@ai-agents/storage";
 import { decryptSecrets, type TokenSource } from "./secrets.ts";
@@ -35,6 +36,8 @@ export interface Runtime {
   knowledge: Knowledge;
   /** Undefined when this server has no app registered with any provider. */
   connections?: Connections;
+  /** Undefined when this server answers no phone. */
+  phones?: Phones;
   /** Every tool that an assistant of this server can have. */
   toolList: readonly Tool[];
   /** An engine that remembers nothing, to try a draft with these tools. */

@@ -20,7 +20,7 @@ export const GOOGLE_FILE = "google.json";
 
 export type Keys = Readonly<Partial<Record<KeyName | typeof GOOGLE_FILE, string>>>;
 
-/** Whoever puts the same account in all the businesses writes it once, in the environment of the server. */
+/** The ones of the business count before the ones that all of them share. */
 export function keysFrom(own: Readonly<Record<string, string | undefined>>, shared: Readonly<Record<string, string | undefined>> = {}): Keys {
   const value = (name: string): string => (own[name]?.trim() || shared[name]?.trim()) ?? "";
   return Object.fromEntries(KEY_NAMES.flatMap((name) => (value(name) === "" ? [] : [[name, value(name)]])));

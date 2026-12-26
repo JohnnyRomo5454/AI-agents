@@ -27,7 +27,7 @@
     }
   },
   "notices": {
-    "of": "needs_somebody",
+    "of": "important_calls",
     "whatsapp": { "to": ["+12145550111"], "template": { "name": "aviso_de_llamada", "language": "es" } }
   },
   "limit": { "minutesPerMonth": 500, "whenReached": "keep_answering" }

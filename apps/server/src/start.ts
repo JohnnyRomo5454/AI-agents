@@ -61,7 +61,9 @@ export async function start(config: Config, { origins = [], widget, panel, busin
   // Before anything is assembled: what is measured is registered then.
   const exporting =
     config.OTEL_EXPORTER_OTLP_ENDPOINT === undefined ? undefined : (await import("./telemetry/export.ts")).exportTelemetry(config.OTEL_EXPORTER_OTLP_ENDPOINT, `ai-agents-${config.ROLE}`);
-  const { db, assembly, logger } = await boot(config, business);
+  const { db, assembly, logger } = await boot(config, business, { answersPhones: true });
+  const { phones } = assembly.runtime;
+  await phones?.prepare();
   const closing = new AbortController();
   let worker: PostgresJobWorker | undefined;
   let documentWorker: PostgresJobWorker | undefined;
@@ -106,6 +108,7 @@ export async function start(config: Config, { origins = [], widget, panel, busin
     closing.abort();
     // New requests are refused first, then the jobs end, and the database closes last.
     if (server !== undefined) await close(server);
+    await phones?.idle();
     await Promise.all([worker?.stop(), documentWorker?.stop(), sender?.stop(), cleaning]);
     // Before the database: the last numbers are read from it.
     await exporting?.stop();

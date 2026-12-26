@@ -10,6 +10,9 @@ import { createSealer, sleep, type Alerts, type IdGenerator, type Logger, type M
 import { PostgresJobWorker, PostgresStorage, type Database } from "@ai-agents/storage";
 import { evaluate, type Suite } from "./evaluations.ts";
 import { noteSpending } from "./flow/budget.ts";
+import type { BusinessFolder } from "./phone/folder.ts";
+import { PHONE_TOOLS, type LineDeps } from "./phone/line.ts";
+import { Phones } from "./phone/phones.ts";
 import type { Runtime } from "./runtime.ts";
 import { randomToken, sha256, type TokenSource } from "./secrets.ts";
 import { globalTelemetry, instruments, type Instruments, type Telemetry } from "./telemetry/instruments.ts";
@@ -41,8 +44,14 @@ export interface ConnectionParts {
   fetch?: Fetch;
 }
 
+/** The phones that this server answers. */
+export interface PhoneParts extends Pick<LineDeps, "fetch" | "random"> {
+  businesses: readonly BusinessFolder[];
+}
+
 export interface RuntimeParts {
   documents?: DocumentParts;
+  phones?: PhoneParts;
   connections?: ConnectionParts;
   db: Database;
   model: ModelProvider;
@@ -92,7 +101,7 @@ export function assemble(parts: RuntimeParts): Assembly {
     // Only a hash is stored: the key can have the phone of a customer.
     storage.forServer(tenantId, (_, server) => server.limits.hit(sha256(`${parts.serverSecret} ${key}`), windowMs));
   const own = typeof parts.tools === "function" ? parts.tools({ clock, countAttempt }) : parts.tools;
-  const names = ["search_knowledge", ...own.map(({ name }) => name)];
+  const names = ["search_knowledge", ...own.map(({ name }) => name), ...(parts.phones === undefined ? [] : PHONE_TOOLS)];
   const storage = new PostgresStorage({ db, clock, ids, logger, catalog: { tools: names } });
   const knowledge = new Knowledge({ storage, embeddings: [embeddings], tunings, prices, reserveBudget: storage.reserveBudget, clock, logger });
   const search = createSearchTool(knowledge);
@@ -168,6 +177,24 @@ export function assemble(parts: RuntimeParts): Assembly {
       ...(parts.engineOptions === undefined ? {} : { options: parts.engineOptions }),
     });
   const token = parts.token ?? randomToken;
+  let phones: Phones | undefined;
+  if (parts.phones !== undefined) {
+    const { businesses, ...more } = parts.phones;
+    phones = new Phones(businesses, {
+      storage,
+      guards,
+      clock,
+      logger,
+      prices,
+      expectedModel,
+      countAttempt,
+      token,
+      alerts: parts.alerts,
+      serverSecret: parts.serverSecret,
+      ...more,
+      ...(parts.wait === undefined ? {} : { wait: parts.wait }),
+    });
+  }
   const connections =
     parts.connections === undefined || parts.connections.providers.length === 0
       ? undefined
@@ -183,6 +210,7 @@ export function assemble(parts: RuntimeParts): Assembly {
   const runtime: Runtime = {
     ...(documents === undefined ? {} : { documents }),
     ...(connections === undefined ? {} : { connections }),
+    ...(phones === undefined ? {} : { phones }),
     knowledge,
     toolList,
     draftEngine,
@@ -214,6 +242,7 @@ export function assemble(parts: RuntimeParts): Assembly {
     createWorker: (options) => {
       const worker = createWorker(runtime, options);
       knowledge.handleJobs(worker);
+      phones?.handleJobs(worker);
       return worker;
     },
     createSendWorker: (options) => createSendWorker(runtime, options),

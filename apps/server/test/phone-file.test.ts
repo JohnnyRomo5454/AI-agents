@@ -104,6 +104,12 @@ describe("the folder of the businesses", () => {
     expect(second?.keys).not.toHaveProperty(["google.json"]);
   });
 
+  it("takes the shared keys of the folder, and first the ones of the business", async () => {
+    const path = await folder({ ".env": "RETELL_API_KEY=of_all\nTELEGRAM_BOT_TOKEN=2:all", "google.json": "{}", "olmo/business.json": olmo, "olmo/.env": "TELEGRAM_BOT_TOKEN=1:own" });
+    const [business] = await readBusinesses(path);
+    expect(business?.keys).toEqual({ RETELL_API_KEY: "of_all", TELEGRAM_BOT_TOKEN: "1:own", "google.json": "{}" });
+  });
+
   it("does not start with a business that cannot answer, and says why without its keys", async () => {
     await expect(readBusinesses(await folder({ "olmo/business.json": olmo, "olmo/.env": "TELEGRAM_BOT_TOKEN=1:secret" }))).rejects.toThrow(/olmo cannot answer yet.*RETELL_API_KEY \(for line\)$/);
     await expect(readBusinesses(await folder({ "olmo/business.json": "{" }))).rejects.toThrow("The file of olmo has something wrong");

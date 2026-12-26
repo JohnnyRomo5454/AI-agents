@@ -41,6 +41,11 @@ export const configSchema = logConfigSchema.extend({
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   INTUIT_CLIENT_ID: z.string().optional(),
   INTUIT_CLIENT_SECRET: z.string().optional(),
+  /** The businesses whose phone this server answers: a folder for each one (docs/phone.md). Without it, none. */
+  BUSINESSES_DIR: z.string().optional(),
+  /** Where whoever runs the server is told of what fails: a bot of Telegram and a chat. Without them, only in the log. */
+  OPERATOR_TELEGRAM_BOT_TOKEN: z.string().optional(),
+  OPERATOR_TELEGRAM_CHAT_ID: z.string().regex(/^-?\d+$/, "it is a number").optional(),
   /** Where `npm run build:widget` leaves it. */
   WIDGET_FILE: z.string().default(fileURLToPath(new URL("../../widget/dist/widget.js", import.meta.url))),
   /** Where `npm run build --workspace @ai-agents/panel` leaves it. */
@@ -99,6 +104,9 @@ export function readConfig(env: Readonly<Record<string, string | undefined>> = p
   for (const [id, secret] of pairs) {
     if ((config[id] === undefined) !== (config[secret] === undefined)) throw new AppError("invalid_input", `Configuration: ${id} and ${secret} go together`);
     if (config[id] !== undefined && config.PUBLIC_URL === undefined) throw new AppError("invalid_input", `Configuration: PUBLIC_URL is missing. ${id} needs it to bring the person back`);
+  }
+  if ((config.OPERATOR_TELEGRAM_BOT_TOKEN === undefined) !== (config.OPERATOR_TELEGRAM_CHAT_ID === undefined)) {
+    throw new AppError("invalid_input", "Configuration: OPERATOR_TELEGRAM_BOT_TOKEN and OPERATOR_TELEGRAM_CHAT_ID go together");
   }
   if (config.DATABASE_URL === undefined) {
     if (config.ROLE !== "all") throw new AppError("invalid_input", "Configuration: DATABASE_URL is missing. Separate server and worker processes share a database");

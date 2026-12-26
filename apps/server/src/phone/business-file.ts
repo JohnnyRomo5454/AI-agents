@@ -62,8 +62,8 @@ const teamSchema = z.strictObject({
 });
 
 const noticesSchema = z.strictObject({
-  /** `needs_somebody`: only the calls that leave something to do. */
-  of: z.enum(["every_call", "needs_somebody"]).default("every_call"),
+  /** `important_calls`: only the ones that booked or changed something, or that leave something to do. */
+  of: z.enum(["every_call", "important_calls"]).default("every_call"),
   telegram: z.strictObject({ chatId: z.string().regex(/^-?\d{3,20}$/, "it is a number: `npm run phone -- chats` finds it") }).optional(),
   email: z.strictObject({ to: z.array(z.email()).min(1).max(10), from: line(200) }).optional(),
   whatsapp: z.strictObject({ to: z.array(phone).min(1).max(10), template }).optional(),

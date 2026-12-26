@@ -27,7 +27,7 @@ describe("the hours of a business", () => {
     [{ mon: "" }, "is not a time"],
     [{ "mon-fri": "8:00-18:00", wed: "9:00-10:00" }, "repeats a day"],
   ])("%o: says what is wrong", (written, problem) => {
-    expect(readHours(written as Record<string, string>)).toMatchObject({ problem: expect.stringContaining(problem) as string });
+    expect(readHours(written)).toMatchObject({ problem: expect.stringContaining(problem) as string });
   });
 
   it.each([

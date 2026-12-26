@@ -1,4 +1,12 @@
-/** `businesses/<id>/`: the file of each business, its keys, and what was created for it in the platform. */
+/**
+ * The folder of the businesses:
+ *
+ *   .env                     keys that all of them share: one account of Retell for everybody
+ *   <id>/business.json       what makes its phone
+ *   <id>/.env                its own keys, which count before the shared ones
+ *   <id>/google.json         the service account of Google, when it uses a calendar or a sheet
+ *   <id>/platform.json       what was created for it in the platform
+ */
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -24,22 +32,20 @@ export interface BusinessFolder {
 
 const textOf = async (path: string): Promise<string | undefined> => (existsSync(path) ? readFile(path, "utf8") : undefined);
 
-async function keysIn(path: string, shared: Readonly<Record<string, string | undefined>>): Promise<Keys> {
-  const own = parseEnv((await textOf(join(path, KEYS_FILE))) ?? "");
-  const google = await textOf(join(path, GOOGLE_FILE));
-  return { ...keysFrom(own, shared), ...(google === undefined ? {} : { [GOOGLE_FILE]: google }) };
+async function keysOf(folder: string, id: string): Promise<Keys> {
+  const read = async (path: string) => parseEnv((await textOf(path)) ?? "");
+  const google = (await textOf(join(folder, id, GOOGLE_FILE))) ?? (await textOf(join(folder, GOOGLE_FILE)));
+  return { ...keysFrom(await read(join(folder, id, KEYS_FILE)), await read(join(folder, KEYS_FILE))), ...(google === undefined ? {} : { [GOOGLE_FILE]: google }) };
 }
 
-export type FolderProblem = { id: string; problems: string[] };
-
 /** Everything that is wrong, without stopping at the first thing. For `check`. */
-export async function inspectBusiness(folder: string, id: string, shared: Readonly<Record<string, string | undefined>> = {}): Promise<{ business: BusinessFolder } | { problems: string[] }> {
+export async function inspectBusiness(folder: string, id: string): Promise<{ business: BusinessFolder } | { problems: string[] }> {
   if (!isBusinessId(id)) return { problems: [`"${id}" cannot be the name of a business. Use lower case letters, digits and dashes, as "limpieza-arce"`] };
   const path = join(folder, id);
   const text = await textOf(join(path, FILE));
   if (text === undefined) return { problems: [`There is no ${join(path, FILE)}`] };
   const read = readBusinessFile(text);
-  return "problems" in read ? read : { business: { id, path, file: read.business, keys: await keysIn(path, shared) } };
+  return "problems" in read ? read : { business: { id, path, file: read.business, keys: await keysOf(folder, id) } };
 }
 
 export async function businessIds(folder: string): Promise<string[]> {
@@ -52,13 +58,13 @@ export async function businessIds(folder: string): Promise<string[]> {
  * For the server. One business that is wrong stops the start: with it left out, its phone would ring and nobody would
  * know why.
  */
-export async function readBusinesses(folder: string, shared: Readonly<Record<string, string | undefined>> = {}): Promise<BusinessFolder[]> {
+export async function readBusinesses(folder: string): Promise<BusinessFolder[]> {
   if (!existsSync(folder)) throw new AppError("invalid_input", `There is no folder ${folder}. BUSINESSES_DIR has to say where the businesses are`);
   const found: BusinessFolder[] = [];
   for (const id of await businessIds(folder)) {
     const path = join(folder, id);
     const file = mustReadBusinessFile(await readFile(join(path, FILE), "utf8"), id);
-    const keys = await keysIn(path, shared);
+    const keys = await keysOf(folder, id);
     const missing = missingKeys(file, keys);
     if (missing.length > 0) throw new AppError("invalid_input", `${id} cannot answer yet. Missing in ${join(path, KEYS_FILE)}: ${missing.map(({ name, for: what }) => `${name} (for ${what})`).join(", ")}`);
     found.push({ id, path, file, keys });

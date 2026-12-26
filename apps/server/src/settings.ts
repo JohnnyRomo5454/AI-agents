@@ -21,6 +21,8 @@ export interface Settings {
   streams: { perVisitor: number; perAddress: number };
   /** The server is behind a proxy that writes `x-forwarded-for`. Without one, that header can be invented. */
   trustProxy: boolean;
+  /** The address of this server from outside, without its path. What Twilio signs starts with it. */
+  publicUrl?: string;
   /** Cookies only over HTTPS. Off for a demo on localhost. */
   secureCookies: boolean;
   /** How often an open stream looks for new events. */
