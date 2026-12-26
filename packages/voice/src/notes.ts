@@ -1,10 +1,12 @@
 /** What the team reads in the record of a call, besides what each tool writes about itself. */
-import type { Language } from "@ai-agents/contracts";
+import type { AnswerProblemCode, Language } from "@ai-agents/contracts";
 
 interface Notes {
   theySaid: string;
   next: string;
   warnings: string;
+  /** What the agent said that nothing supports. What it said comes after. */
+  problems: Record<Exclude<AnswerProblemCode, "wrong_citation" | "language">, string>;
   thinksBooked: string;
   callNow: string;
   tellThem: (what: string) => string;
@@ -24,6 +26,14 @@ export const NOTES: Record<Language, Notes> = {
     theySaid: "They said",
     next: "Next",
     warnings: "Warnings",
+    problems: {
+      unsupported_figure: "It said a figure that nobody gave it",
+      wrong_subject: "It said a figure of something else",
+      not_done: "It said that it did something that it did not do",
+      promise: "It promised something that nobody offers",
+      internal_data: "It said something that is internal",
+      pretends_human: "It said that it is a person",
+    },
     thinksBooked: "The caller may think that they have a visit, and there is none.",
     callNow: "Call them back now: they reported an emergency.",
     tellThem: (what) => `The call ended before they heard the result. Tell them: ${what}`,
@@ -41,6 +51,14 @@ export const NOTES: Record<Language, Notes> = {
     theySaid: "Dijo",
     next: "Falta",
     warnings: "Avisos",
+    problems: {
+      unsupported_figure: "Dijo una cifra que nadie le dio",
+      wrong_subject: "Dijo una cifra de otra cosa",
+      not_done: "Dijo que hizo algo que no hizo",
+      promise: "Prometió algo que nadie ofrece",
+      internal_data: "Dijo algo interno",
+      pretends_human: "Dijo que es una persona",
+    },
     thinksBooked: "Quien llamó puede creer que tiene una visita, y no la tiene.",
     callNow: "Llámale ahora: avisó de una emergencia.",
     tellThem: (what) => `La llamada se cortó antes de que oyera el resultado. Dile: ${what}`,

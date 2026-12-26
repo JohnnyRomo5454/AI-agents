@@ -24,7 +24,7 @@ import { isEmergency } from "./emergency.ts";
 import { answerTo, callerWords } from "./heard.ts";
 import { NOTES } from "./notes.ts";
 import { PHRASES } from "./phrases.ts";
-import { EMERGENCY, factsOf, type CallFacts, type VoiceTool } from "./report.ts";
+import { EMERGENCY, factsOf, leadOf, type CallFacts, type VoiceTool } from "./report.ts";
 import { forSpeech } from "./speech.ts";
 
 /** The person who answers when the agent cannot. */
@@ -139,6 +139,15 @@ export class VoiceGateway {
     await store.end(tenantId, callId, ending, this.#languageOf(ending.transcript));
     await this.#inLine(callId, () => this.#writeDown(callId));
     return undefined;
+  }
+
+  /** How a call that ended is written down now. An action can still change it for a moment after the end. */
+  async recordOf(callId: string): Promise<{ call: CallRecord; facts: CallFacts } | null> {
+    const { tenantId, store } = this.#deps;
+    const call = await store.get(tenantId, callId);
+    if (call?.ended === undefined) return null;
+    const facts = this.#factsOf(call);
+    return { call: { ...call, report: facts.report }, facts };
   }
 
   /** Waits for what is still running. For tests, and to close the process without losing anything. */
@@ -326,33 +335,26 @@ export class VoiceGateway {
 
   // -------------------------------------------------------------- writing down
 
+  #factsOf(call: CallRecord): CallFacts {
+    const { tools, blueprint, guards, teamLanguage = "en" } = this.#deps;
+    return factsOf(call, { tools, blueprint, guards, teamLanguage });
+  }
+
   /** Can be repeated: the same call always gives the same record, the same lead and the same note. */
   async #writeDown(callId: string): Promise<void> {
-    const { tenantId, store, crm, tools, blueprint, guards, source = "ai-agent:voice", teamLanguage = "en", afterCall } = this.#deps;
+    const { tenantId, store, crm, source = "ai-agent:voice", teamLanguage = "en", afterCall } = this.#deps;
     const call = await store.get(tenantId, callId);
     if (call?.ended === undefined) return;
-    const facts = factsOf(call, { tools, blueprint, guards, teamLanguage });
-    const { report, contact, leadId: created } = facts;
+    const facts = this.#factsOf(call);
+    const { report } = facts;
     await store.saveReport(tenantId, callId, report);
     // Before the CRM: that it does not answer is no reason to leave the team without knowing of the call.
     await afterCall?.({ ...call, report }, facts);
 
-    let leadId = call.leadId ?? created;
-    const phone = contact.phone ?? (call.from === "" ? undefined : call.from);
+    let leadId = call.leadId ?? facts.leadId;
     if (leadId === undefined) {
-      const isNobody = report.result === "no_answer" || report.result === "wrong_number";
-      if (isNobody || (phone === undefined && contact.email === undefined)) return;
-      const [firstName, ...rest] = contact.name?.split(" ") ?? [];
-      const lastName = rest.join(" ");
-      const lead = {
-        ...(firstName === undefined ? {} : { firstName }),
-        ...(lastName === "" ? {} : { lastName }),
-        ...(phone === undefined ? {} : { phone }),
-        ...(contact.email === undefined ? {} : { email: contact.email }),
-        message: report.reason === "" ? report.summary : report.reason,
-        source,
-        conversationId: call.conversationId,
-      };
+      const lead = leadOf(call, facts, source);
+      if (lead === undefined) return;
       leadId = (await retry(() => crm.createLead(tenantId, lead, `call:${callId}`))).externalId;
     }
     if (call.leadId === undefined) await store.setLead(tenantId, callId, leadId);

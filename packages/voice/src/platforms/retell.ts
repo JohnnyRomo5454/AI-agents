@@ -5,6 +5,7 @@
  * - Bodies of a custom function and of the webhooks, which can arrive more than once:
  *   https://docs.retellai.com/build/single-multi-prompt/custom-function and https://docs.retellai.com/features/webhook
  * - What `{{current_time_…}}` becomes in the instructions: https://docs.retellai.com/build/dynamic-variables
+ * - What a number asks before the call is answered: https://docs.retellai.com/features/inbound-call-webhook
  */
 import { createHash } from "node:crypto";
 import type { Clock, RawRequest, TranscriptTurn, VoiceEvent, VoicePlatform, VoiceToolReply } from "@ai-agents/contracts";
@@ -70,6 +71,7 @@ const callSchema = z.object({
 });
 type Call = z.infer<typeof callSchema>;
 const webhook = z.object({ event: z.string(), call: callSchema });
+const incoming = z.object({ event: z.literal("call_inbound"), call_inbound: z.object({ from_number: z.string().optional(), to_number: z.string().optional() }) });
 const customFunction = z.object({ name: z.string().min(1), args: z.record(z.string(), z.unknown()).default({}), call: callSchema });
 
 const transcriptOf = (call: Call): TranscriptTurn[] | undefined => {
@@ -160,6 +162,15 @@ export class RetellVoice implements VoicePlatform {
     }
     // `call_analyzed` and the others tell nothing that changes the record.
     return [];
+  }
+
+  /** A number can ask before each call: `inbound_webhook_url`. It waits 10 seconds, and then the assistant answers. */
+  parseIncoming({ body }: RawRequest): { from: string; to: string } {
+    const { call_inbound: call } = readBody("Retell", body, incoming);
+    return { from: call.from_number ?? "", to: call.to_number ?? "" };
+  }
+  formatIncomingReply({ accept }: { accept: boolean }): unknown {
+    return { call_inbound: accept ? {} : { reject: true } };
   }
 
   /** Retell asks for one function at a time, and its model reads the whole answer. */

@@ -1,5 +1,5 @@
 /** The record of a call: what really happened, from the actions that ran. What the model said only gives warnings. */
-import type { AgentBlueprint, CallReport, CallRecord, CallRequest, CallResult, Guards, Language } from "@ai-agents/contracts";
+import type { AgentBlueprint, CallReport, CallRecord, CallRequest, CallResult, Guards, Language, LeadInput } from "@ai-agents/contracts";
 import { cleanText, fold } from "@ai-agents/core";
 import { callerWords } from "./heard.ts";
 import { NOTES } from "./notes.ts";
@@ -66,7 +66,11 @@ function warningsOf(call: CallRecord, { tools, blueprint, guards, teamLanguage =
   const check = guards.openAnswer({
     blueprint,
     system: "",
-    results: finished.map((report) => ({ tool: report.tool, ok: report.status === "done" || report.status === "needs_yes", content: JSON.stringify({ data: report.data, input: report.input, asked: report.text }) })),
+    results: [
+      // What the owner wrote for it to know: it says it without asking anything.
+      { tool: "instructions", ok: true, content: blueprint.instructions },
+      ...finished.map((report) => ({ tool: report.tool, ok: report.status === "done" || report.status === "needs_yes", content: JSON.stringify({ data: report.data, input: report.input, asked: report.text }) })),
+    ],
     sources: [],
     customerMessages: turns.filter(({ speaker }) => speaker === "caller").map(({ text }) => text),
     done: finished.filter(({ status }) => status === "done").map(({ tool, input }) => `${tool} ${JSON.stringify(input)}`),
@@ -80,7 +84,7 @@ function warningsOf(call: CallRecord, { tools, blueprint, guards, teamLanguage =
     if (speaker !== "agent" || greeting.has(fold(text))) return [];
     const theirs = sentencesOf(text).filter((sentence) => !ours.has(fold(sentence))).join(" ");
     const problem = theirs === "" ? undefined : check.check(theirs, "");
-    return problem === undefined || problem.code === "wrong_citation" || problem.code === "language" ? [] : [`${problem.code}: "${text.slice(0, 200)}"`];
+    return problem === undefined || problem.code === "wrong_citation" || problem.code === "language" ? [] : [`${NOTES[teamLanguage].problems[problem.code]}: "${text.slice(0, 200)}"`];
   });
   const saidBooked = turns.some(({ speaker, text }) => speaker === "agent" && THINKS_IT_IS_BOOKED.test(fold(text)));
   return saidBooked && !notes.some(isMoving) ? [NOTES[teamLanguage].thinksBooked, ...warnings] : warnings;
@@ -140,3 +144,20 @@ export function factsOf(call: CallRecord, deps: ReportDeps): CallFacts {
   };
 }
 
+/** The person of a call, as a CRM takes them. Undefined when there is nobody to call back. */
+export function leadOf(call: CallRecord, { report, contact }: CallFacts, source: string): LeadInput | undefined {
+  const phone = contact.phone ?? (call.from === "" ? undefined : call.from);
+  const isNobody = report.result === "no_answer" || report.result === "wrong_number";
+  if (isNobody || (phone === undefined && contact.email === undefined)) return undefined;
+  const [firstName, ...rest] = contact.name?.split(" ") ?? [];
+  const lastName = rest.join(" ");
+  return {
+    ...(firstName === undefined ? {} : { firstName }),
+    ...(lastName === "" ? {} : { lastName }),
+    ...(phone === undefined ? {} : { phone }),
+    ...(contact.email === undefined ? {} : { email: contact.email }),
+    message: report.reason === "" ? report.summary : report.reason,
+    source,
+    conversationId: call.conversationId,
+  };
+}

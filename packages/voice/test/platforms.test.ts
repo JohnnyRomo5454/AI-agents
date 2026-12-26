@@ -2,12 +2,13 @@ import type { VoiceEvent, VoicePlatform, VoiceToolReply } from "@ai-agents/contr
 import { ManualClock } from "@ai-agents/core";
 import { describe, expect, it } from "vitest";
 import { RetellVoice, VapiVoice } from "../src/index.ts";
-import { voicePlatformContract } from "../src/testing/index.ts";
-import { RETELL_KEY, retellBody, retellSigned, retellTranscript } from "./fixtures/retell.ts";
+import { FakeRetell, retellBody, retellSigned as signedWith, retellTranscript, voicePlatformContract } from "../src/testing/index.ts";
 import { VAPI_SECRET, vapiMessage, vapiSigned } from "./fixtures/vapi.ts";
 import { ASKED, bookings, createWorld, NOW, QUESTION, talk } from "./helpers.ts";
 
 const now = Date.parse(NOW);
+const RETELL_KEY = "key_of_a_fixture";
+const retellSigned = (body: unknown, at: number, key = RETELL_KEY) => signedWith(body, at, key);
 const transfers = { transfer_to_desk: "+15125550100", transfer_to_on_duty: "+15125550142" };
 const retell = (clock = new ManualClock(NOW)) => new RetellVoice({ apiKey: RETELL_KEY, transfers, clock });
 const vapi = (clock = new ManualClock(NOW)) => new VapiVoice({ auth: { hmacSecret: VAPI_SECRET }, transfers, clock });
@@ -89,6 +90,17 @@ describe("Retell", () => {
   it("leaves out of the transcript the person who took a transferred call", () => {
     const [event] = retell().parse(request({ event: "call_ended", call: { call_id: "c1", end_timestamp: now, transcript_object: [...lines, { role: "transfer_target", content: "Yes, go ahead" }] } }));
     expect(event).toMatchObject({ transcript: talk(...ASKED).map(({ speaker, text }) => ({ speaker, text })), endedBy: "error", durationSeconds: 0 });
+  });
+
+  it("reads who calls before the call is answered, and can say no", async () => {
+    const fake = new FakeRetell({ apiKey: RETELL_KEY });
+    const asked = fake.incoming("+15125550142", "+15125550100", new Date(now));
+    await retell().verify(asked);
+    expect(retell().parseIncoming(asked)).toEqual({ from: "+15125550142", to: "+15125550100" });
+    expect(retell().parseIncoming(fake.incoming("", "+15125550100", new Date(now))).from).toBe("");
+    expect(() => retell().parseIncoming(request({ event: "call_started", call: {} }))).toThrow(expect.objectContaining({ code: "invalid_input" }));
+    expect(retell().formatIncomingReply({ accept: false })).toEqual({ call_inbound: { reject: true } });
+    expect(retell().formatIncomingReply({ accept: true })).toEqual({ call_inbound: {} });
   });
 
   it("says nothing about the events that change nothing", () => {
