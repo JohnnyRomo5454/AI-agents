@@ -231,7 +231,7 @@ export function weekNotice({ from, to, calls, minutes, closed, results, before, 
  */
 export function firstNameOf(name: string | undefined): string {
   const [first = ""] = cleanText(name ?? "").split(" ");
-  return /^\p{Lu}[\p{L}'’-]{1,19}$/u.test(first) ? first : "";
+  return /^\p{Lu}(?=.*\p{Ll})[\p{L}'’-]{1,19}$/u.test(first) ? first : "";
 }
 
 export type CustomerWords =

@@ -21,7 +21,7 @@ describe("a call to a business that only takes messages", () => {
     await world.pass(DAY);
     expect(world.telegram.sent).toEqual([
       {
-        to: "5550119",
+        to: "100000001",
         text: 'Nuevo recado\n\nLaura Gómez, (604) 555-0142\nLunes 20 de julio a las 10:00 a. m., menos de un minuto\n\nDejó un recado: "quiero pintar la cerca de mi casa".\n\nQué falta: Llámale.\n\nDijo: "Hola, quiero pintar la cerca de mi casa."',
         buttons: [],
       },
@@ -73,7 +73,7 @@ describe("a call to a business with a calendar", () => {
 
     await world.pass(15_000);
     const what = `Reservó una limpieza profunda para Laura Gómez: viernes 24 de julio a las 2:00 p. m., en 15 Alder Street. Código ${code}.`;
-    expect(world.telegram.sent.map(({ to, text }) => [to, text.split("\n\n").slice(0, 3)])).toEqual([["5550100", ["Nueva visita", "Laura Gómez, (604) 555-0142\nLunes 20 de julio a las 10:00 a. m., 2 minutos", what]]]);
+    expect(world.telegram.sent.map(({ to, text }) => [to, text.split("\n\n").slice(0, 3)])).toEqual([["100000002", ["Nueva visita", "Laura Gómez, (604) 555-0142\nLunes 20 de julio a las 10:00 a. m., 2 minutos", what]]]);
     expect(world.resend.emails).toMatchObject([{ from: "Limpieza Arce <llamadas@limpieza-arce.test>", to: "dueno@limpieza-arce.test", subject: "Nueva visita - Limpieza Arce" }]);
 
     await world.pass(3 * MINUTE);

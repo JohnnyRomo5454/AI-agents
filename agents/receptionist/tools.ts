@@ -64,6 +64,8 @@ export interface MayText {
 const HOUR = 60 * 60_000;
 /** Tries in one hour, as in the support agent: by call, by code, and by phone or email. */
 const MAX_TRIES = { conversation: 5, code: 10, contact: 10 } as const;
+/** Visits that one call can book. A house and an office are two; ten are somebody filling the calendar of a business. */
+const MAX_BOOKED = 3;
 
 const FOUND: Record<FoundTimes["match"], string> = {
   exact: "Free now. Say the whole date, and when they accept, book it with this startsAt.",
@@ -204,6 +206,7 @@ export function createVisitTools(deps: VisitToolDeps): Tool[] {
         const visit = { service: what, customerName: name, customerPhone: phone, ...(other === undefined ? {} : { customerEmail: other }), notes: address, startsAt, endsAt: endOf(startsAt, services.find(({ id }) => id === what)?.minutes ?? 0) };
         // A call books a service once: whoever changes their mind moves the visit, and does not end with two.
         const once = `${conversationId}:${what}:${phoneKey(phone)}`;
+        if ((await countAttempt(tenantId, `book:${conversationId}`, HOUR)) > MAX_BOOKED) return refused("too_many");
         try {
           const first = await calendar.book(tenantId, visit, isAnotherVisit === true ? idempotencyKey : once);
           const now = (await calendar.findBookings(tenantId, { phone })).find(({ id }) => id === first.id);

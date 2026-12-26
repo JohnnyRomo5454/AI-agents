@@ -23,7 +23,7 @@ const INVENTED: readonly (readonly [RegExp, string])[] = [
   [/\.test\b/, "address"],
   [/REPLACE_WITH/, "mark"],
   [/demo-sheet-of/, "sheet"],
-  [/^5550\d{3}$/, "chat"],
+  [/^10000000\d$/, "chat"],
 ];
 
 /** What is still of the example, by its place in the file. */

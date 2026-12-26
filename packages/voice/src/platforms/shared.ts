@@ -26,7 +26,11 @@ export function readAs<T>(platform: string, value: unknown, schema: z.ZodType<T>
 
 export const badSignature = (platform: string): AppError => new AppError("unauthorized", `The signature of ${platform} is not valid`);
 
-export const isoTime = (milliseconds: number): string => new Date(milliseconds).toISOString();
+export function isoTime(milliseconds: number): string {
+  const moment = new Date(milliseconds);
+  if (Number.isNaN(moment.getTime())) throw new AppError("invalid_input", "The voice platform sent a time that does not exist");
+  return moment.toISOString();
+}
 
 /** The tools of the engine, as `exportAssistant` receives them. */
 export const exportedTools = z.array(z.object({ name: z.string().min(1), description: z.string(), inputSchema: z.record(z.string(), z.unknown()) }));

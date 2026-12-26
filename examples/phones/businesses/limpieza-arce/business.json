@@ -23,7 +23,7 @@
     "onDuty": { "phone": "+16045550101" }
   },
   "notices": {
-    "telegram": { "chatId": "5550100" },
+    "telegram": { "chatId": "100000002" },
     "email": { "to": ["dueno@limpieza-arce.test"], "from": "Limpieza Arce <llamadas@limpieza-arce.test>" }
   },
   "limit": { "minutesPerMonth": 300, "whenReached": { "callsGoTo": "+16045550101" } },

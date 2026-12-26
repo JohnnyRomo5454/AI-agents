@@ -20,5 +20,5 @@
     "hours": { "lun-vie": "8:00-17:00", "sab": "9:00-13:00" },
     "closedDays": ["12-25", "01-01"]
   },
-  "notices": { "telegram": { "chatId": "5550119" } }
+  "notices": { "telegram": { "chatId": "100000001" } }
 }
