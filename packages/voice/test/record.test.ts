@@ -1,3 +1,4 @@
+import { AppError } from "@ai-agents/contracts";
 import { describe, expect, it } from "vitest";
 import { ASKED, BOOK, bookings, createWorld, phone, QUESTION, tenantId, YES } from "./helpers.ts";
 
@@ -155,5 +156,44 @@ describe("after the call", () => {
     expect([(await one.record()).report?.result, (await two.record()).report?.result]).toEqual(["booked", "nothing"]);
     expect(bookings(world)).toBe(1);
     expect(await world.store.get(tenantId, "c3")).toBeNull();
+  });
+
+  it("is written in the language of the team, whatever the caller spoke", async () => {
+    const world = createWorld({ deps: { teamLanguage: "es" } });
+    const call = phone(world);
+    await call.start();
+    await call.ask(BOOK, ASKED);
+    await call.end([...ASKED, QUESTION]);
+    const { report } = await call.record();
+    expect(report?.summary).toBe(
+      'Dijo: "A cleaning tomorrow at three, please". No se hizo nada. Falta: No llegó a decir que sí, así que no se hizo: book Tuesday, July 21 at 15:00 for Laura Gómez.',
+    );
+    await phone(world, "c2").end(["agent: Hi", "agent: Is anybody there?"]);
+    expect((await phone(world, "c2").record()).report?.summary).toBe("Nadie habló.");
+  });
+
+  it("tells the business of each call, also when the CRM is down, and again when the record changes", async () => {
+    const told: string[] = [];
+    const world = createWorld({ deps: { afterCall: async (call, { report, contact }) => void told.push(`${call.callId} ${call.from} ${report.result} ${contact.name ?? "-"} ${call.report?.result ?? "-"}`) } });
+    const call = phone(world);
+    await call.start();
+    await call.ask(BOOK, ASKED);
+    world.crm.isDown = true;
+    await expect(call.end(agreed)).rejects.toMatchObject({ code: "unavailable" });
+    world.crm.isDown = false;
+    await call.ask(YES, agreed);
+    expect(told).toEqual(["c1 +15125550177 nothing - nothing", "c1 +15125550177 booked Laura Gómez booked"]);
+  });
+
+  it("asks for the end again when the business could not be told", async () => {
+    let isBroken = true;
+    const world = createWorld({ deps: { afterCall: async () => (isBroken ? Promise.reject(new AppError("unavailable", "The database is down")) : undefined) } });
+    const call = phone(world);
+    await call.start();
+    await expect(call.end(ASKED)).rejects.toMatchObject({ code: "unavailable" });
+    expect(world.crm.leads.size).toBe(0);
+    isBroken = false;
+    await call.end(ASKED);
+    expect(world.crm.leads.size).toBe(1);
   });
 });

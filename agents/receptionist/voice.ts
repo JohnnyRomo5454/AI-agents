@@ -1,7 +1,7 @@
-/** How each result sounds, and what the team reads about it later. The texts for the team are in English, as the panel. */
+/** How each result sounds, and what the team reads about it later, in its own language. */
 import type { Language } from "@ai-agents/contracts";
 import { sayMoment, sayOptions, sayPhone, type CallNote, type VoiceTool } from "@ai-agents/voice";
-import type { LocalDate } from "@ai-agents/core";
+import { writtenMoment, type LocalDate } from "@ai-agents/core";
 import type { FoundTimes } from "./agenda.ts";
 import { sayCode, type Service, type VisitResult, type VisitsFound } from "./tools.ts";
 
@@ -30,7 +30,11 @@ const TOO_MANY: Texts = {
   es: "No puedo seguir comprobando datos en esta llamada. Puedo tomar un recado, o pasarte con una persona.",
 };
 
-const written = ({ date, time }: { date?: string; time?: string }): string => `${date ?? "?"} at ${time ?? "?"}`;
+/** "2:00 p. m." brings its own period. */
+const sentence = (text: string): string => (text.endsWith(".") ? text : `${text}.`);
+/** The code of a visit, or a mark that somebody will see. */
+const codeOf = ({ code = "?" }: VisitResult): string => code;
+const written = ({ date, time }: { date?: string; time?: string }, language: Language): string => (date === undefined || time === undefined ? "?" : writtenMoment({ date, time }, language));
 
 export function createReceptionistVoice({ services, today }: VoiceTextDeps): Record<string, VoiceTool> {
   const nameOf = (id: string | undefined, language: Language): string => services.find((one) => one.id === id)?.name[language] ?? "";
@@ -77,9 +81,9 @@ export function createReceptionistVoice({ services, today }: VoiceTextDeps): Rec
     return NOT_FOUND[language];
   };
   /** The three that change the calendar. */
-  const visitTool = (sayDone: (visit: VisitResult, language: Language) => string, note: (visit: VisitResult, input: unknown) => CallNote): VoiceTool => ({
+  const visitTool = (sayDone: (visit: VisitResult, language: Language) => string, note: (visit: VisitResult, input: unknown, team: Language) => CallNote): VoiceTool => ({
     say: (data, language) => ((data as VisitResult).done ? sayDone(data as VisitResult, language) : sayRefusal(data as VisitResult, language)),
-    note: (input, data) => ((data as VisitResult).done ? note(data as VisitResult, input) : undefined),
+    note: (input, data, team) => ((data as VisitResult).done ? note(data as VisitResult, input, team) : undefined),
   });
   const contactOf = (input: unknown): NonNullable<CallNote["contact"]> => {
     const { name, phone, email } = input as { name?: string; phone?: string; email?: string };
@@ -95,7 +99,14 @@ export function createReceptionistVoice({ services, today }: VoiceTextDeps): Rec
         language === "es"
           ? `Listo. Tu visita es ${moment(visit, "es")}. Tu código es ${sayCode(visit.code ?? "", "es")}. Lo repito: ${sayCode(visit.code ?? "", "es")}. ¿Te ayudo con algo más?`
           : `All set. Your visit is on ${moment(visit, "en")}. Your code is ${sayCode(visit.code ?? "", "en")}. Again: ${sayCode(visit.code ?? "", "en")}. Anything else?`,
-      (visit, input) => ({ result: "booked", done: `Booked ${nameOf(visit.service, "en")} for ${(input as { name: string }).name}, ${written(visit)}, code ${visit.code ?? "?"}, at ${(input as { address: string }).address}.`, contact: contactOf(input) }),
+      (visit, input, team) => {
+        const { name, address } = input as { name: string; address: string };
+        const done =
+          team === "es"
+            ? `Reservó ${nameOf(visit.service, "es")} para ${name}: ${written(visit, "es")}, en ${address}. Código ${codeOf(visit)}.`
+            : `Booked ${nameOf(visit.service, "en")} for ${name}: ${written(visit, "en")}, at ${address}. Code ${codeOf(visit)}.`;
+        return { result: "booked", done, contact: contactOf(input) };
+      },
     ),
     check_visit: {
       say: (data, language) => {
@@ -111,11 +122,11 @@ export function createReceptionistVoice({ services, today }: VoiceTextDeps): Rec
     },
     change_visit: visitTool(
       (visit, language) => (language === "es" ? `Listo. Ahora tu visita es ${moment(visit, "es")}. El código es el mismo. ¿Te ayudo con algo más?` : `Done. Your visit is now on ${moment(visit, "en")}. The code is the same. Anything else?`),
-      (visit, input) => ({ result: "moved", done: `Moved the visit ${visit.code ?? "?"} to ${written(visit)}.`, contact: contactOf(input) }),
+      (visit, input, team) => ({ result: "moved", done: team === "es" ? sentence(`Movió la visita ${codeOf(visit)}. Ahora es ${written(visit, "es")}`) : `Moved the visit ${codeOf(visit)} to ${written(visit, "en")}.`, contact: contactOf(input) }),
     ),
     cancel_visit: visitTool(
       (visit, language) => (language === "es" ? `Listo. Tu visita de ${moment(visit, "es").replace(/^el /, "")} queda cancelada. ¿Te ayudo con algo más?` : `Done. Your visit on ${moment(visit, "en")} is cancelled. Anything else?`),
-      (visit, input) => ({ result: "cancelled", done: `Cancelled the visit ${visit.code ?? "?"} of ${written(visit)}.`, contact: contactOf(input) }),
+      (visit, input, team) => ({ result: "cancelled", done: team === "es" ? sentence(`Canceló la visita ${codeOf(visit)}, que era ${written(visit, "es")}`) : `Cancelled the visit ${codeOf(visit)}, which was ${written(visit, "en")}.`, contact: contactOf(input) }),
     ),
     take_message: {
       say: (data, language) => {
@@ -123,23 +134,30 @@ export function createReceptionistVoice({ services, today }: VoiceTextDeps): Rec
         if (language === "es") return `El equipo ya tiene tu recado${phone === undefined ? "" : ` y te llamará al ${sayPhone(phone, "es")}`}. ¿Te ayudo con algo más?`;
         return `The team has your message${phone === undefined ? "" : `, and they will call you at ${sayPhone(phone, "en")}`}. Anything else?`;
       },
-      note: (input, data) => {
+      note: (input, data, team) => {
         const { about, isUrgent = false } = input as { about: string; isUrgent?: boolean };
         const { leadId } = data as { leadId: string };
-        return { result: "message", done: `Took a message: "${about.replace(/[.\s]+$/, "")}".`, nextStep: isUrgent ? "Call them back now: they said that it is urgent." : "Call them back.", contact: contactOf(input), leadId };
+        const said = about.replace(/[.\s]+$/, "");
+        const [done, nextStep] =
+          team === "es"
+            ? [`Dejó un recado: "${said}".`, isUrgent ? "Llámale ahora: dijo que es urgente." : "Llámale."]
+            : [`Took a message: "${said}".`, isUrgent ? "Call them back now: they said that it is urgent." : "Call them back."];
+        return { result: "message", done, nextStep, contact: contactOf(input), leadId };
       },
     },
-    report_emergency: { say: () => "", note: () => ({ result: "emergency", done: "They reported an emergency." }), then: () => "emergency" },
+    report_emergency: { say: () => "", note: (_, __, team) => ({ result: "emergency", done: team === "es" ? "Avisó de una emergencia." : "They reported an emergency." }), then: () => "emergency" },
     end_call: {
       say: (data, language) => {
         const { reason } = data as { reason: string };
-        if (reason === "finished") return language === "es" ? "Gracias por llamar. ¡Hasta luego!" : "Thank you for calling. Goodbye!";
+        if (reason === "finished" || reason === "selling") return language === "es" ? "Gracias por llamar. ¡Hasta luego!" : "Thank you for calling. Goodbye!";
         if (reason === "wrong_number") return language === "es" ? "No pasa nada. ¡Hasta luego!" : "No problem. Goodbye!";
         return language === "es" ? "No escucho a nadie, así que voy a colgar. Puedes volver a llamar cuando quieras." : "I can't hear anybody, so I'm going to hang up. You can call again at any time.";
       },
-      note: (input) => {
+      note: (input, _, team) => {
         const { reason } = input as { reason: string };
-        return reason === "finished" ? undefined : { result: reason === "wrong_number" ? "wrong_number" : "no_answer" };
+        if (reason === "finished") return undefined;
+        if (reason === "selling") return { result: "wrong_number", done: team === "es" ? "Querían vender algo." : "They wanted to sell something." };
+        return { result: reason === "wrong_number" ? "wrong_number" : "no_answer" };
       },
       then: () => "hang_up",
     },

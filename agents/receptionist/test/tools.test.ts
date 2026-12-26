@@ -250,7 +250,17 @@ describe("what is heard", () => {
       const said = voice.book_visit?.say({ done: false, problem, ...at("2026-07-24", "14:00") }, language) ?? "";
       expect(said).not.toBe("");
       expect(said).not.toMatch(/all set|is booked|^done|listo/i);
-      expect(voice.book_visit?.note?.({}, { done: false, problem })).toBeUndefined();
+      expect(voice.book_visit?.note?.({}, { done: false, problem }, language)).toBeUndefined();
     }
+  });
+
+  it("is written down in the language of the team", () => {
+    const visit = { done: true, code: "481927", service: "Deep cleaning", ...at("2026-07-24", "14:00") };
+    const input = { name: "Laura Gómez", phone: "6045550142", address: "12 Elm Street" };
+    expect(voice.book_visit?.note?.(input, visit, "en")?.done).toBe("Booked a deep cleaning for Laura Gómez: Friday, July 24 at 2:00 PM, at 12 Elm Street. Code 481927.");
+    expect(voice.book_visit?.note?.(input, visit, "es")?.done).toBe("Reservó una limpieza profunda para Laura Gómez: viernes 24 de julio a las 2:00 p. m., en 12 Elm Street. Código 481927.");
+    expect(voice.change_visit?.note?.(input, visit, "es")?.done).toBe("Movió la visita 481927. Ahora es viernes 24 de julio a las 2:00 p. m.");
+    expect(voice.take_message?.note?.({ about: "Una cotización.", isUrgent: true }, { leadId: "l1" }, "es")).toMatchObject({ done: 'Dejó un recado: "Una cotización".', nextStep: "Llámale ahora: dijo que es urgente.", leadId: "l1" });
+    expect(voice.end_call?.note?.({ reason: "selling" }, { reason: "selling" }, "es")).toEqual({ result: "wrong_number", done: "Querían vender algo." });
   });
 });

@@ -28,7 +28,7 @@ describe("a call that books", () => {
     expect(others).toEqual([]);
     expect(visit).toMatchObject({ service: "Repair visit", startsAt: FRIDAY_AT_TWO, endsAt: "2026-07-24T20:00:00.000Z", customerName: "Laura Gómez", customerPhone: "5125550142", notes: "12 Elm Street", status: "confirmed" });
     expect(end).toMatchObject({ endedBy: "agent" });
-    expect(report).toMatchObject({ result: "booked", warnings: [], nextSteps: [], done: [expect.stringContaining(`code ${visit?.id ?? "?"}`)] });
+    expect(report).toMatchObject({ result: "booked", warnings: [], nextSteps: [], done: [expect.stringContaining(`Code ${visit?.id ?? "?"}`)] });
     expect(record?.leadId).toBeDefined();
     expect(phone.crm.leads).toMatchObject([{ firstName: "Laura", lastName: "Gómez", phone: "5125550142" }]);
     expect(phone.crm.notes).toMatchObject([{ body: report?.summary }]);

@@ -4,7 +4,7 @@ import { ManualClock, toLocal } from "@ai-agents/core";
 import { describe, expect, it } from "vitest";
 import { brightHomeCalendar, brightHomeDesk, brightHomeReceptionist, STARTS_BETWEEN, TIME_ZONE } from "../bright-home/index.ts";
 import { NOW, openCalendar, phoneTools, phoneVoice } from "../demo/world.ts";
-import { createReceptionistBlueprint, RECEPTIONIST_TOOLS } from "../index.ts";
+import { CALL_TOOLS, createCallTools, createReceptionistBlueprint, RECEPTIONIST_TOOLS, VISIT_TOOLS, type ReceptionistBusiness } from "../index.ts";
 
 describe("the blueprint", () => {
   it("says that it is an AI and that the call is recorded, first of all and in every language", () => {
@@ -31,6 +31,40 @@ describe("the blueprint", () => {
     expect(Object.keys(phoneVoice(clock)).sort()).toEqual([...RECEPTIONIST_TOOLS].sort());
     // What changes the calendar always waits for a yes.
     expect(tools.filter(({ approval }) => approval === "customer").map(({ name }) => name)).toEqual(["book_visit", "change_visit", "cancel_visit"]);
+  });
+});
+
+describe("a business without a calendar", () => {
+  const small = (more: Partial<ReceptionistBusiness> = {}) =>
+    createReceptionistBlueprint({ name: "Limpieza Arce", about: "Cleans homes in Burnaby.", languages: ["es", "en"], collections: [], facts: ["Work in Burnaby and Vancouver.", "A deep cleaning starts at $240."], books: false, isRecorded: true, greetsInBoth: true, ...more });
+
+  it("takes messages, and is not told how to book nor to search", () => {
+    const { tools, purpose, instructions } = small();
+    expect(tools).toEqual([...CALL_TOOLS]);
+    expect(purpose).not.toMatch(/book/i);
+    for (const tool of [...VISIT_TOOLS, "search_knowledge"]) expect(instructions).not.toContain(tool);
+    expect(instructions).toContain("- A deep cleaning starts at $240.");
+    expect(instructions).toMatch(/cannot book, move, cancel or look up a visit/);
+    expect(new ToolRegistry(createCallTools({ crm: new MemoryCrm() })).forAgent(small()).size).toBe(CALL_TOOLS.length);
+  });
+
+  it("tells both languages, from the start, that it is recorded and can be spoken in", () => {
+    const { greeting } = small();
+    expect(greeting.es).toBe("Hola, gracias por llamar a Limpieza Arce. Soy el asistente de IA. Esta llamada se graba. ¿En qué te ayudo? This call is recorded. You can also talk to me in English.");
+    expect(greeting.en).toMatch(/AI assistant.*recorded.*Esta llamada se graba.*español/);
+    expect(small({ languages: ["es"] }).greeting.es).not.toContain("English");
+    expect(small({ isRecorded: false }).greeting.es).not.toMatch(/graba|recorded/);
+  });
+
+  it("knows its facts by heart also when it books", () => {
+    const { tools, instructions } = small({ books: true });
+    expect(tools).toEqual([...VISIT_TOOLS, ...CALL_TOOLS]);
+    expect(instructions).toContain("$240");
+    expect(instructions).toContain("book_visit");
+  });
+
+  it("knows nothing when nobody told it anything", () => {
+    expect(small({ facts: [] }).instructions).toMatch(/say that you do not know/);
   });
 });
 

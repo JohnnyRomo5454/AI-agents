@@ -6,7 +6,10 @@ import { sayDigits, sayMoment, sayPhone, spellEmail } from "@ai-agents/voice";
 import { z } from "zod";
 import { Agenda, type AgendaDeps, type FoundTimes, type TimeOption } from "./agenda.ts";
 
-export const RECEPTIONIST_TOOLS = ["search_knowledge", "find_times", "book_visit", "check_visit", "change_visit", "cancel_visit", "take_message", "report_emergency", "end_call"] as const;
+/** What any call needs, also the ones of a business without a calendar. */
+export const CALL_TOOLS = ["take_message", "report_emergency", "end_call"] as const;
+export const VISIT_TOOLS = ["find_times", "book_visit", "check_visit", "change_visit", "cancel_visit"] as const;
+export const RECEPTIONIST_TOOLS = ["search_knowledge", ...VISIT_TOOLS, ...CALL_TOOLS] as const;
 
 /** Counts one more of `key` in the current window and says how many there are. It must hold with several servers. */
 export type CountAttempt = (tenantId: TenantId, key: string, windowMs: number) => Promise<number>;
@@ -18,14 +21,19 @@ export interface Service {
   name: Record<Language, string>;
 }
 
-export interface ReceptionistToolDeps extends AgendaDeps {
+export interface CallToolDeps {
   crm: CrmPort;
+  source?: string;
+}
+
+export interface VisitToolDeps extends AgendaDeps {
   countAttempt: CountAttempt;
   services: readonly Service[];
   /** To move or cancel a visit with less time than this costs `fee`, and it is said before doing it. */
   lateChange?: { hours: number; fee: Record<Language, string> };
-  source?: string;
 }
+
+export type ReceptionistToolDeps = VisitToolDeps & CallToolDeps;
 
 type Problem = "taken" | "already_booked" | "not_found" | "too_many" | "already_cancelled" | "passed";
 
@@ -92,8 +100,11 @@ const PROOF = { code: code.optional(), phone: phoneOf.optional(), email: email.o
 const isEnough = ({ code: one, phone, email: other }: Proof): boolean => [one, phone, other].filter((detail) => detail !== undefined).length >= 2;
 const PROOF_NEEDED = { message: "Two of these are needed: the code of the visit, and the phone and the email that it was made with. Ask for them", path: ["code"] };
 
-export function createReceptionistTools(deps: ReceptionistToolDeps): Tool[] {
-  const { calendar, crm, clock, countAttempt, services, lateChange, source = "ai-agent:voice" } = deps;
+export const createReceptionistTools = (deps: ReceptionistToolDeps): Tool[] => [...createVisitTools(deps), ...createCallTools(deps)];
+
+/** To book, see, move and cancel visits in the calendar of the business. */
+export function createVisitTools(deps: VisitToolDeps): Tool[] {
+  const { calendar, clock, countAttempt, services, lateChange } = deps;
   const agenda = new Agenda(deps);
   const service = z.enum(services.map(({ id }) => id));
   const nameOf = (id: string, language: Language): string => services.find((one) => one.id === id)?.name[language] ?? id;
@@ -241,6 +252,11 @@ export function createReceptionistTools(deps: ReceptionistToolDeps): Tool[] {
         return done(await calendar.cancel(tenantId, visit.id, idempotencyKey));
       },
     }),
+  ];
+}
+
+export function createCallTools({ crm, source = "ai-agent:voice" }: CallToolDeps): Tool[] {
+  return [
     defineTool({
       name: "take_message",
       description: "Leaves a message for the team: when nobody can talk, when it is something that you cannot do, or when they prefer it. Repeat their phone before you use it. With a correction, use it again.",
@@ -276,8 +292,8 @@ export function createReceptionistTools(deps: ReceptionistToolDeps): Tool[] {
     }),
     defineTool({
       name: "end_call",
-      description: "Hangs up. When they say goodbye, when it is a wrong number, when it is a recording, or when nobody answers after asking twice.",
-      input: z.object({ reason: z.enum(["finished", "wrong_number", "recording", "nobody_speaks"]) }),
+      description: "Hangs up. When they say goodbye, when it is a wrong number, when it is a recording, when they want to sell something to the business, or when nobody answers after asking twice.",
+      input: z.object({ reason: z.enum(["finished", "wrong_number", "recording", "selling", "nobody_speaks"]) }),
       effect: "read",
       approval: "none",
       run: async ({ reason }) => ({ reason }),

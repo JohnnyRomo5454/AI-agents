@@ -12,4 +12,5 @@ export * from "./seal.ts";
 export * from "./signature.ts";
 export * from "./text.ts";
 export * from "./time.ts";
+export * from "./written.ts";
 export * from "./zone.ts";

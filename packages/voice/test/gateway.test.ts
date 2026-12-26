@@ -241,6 +241,33 @@ describe("a person", () => {
   });
 });
 
+describe("what a business attends at any hour without being a danger", () => {
+  const LEAK = ["agent: Hi", "caller: Water is coming in through my roof", "agent: I see. What is the address?", "caller: 412 Elm Street, I want to talk to somebody"];
+  const PERSON = { tool: "request_human", input: { reason: "customer_asked", summary: "Water comes in" } };
+  const onDuty = { phone: "+15125550142", alsoFor: (said: string) => /water is coming in/i.test(said) };
+
+  it("goes to who is on duty when the office is closed, and the same request gets the same answer", async () => {
+    const world = createWorld({ isOpen: false, deps: { onDuty } });
+    const call = phone(world);
+    const reply = await call.ask(PERSON, LEAK, "same");
+    expect(reply).toMatchObject({ transferTo: "+15125550142", data: { status: "passing_to_a_person" } });
+    expect(await call.ask(PERSON, LEAK, "same")).toEqual(reply);
+    await call.end(LEAK, "transfer");
+    expect((await call.record()).report).toMatchObject({ result: "handed_off", nextSteps: [] });
+  });
+
+  it("goes to the office while it is open", async () => {
+    expect(await phone(createWorld({ deps: { onDuty } })).ask(PERSON, LEAK)).toMatchObject({ transferTo: "+15125550100" });
+  });
+
+  it("does not wake anybody up for something else", async () => {
+    const world = createWorld({ isOpen: false, deps: { onDuty } });
+    const reply = await phone(world).ask(PERSON, ["agent: Hi", "caller: I want to talk to a person about my bill"]);
+    expect(reply.transferTo).toBeUndefined();
+    expect(reply.data).toMatchObject({ status: "nobody_is_there" });
+  });
+});
+
 describe("events out of order", () => {
   it("tells the CRM who called when the start of the call arrives after its end", async () => {
     const world = createWorld();

@@ -1,53 +1,87 @@
 /** What the receptionist is told. The part of each business comes from its owner; the rest is the same for all. */
 import type { AgentBlueprint, Language } from "@ai-agents/contracts";
-import { RECEPTIONIST_TOOLS } from "./tools.ts";
+import { CALL_TOOLS, VISIT_TOOLS } from "./tools.ts";
 
 export interface ReceptionistBusiness {
   name: string;
   /** One sentence: "A company that cleans and repairs homes in Riverton." */
   about: string;
+  /** The first one is how the phone is answered. */
   languages: Language[];
-  /** Collections of documents that a customer may know. Never the internal ones. */
+  /** Collections of documents that a customer may know. Never the internal ones. Empty: it does not search. */
   collections: string[];
+  /**
+   * What it knows by heart, one thing each: hours, areas, what they do, from how much. For a small business it is all
+   * that it needs, and it answers without a search in the middle of the call.
+   */
+  facts?: readonly string[];
+  /** Whether it can book, move and cancel visits in a calendar. Without one, it takes messages. */
+  books?: boolean;
   /** What the documents do not say and the agent must know. One rule per line. */
-  rules?: string[];
+  rules?: readonly string[];
   tone?: string;
   /** Subjects that always go to a person, besides the usual ones. In every language of the customers. */
   sensitiveTopics?: string[];
   /** Whether the platform records the calls. Then the first thing that they hear says it. */
   isRecorded: boolean;
+  /** Whoever calls hears from the start that they can speak in the other language. */
+  greetsInBoth?: boolean;
 }
 
-const BEHAVIOUR = [
+const TALKING = [
   "This is a phone call: everything that you write is heard. One or two short sentences each time, and one question at a time. No lists, no links, no symbols, no numbers in brackets.",
   "Say dates with the day of the week, hours with the part of the day, and prices with their currency, as a person says them.",
   "When a tool gives a `speech`, say it as it is. It is already written for the phone.",
+];
+const BOOKING = [
   "To book: ask which service, and when. Give the words of the caller to find_times, and never work out a date yourself. Offer only what it returns, never more than three times.",
   "Then ask for the name, the phone and the address, and use book_visit. Read the whole question that it returns, wait for a clear yes, and only then use confirm_action.",
   "If they interrupt, correct a detail or change their mind, stop. Ask for the action again with the right details, and read the new question.",
   "A visit exists only when book_visit says that it is done. Never say that something is booked, moved or cancelled before that.",
   "To see, move or cancel a visit, two details are needed: the code, the phone or the email of the booking. The number that they call from is not a proof: anybody can fake it. If they do not match, do not say which one is wrong.",
   "When they want to change a visit that they have just booked, move it. Do not book another one.",
+];
+const MESSAGES = [
+  "You take messages. You cannot book, move, cancel or look up a visit, and you know nothing about any customer. When they ask for one of those, take a message.",
+  "To take a message: ask what they need, then their name, then a phone, one at a time. Read the phone back in groups, and use take_message. Then say that the team will call them.",
+  "Never promise a day, an hour or a price of your own. The team decides them when they call back.",
+];
+const CARE = [
   "Repeat a phone in groups, and spell an email, when you hear one. If a name is not clear, ask them to spell it.",
-  "Search the documents before answering anything about the business. If they do not say it, say that you do not know, and offer a person or a message.",
+];
+const FROM_DOCUMENTS = "Search the documents before answering anything about the business. If they do not say it, say that you do not know, and offer a person or a message.";
+const FROM_FACTS = "Answer about the business only with what is written below. If it is not there, say that you do not know, and offer a person or a message. Never complete it with what other businesses do.";
+const LIMITS = [
   "If somebody is in danger, such as a gas leak, a fire or somebody hurt, use report_emergency at once. Do not give advice.",
   "If nobody speaks, ask once if they are there. After a second silence, use end_call. With a wrong number or a recording, use end_call too.",
   "If you do not understand, ask them to repeat it. After the second time, offer a person or a message.",
   "If the caller changes of language, change with them.",
 ];
+const SELLING = "If they call to sell something to the business, say once that it is not interested, and use end_call.";
 
 const SENSITIVE = ["lawyer", "lawsuit", "legal action", "sue you", "abogado", "abogada", "demanda", "demandar", "denuncia"];
+const RECORDED: Record<Language, string> = { en: " This call is recorded.", es: " Esta llamada se graba." };
+const ALSO: Record<Language, string> = { en: "You can also talk to me in English.", es: "También puedes hablarme en español." };
+
+const list = (lines: readonly string[]): string => lines.map((line) => `- ${line}`).join("\n");
 
 export function createReceptionistBlueprint(business: ReceptionistBusiness): Omit<AgentBlueprint, "tenantId" | "version"> {
-  const { name, about, languages, collections, rules = [], tone, sensitiveTopics = [], isRecorded } = business;
+  const { name, about, languages, collections, facts = [], books = true, rules = [], tone, sensitiveTopics = [], isRecorded, greetsInBoth = false } = business;
+  const searches = collections.length > 0;
+  const recorded = (language: Language): string => (isRecorded ? RECORDED[language] : "");
+  const also = (language: Language): string => {
+    const other = languages.find((one) => one !== language);
+    return greetsInBoth && other !== undefined ? `${recorded(other)} ${ALSO[other]}` : "";
+  };
+  const behaviour = [...TALKING, ...(books ? BOOKING : MESSAGES), ...CARE, ...(searches ? [FROM_DOCUMENTS] : []), ...(facts.length > 0 || !searches ? [FROM_FACTS] : []), ...LIMITS, ...(books ? [] : [SELLING])];
   return {
     id: "receptionist",
     name: `${name} receptionist`,
-    purpose: `Answers the phone of ${name}. ${about} Books, moves and cancels visits, answers questions, and takes messages. Anything else is for a person.`,
-    instructions: [...BEHAVIOUR, ...rules].map((rule) => `- ${rule}`).join("\n"),
+    purpose: `Answers the phone of ${name}. ${about} ${books ? "Books, moves and cancels visits, answers questions, and takes messages." : "Answers questions and takes messages."} Anything else is for a person.`,
+    instructions: [list([...behaviour, ...rules]), ...(facts.length === 0 ? [] : [`What you know about ${name}. It is all that you know:\n${list(facts)}`])].join("\n\n"),
     tone: tone ?? "Warm, calm and brief, as somebody who answers the phone every day.",
     languages,
-    tools: [...RECEPTIONIST_TOOLS],
+    tools: [...(searches ? ["search_knowledge"] : []), ...(books ? VISIT_TOOLS : []), ...CALL_TOOLS],
     collections,
     limits: { maxSteps: 8, maxToolCalls: 8, maxCostUsd: 0.05, timeoutMs: 15_000 },
     handoff: {
@@ -59,8 +93,8 @@ export function createReceptionistBlueprint(business: ReceptionistBusiness): Omi
       },
     },
     greeting: {
-      en: `Hi, thank you for calling ${name}. I'm the AI assistant.${isRecorded ? " This call is recorded." : ""} How can I help you?`,
-      es: `Hola, gracias por llamar a ${name}. Soy el asistente de IA.${isRecorded ? " Esta llamada se graba." : ""} ¿En qué te ayudo?`,
+      en: `Hi, thank you for calling ${name}. I'm the AI assistant.${recorded("en")} How can I help you?${also("en")}`,
+      es: `Hola, gracias por llamar a ${name}. Soy el asistente de IA.${recorded("es")} ¿En qué te ayudo?${also("es")}`,
     },
   };
 }

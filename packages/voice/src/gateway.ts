@@ -22,8 +22,9 @@ import {
 import { detectLanguage, retry, sleep, type Logger } from "@ai-agents/core";
 import { isEmergency } from "./emergency.ts";
 import { answerTo, callerWords } from "./heard.ts";
+import { NOTES } from "./notes.ts";
 import { PHRASES } from "./phrases.ts";
-import { EMERGENCY, factsOf, type VoiceTool } from "./report.ts";
+import { EMERGENCY, factsOf, type CallFacts, type VoiceTool } from "./report.ts";
 import { forSpeech } from "./speech.ts";
 
 /** The person who answers when the agent cannot. */
@@ -45,10 +46,24 @@ export interface VoiceGatewayDeps {
   tools: Readonly<Record<string, VoiceTool>>;
   desk: Desk;
   /** Who answers an emergency at any hour. Absent: nobody does, and the caller only hears whom to call. */
-  onDuty?: { phone: string };
+  onDuty?: {
+    phone: string;
+    /**
+     * What this business also attends at any hour without being a danger, such as a leak for a roofer. It reads what the
+     * caller said. With the office closed, whoever asks for a person because of it is passed here.
+     */
+    alsoFor?: (said: string) => boolean;
+  };
   /** The tools that still work when somebody asked for a person and nobody is there. */
   messageTools: readonly string[];
   source?: string;
+  /** The one that the record of each call is written in. Default: English. */
+  teamLanguage?: Language;
+  /**
+   * What the business does with each call: tell the team, count its minutes. It runs every time that the record is
+   * written, which can be more than once, so it has to stand repeats. If it fails, the platform sends the end again.
+   */
+  afterCall?: (call: CallRecord, facts: CallFacts) => Promise<void>;
   /** Waits, and stops waiting when the signal aborts. */
   wait?: (ms: number, signal: AbortSignal) => Promise<void>;
   options?: Partial<GatewayOptions>;
@@ -77,6 +92,8 @@ type Finished = CallRequest & { result: NonNullable<CallRequest["result"]> };
 
 const hasResult = (request: CallRequest): request is Finished => request.result !== undefined;
 const sameInput = (a: CallRequest | ToolRequested, b: CallRequest | ToolRequested): boolean => a.tool === b.tool && JSON.stringify(a.input ?? {}) === JSON.stringify(b.input ?? {});
+/** Goes with an action that was handed off, so that the same request always gets the same answer. */
+const URGENT = { isUrgent: true };
 const nothingDone = (tool: string, reason: string): ActionReport => ({ status: "not_done", tool, reason, text: "", messages: [] });
 
 /**
@@ -253,8 +270,10 @@ export class VoiceGateway {
     // Asked again after hearing that nobody is there, "a person" would send them in circles.
     const wasHandedOff = before.some(({ result }) => result.report.status === "handed_off");
     const words = wasHandedOff && messageTools.includes(tool) ? "" : said;
-    const act = (heard: string): Promise<ActionReport> =>
-      runner.act({ runId: `call:${callId}:${toolCallId}`, conversationId: call.conversationId, blueprint, language: this.#languageOf(turns), history: before.flatMap(({ result }): ModelMessage[] => result.report.messages), said: heard, call: { name: tool, input: input ?? {} } });
+    const act = async (heard: string): Promise<ActionReport> => {
+      const report = await runner.act({ runId: `call:${callId}:${toolCallId}`, conversationId: call.conversationId, blueprint, language: this.#languageOf(turns), history: before.flatMap(({ result }): ModelMessage[] => result.report.messages), said: heard, call: { name: tool, input: input ?? {} } });
+      return report.status === "handed_off" && this.#deps.onDuty?.alsoFor?.(callerWords(turns ?? [])) === true ? { ...report, data: URGENT } : report;
+    };
 
     // The one that the engine asked. When it is read again, the question is the same one.
     const asked = before.findLast(({ result: { report } }) => report.status === "needs_yes" && report.messages.length > 0);
@@ -293,10 +312,11 @@ export class VoiceGateway {
         return reply(phrases.staff, { status: "waiting_for_the_team" });
       case "handed_off":
       case "limit_reached": {
-        const isOpen = desk.isOpen(clock.now());
+        const isUrgent = onDuty !== undefined && (report.data as Partial<typeof URGENT> | undefined)?.isUrgent === true;
+        const answers = desk.isOpen(clock.now()) ? desk.phone : isUrgent ? onDuty.phone : undefined;
         const start = report.status === "limit_reached" ? `${phrases.tooMuch} ` : "";
-        return isOpen
-          ? reply(`${start}${phrases.passing}`, { status: "passing_to_a_person" }, { transferTo: desk.phone })
+        return answers !== undefined
+          ? reply(`${start}${phrases.passing}`, { status: "passing_to_a_person" }, { transferTo: answers })
           : reply(`${start}${phrases.closed}`, { status: "nobody_is_there", next: "Take a message: what they need, their name and a phone." });
       }
       case "not_done":
@@ -308,11 +328,14 @@ export class VoiceGateway {
 
   /** Can be repeated: the same call always gives the same record, the same lead and the same note. */
   async #writeDown(callId: string): Promise<void> {
-    const { tenantId, store, crm, tools, blueprint, guards, source = "ai-agent:voice" } = this.#deps;
+    const { tenantId, store, crm, tools, blueprint, guards, source = "ai-agent:voice", teamLanguage = "en", afterCall } = this.#deps;
     const call = await store.get(tenantId, callId);
     if (call?.ended === undefined) return;
-    const { report, contact, leadId: created } = factsOf(call, { tools, blueprint, guards });
+    const facts = factsOf(call, { tools, blueprint, guards, teamLanguage });
+    const { report, contact, leadId: created } = facts;
     await store.saveReport(tenantId, callId, report);
+    // Before the CRM: that it does not answer is no reason to leave the team without knowing of the call.
+    await afterCall?.({ ...call, report }, facts);
 
     let leadId = call.leadId ?? created;
     const phone = contact.phone ?? (call.from === "" ? undefined : call.from);
@@ -333,7 +356,7 @@ export class VoiceGateway {
       leadId = (await retry(() => crm.createLead(tenantId, lead, `call:${callId}`))).externalId;
     }
     if (call.leadId === undefined) await store.setLead(tenantId, callId, leadId);
-    const body = report.warnings.length === 0 ? report.summary : `${report.summary} Warnings: ${report.warnings.join("; ")}`;
+    const body = report.warnings.length === 0 ? report.summary : `${report.summary} ${NOTES[teamLanguage].warnings}: ${report.warnings.join("; ")}`;
     // Another summary is another note. The same one, sent twice, is one.
     const key = `call:${callId}:${createHash("sha256").update(body).digest("hex").slice(0, 16)}`;
     const note = { leadId, body };
