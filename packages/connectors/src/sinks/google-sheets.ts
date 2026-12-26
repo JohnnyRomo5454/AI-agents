@@ -1,7 +1,8 @@
 /*
- * Adds approved documents to a Google Sheet, one row for each line. Every row carries the key of its document in
- * the column "Export key", and before adding, that column is read: a repeated export, an answer that got lost or a
- * sheet that somebody sorted add nothing twice. Rows and columns are found by their names, never by their place.
+ * Adds rows to a Google Sheet: the lines of approved documents, or the calls of a business. Every row carries the key
+ * of where it came from in a column of its own, and before adding, that column is read: a repeated export, an answer
+ * that got lost or a sheet that somebody sorted add nothing twice. Rows and columns are found by their names, never by
+ * their place.
  *
  * API: https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets.values
  * and the types of the official package `googleapis` 191.0.0.
@@ -12,18 +13,30 @@ import { withLock } from "../coordinator.ts";
 import { call, type CallOptions } from "../http/request.ts";
 import type { AccessSession } from "../oauth/session.ts";
 
-export interface SheetsSinkOptions extends CallOptions {
+export interface SheetTableOptions extends CallOptions {
   tenantId: TenantId;
   spreadsheetId: string;
-  /** The name of the tab. */
+  /** The name of the tab. It has to exist. */
   sheet: string;
+  /** The column that tells what each row came from. */
+  keyColumn?: string;
   access: AccessSession;
   coordinator: Coordinator;
-  /** The columns and rows of a document: `toRows` of the documents package, with its definitions. */
-  rows: (document: ProcessedDocument) => { columns: string[]; rows: Record<string, unknown>[] };
   clock: Clock;
   token: () => string;
   sleep: (ms: number) => Promise<void>;
+}
+
+export interface SheetTable {
+  /** The first row of the sheet, as it is now. Reading it changes nothing: it proves that the sheet can be reached. */
+  header(): Promise<string[]>;
+  /** Adds the columns that are missing, and the rows whose key is not there yet. */
+  add(key: string, columns: readonly string[], rows: readonly Readonly<Record<string, unknown>>[]): Promise<void>;
+}
+
+export interface SheetsSinkOptions extends SheetTableOptions {
+  /** The columns and rows of a document: `toRows` of the documents package, with its definitions. */
+  rows: (document: ProcessedDocument) => { columns: string[]; rows: Record<string, unknown>[] };
 }
 
 export const KEY_COLUMN = "Export key";
@@ -38,8 +51,8 @@ const cell = (value: unknown): string | number | boolean => {
   return typeof value === "string" || typeof value === "number" || typeof value === "boolean" ? value : JSON.stringify(value);
 };
 
-export function googleSheetsSink(options: SheetsSinkOptions): DocumentSink {
-  const { tenantId, spreadsheetId, sheet, access, coordinator, rows: rowsOf, clock, token, sleep } = options;
+export function googleSheet(options: SheetTableOptions): SheetTable {
+  const { tenantId, spreadsheetId, sheet, keyColumn = KEY_COLUMN, access, coordinator, clock, token, sleep } = options;
   const tab = `'${sheet.replaceAll("'", "''")}'`;
 
   const send = (method: "GET" | "PUT" | "POST", range: string, query: Record<string, string> = {}, values?: unknown[][]): Promise<unknown> =>
@@ -60,30 +73,40 @@ export function googleSheetsSink(options: SheetsSinkOptions): DocumentSink {
     });
   const read = async (range: string): Promise<unknown[][]> => rangeSchema.parse(await send("GET", range, { valueRenderOption: "UNFORMATTED_VALUE" })).values;
 
-  async function add(document: ProcessedDocument, idempotencyKey: string): Promise<void> {
-    const { columns, rows } = rowsOf(document);
-    const header = ((await read(`${tab}!1:1`))[0] ?? []).map(String);
-    const missing = [KEY_COLUMN, ...columns].filter((name) => !header.includes(name));
+  const headerNow = async (): Promise<string[]> => ((await read(`${tab}!1:1`))[0] ?? []).map(String);
+
+  async function add(idempotencyKey: string, columns: readonly string[], rows: readonly Readonly<Record<string, unknown>>[]): Promise<void> {
+    const header = await headerNow();
+    const missing = [keyColumn, ...columns].filter((name) => !header.includes(name));
     if (missing.length > 0) {
       header.push(...missing);
-      // RAW: nothing that was read from a document is ever taken as a formula.
+      // RAW: nothing that was read from a document, or said in a call, is ever taken as a formula.
       await send("PUT", `${tab}!1:1`, { valueInputOption: "RAW" }, [header]);
     }
-    const keys = columnName(header.indexOf(KEY_COLUMN));
+    const keys = columnName(header.indexOf(keyColumn));
     const present = new Set((await read(`${tab}!${keys}:${keys}`)).map((row) => (typeof row[0] === "string" ? row[0] : "")));
     const added = rows.flatMap((row, index) => {
       const key = `${idempotencyKey}#${index + 1}`;
-      return present.has(key) ? [] : [header.map((name) => cell(name === KEY_COLUMN ? key : row[name]))];
+      return present.has(key) ? [] : [header.map((name) => cell(name === keyColumn ? key : row[name]))];
     });
     if (added.length > 0) await send("POST", `${tab}!A1|append`, { valueInputOption: "RAW", insertDataOption: "INSERT_ROWS" }, added);
   }
 
   return {
+    header: headerNow,
+    // One writer at a time: two that read before either adds would both add.
+    add: (key, columns, rows) => withLock(coordinator, tenantId, `sheets:${spreadsheetId}:${sheet}`, () => add(key, columns, rows), { holder: token(), clock, sleep }),
+  };
+}
+
+export function googleSheetsSink({ rows: rowsOf, ...options }: SheetsSinkOptions): DocumentSink {
+  const table = googleSheet(options);
+  return {
     name: "google-sheets",
     export: async (document, idempotencyKey) => {
-      // One writer at a time: two that read before either adds would both add.
-      await withLock(coordinator, tenantId, `sheets:${spreadsheetId}:${sheet}`, () => add(document, idempotencyKey), { holder: token(), clock, sleep });
-      return { externalId: `${spreadsheetId}/${idempotencyKey}` };
+      const { columns, rows } = rowsOf(document);
+      await table.add(idempotencyKey, columns, rows);
+      return { externalId: `${options.spreadsheetId}/${idempotencyKey}` };
     },
   };
 }

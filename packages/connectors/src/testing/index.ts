@@ -14,3 +14,4 @@ export * from "./fake-http.ts";
 export * from "./fake-oauth.ts";
 export * from "./fake-quickbooks.ts";
 export * from "./fake-sheets.ts";
+export * from "./fake-service-account.ts";
