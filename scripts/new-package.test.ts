@@ -13,9 +13,9 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 describe("createPackage", () => {
   it("writes the manifest, the public entry and a first test", () => {
     expect(createPackage(root, "agent-engine")).toEqual([
-      join("packages", "agent-engine", "package.json"),
-      join("packages", "agent-engine", "src/index.ts"),
-      join("packages", "agent-engine", "test/index.test.ts"),
+      "packages/agent-engine/package.json",
+      "packages/agent-engine/src/index.ts",
+      "packages/agent-engine/test/index.test.ts",
     ]);
     expect(JSON.parse(readFileSync(join(root, "packages/agent-engine/package.json"), "utf8"))).toMatchObject({
       name: "@ai-agents/agent-engine",
