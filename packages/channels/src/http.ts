@@ -21,6 +21,7 @@ export interface Answer {
 
 export interface Send {
   url: string;
+  /** Sent as JSON, or as a form when it is a `URLSearchParams`. */
   body: unknown;
   headers?: Record<string, string>;
   fetch: typeof fetch;
@@ -32,16 +33,16 @@ export interface Send {
 const NEVER_LEFT = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "ENETUNREACH", "EHOSTUNREACH", "UND_ERR_CONNECT_TIMEOUT"]);
 
 /**
- * Posts JSON to a provider. It throws `unavailable` only when the message surely did not arrive, and `timeout`
+ * Posts to a provider, which answers with JSON. It throws `unavailable` only when the message surely did not arrive, and `timeout`
  * when nobody knows. The address is never part of an error: some providers put the key in it.
  */
-export async function postJson({ url, body, headers = {}, fetch: send, timeoutMs, now }: Send): Promise<Answer> {
+export async function postTo({ url, body, headers = {}, fetch: send, timeoutMs, now }: Send): Promise<Answer> {
   let response: Response;
   try {
     response = await send(url, {
       method: "POST",
-      headers: { "content-type": "application/json", ...headers },
-      body: JSON.stringify(body),
+      headers: { "content-type": body instanceof URLSearchParams ? "application/x-www-form-urlencoded" : "application/json", ...headers },
+      body: body instanceof URLSearchParams ? body.toString() : JSON.stringify(body),
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (error) {

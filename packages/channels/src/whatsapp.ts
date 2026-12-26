@@ -1,7 +1,7 @@
 import { AppError, type AttachmentKind, type Channel, type Clock, type InboundMessage, type OutboundMessage, type RawRequest } from "@ai-agents/contracts";
 import { constantTimeEqual, verifyHmac } from "@ai-agents/core";
 import { z } from "zod";
-import { bodyOf, headerOf, postJson, refusal } from "./http.ts";
+import { bodyOf, headerOf, postTo, refusal } from "./http.ts";
 import { withList } from "./text.ts";
 
 /**
@@ -84,17 +84,44 @@ const ATTACHMENTS: Readonly<Record<string, AttachmentKind>> = {
 /** Not something that somebody wants answered. */
 const SILENT = new Set(["reaction", "system"]);
 
-export interface WhatsAppOptions {
-  /** Signs the webhooks. */
-  appSecret: string;
-  /** Chosen by us, and written in the panel of Meta when the webhook is added. */
-  verifyToken: string;
+export interface WhatsAppSenderOptions {
   accessToken: string;
   phoneNumberId: string;
   clock: Clock;
   apiVersion?: string;
   fetch?: typeof fetch;
   timeoutMs?: number;
+}
+
+export interface WhatsAppOptions extends WhatsAppSenderOptions {
+  /** Signs the webhooks. */
+  appSecret: string;
+  /** Chosen by us, and written in the panel of Meta when the webhook is added. */
+  verifyToken: string;
+}
+
+/** Sends one message, of any kind, and says what happened to it. */
+export async function sendWhatsApp(to: string, content: Record<string, unknown>, options: WhatsAppSenderOptions): Promise<{ externalId: string }> {
+  const { apiVersion = API_VERSION, phoneNumberId, accessToken, fetch: request = fetch, timeoutMs = 10_000, clock } = options;
+  const answer = await postTo({
+    url: `https://graph.facebook.com/${apiVersion}/${encodeURIComponent(phoneNumberId)}/messages`,
+    body: { messaging_product: "whatsapp", recipient_type: "individual", to, ...content },
+    headers: { authorization: `Bearer ${accessToken}` },
+    fetch: request,
+    timeoutMs,
+    now: clock.now(),
+  });
+  const id = z.object({ messages: z.tuple([z.object({ id: z.string() })]) }).safeParse(answer.body);
+  if (answer.status < 300 && id.success) return { externalId: id.data.messages[0].id };
+
+  const code = z.object({ error: z.object({ code: z.number() }) }).safeParse(answer.body);
+  const number = code.success ? code.data.error.code : undefined;
+  if (number === OUTSIDE_WINDOW) throw new AppError("forbidden", "WhatsApp does not allow free text 24 hours after the last message of the customer");
+  if (number === RESTRICTED) throw new AppError("forbidden", "WhatsApp restricted this number because people blocked or reported it. Look at its quality in WhatsApp Manager");
+  if (number !== undefined && TOO_FAST.has(number)) throw new AppError("rate_limited", `WhatsApp asks to go slower (code ${number})`);
+  // It said yes without an id: asking again could send it twice.
+  if (answer.status < 300) throw new AppError("timeout", "WhatsApp accepted the message and gave no id", { retryable: false });
+  throw refusal(answer.status, number === undefined ? "" : `, code ${number}`);
 }
 
 export class WhatsAppChannel implements Channel {
@@ -168,25 +195,6 @@ export class WhatsAppChannel implements Channel {
         }
       : { type: "text", text: { preview_url: false, body } };
 
-    const { apiVersion = API_VERSION, phoneNumberId, accessToken, fetch: request = fetch, timeoutMs = 10_000, clock } = this.#options;
-    const answer = await postJson({
-      url: `https://graph.facebook.com/${apiVersion}/${encodeURIComponent(phoneNumberId)}/messages`,
-      body: { messaging_product: "whatsapp", recipient_type: "individual", to: to.channelUserId, ...content },
-      headers: { authorization: `Bearer ${accessToken}` },
-      fetch: request,
-      timeoutMs,
-      now: clock.now(),
-    });
-    const id = z.object({ messages: z.tuple([z.object({ id: z.string() })]) }).safeParse(answer.body);
-    if (answer.status < 300 && id.success) return { externalId: id.data.messages[0].id };
-
-    const code = z.object({ error: z.object({ code: z.number() }) }).safeParse(answer.body);
-    const number = code.success ? code.data.error.code : undefined;
-    if (number === OUTSIDE_WINDOW) throw new AppError("forbidden", "WhatsApp does not allow free text 24 hours after the last message of the customer");
-    if (number === RESTRICTED) throw new AppError("forbidden", "WhatsApp restricted this number because people blocked or reported it. Look at its quality in WhatsApp Manager");
-    if (number !== undefined && TOO_FAST.has(number)) throw new AppError("rate_limited", `WhatsApp asks to go slower (code ${number})`);
-    // It said yes without an id: asking again could send it twice.
-    if (answer.status < 300) throw new AppError("timeout", "WhatsApp accepted the message and gave no id", { retryable: false });
-    throw refusal(answer.status, number === undefined ? "" : `, code ${number}`);
+    return sendWhatsApp(to.channelUserId, content, this.#options);
   }
 }

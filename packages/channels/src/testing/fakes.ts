@@ -1,4 +1,5 @@
 /** The fake side of each provider: it signs webhooks like the real one, and receives what is sent. No network. */
+import { createHmac } from "node:crypto";
 import type { RawRequest } from "@ai-agents/contracts";
 import { signHmac } from "@ai-agents/core";
 
@@ -53,11 +54,15 @@ export class FakeWhatsApp extends FakeProvider {
     const body = JSON.parse(init?.body as string) as {
       to: string;
       text?: { body: string };
+      template?: { name: string; language: { code: string }; components?: { type: string; parameters: { type: string; text: string }[] }[] };
       interactive?: { body: { text: string }; action: { buttons: { reply: { title: string } }[] } };
     };
+    // A template arrives with its name and its values: the words around them are in Meta.
+    const values = body.template?.components?.flatMap(({ parameters }) => parameters.map(({ text }) => text)) ?? [];
+    if (values.some((value) => value === "" || /[\n\t]| {5}/.test(value))) return reply(400, { error: { code: 100 } });
     this.sent.push({
       to: body.to,
-      text: body.text?.body ?? body.interactive?.body.text ?? "",
+      text: body.text?.body ?? body.interactive?.body.text ?? (body.template === undefined ? "" : [`${body.template.name} (${body.template.language.code})`, ...values].join(" | ")),
       buttons: body.interactive?.action.buttons.map(({ reply: button }) => button.title) ?? [],
     });
     return reply(200, { messaging_product: "whatsapp", messages: [{ id: `wamid.FAKE_OUT_${++this.calls}` }] });
@@ -118,6 +123,56 @@ export class FakeTelegram extends FakeProvider {
 
   press(updateId: number, chatId: number, data: string, askedAt?: Date): RawRequest {
     return this.signed({ update_id: updateId, callback_query: { id: `cb_${updateId}`, from: { id: chatId, first_name: "Laura" }, data, message: { chat: { id: chatId, type: "private" }, ...(askedAt === undefined ? {} : { date: Math.floor(askedAt.getTime() / 1000) }) } } });
+  }
+}
+
+export class FakeResend extends FakeProvider {
+  readonly apiKey = "re_fake_key";
+  readonly emails: { from: string; to: string; subject: string; text: string }[] = [];
+  readonly #keys = new Map<string, string>();
+
+  readonly fetch: typeof fetch = async (_, init) => {
+    const fault = this.fault();
+    if (fault !== undefined) return fault;
+    const headers = new Headers(init?.headers);
+    if (headers.get("authorization") !== `Bearer ${this.apiKey}`) return reply(401, { name: "validation_error" });
+    const key = headers.get("idempotency-key") ?? "";
+    const known = this.#keys.get(key);
+    if (known !== undefined) return reply(200, { id: known });
+    const { from, to, subject, text } = JSON.parse(init?.body as string) as { from: string; to: string[]; subject: string; text: string };
+    const id = `email-${++this.calls}`;
+    if (key !== "") this.#keys.set(key, id);
+    this.emails.push({ from, to: to.join(", "), subject, text });
+    this.sent.push({ to: to.join(", "), text, buttons: [] });
+    return reply(200, { id });
+  };
+}
+
+export class FakeTwilio extends FakeProvider {
+  readonly accountSid = "AC00000000000000000000000000000001";
+  readonly authToken = "fake-twilio-auth-token";
+  readonly from = "+15125550100";
+  /** Who answered STOP to this number. */
+  readonly stopped = new Set<string>();
+
+  readonly fetch: typeof fetch = async (_, init) => {
+    const fault = this.fault();
+    if (fault !== undefined) return fault;
+    const basic = Buffer.from(`${this.accountSid}:${this.authToken}`).toString("base64");
+    if (new Headers(init?.headers).get("authorization") !== `Basic ${basic}`) return reply(401, { code: 20003 });
+    const fields = new URLSearchParams(init?.body as string);
+    const to = fields.get("To") ?? "";
+    if (this.stopped.has(to)) return reply(400, { code: 21610 });
+    this.sent.push({ to, text: fields.get("Body") ?? "", buttons: [] });
+    return reply(201, { sid: `SM${String(++this.calls).padStart(32, "0")}`, status: "queued" });
+  };
+
+  /** A message that somebody writes to the number, delivered to `url`. */
+  webhook(url: string, fields: Record<string, string>): RawRequest {
+    const all: Record<string, string> = { MessageSid: "SM_IN_1", AccountSid: this.accountSid, To: this.from, NumMedia: "0", ...fields };
+    const signed = Object.keys(all).sort().reduce((text, name) => text + name + (all[name] ?? ""), url);
+    const signature = createHmac("sha1", this.authToken).update(signed).digest("base64");
+    return { headers: { "x-twilio-signature": signature, "content-type": "application/x-www-form-urlencoded" }, body: Buffer.from(new URLSearchParams(all).toString()), query: {} };
   }
 }
 

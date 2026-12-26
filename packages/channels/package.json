@@ -2,7 +2,7 @@
   "name": "@ai-agents/channels",
   "version": "0.1.0",
   "private": true,
-  "description": "Where messages come in and go out: web, WhatsApp and Telegram, with a fake version of each one.",
+  "description": "Where messages come in and go out: web, WhatsApp and Telegram; and the ones that start here, by Telegram, email, WhatsApp or SMS. With a fake version of each one.",
   "license": "UNLICENSED",
   "type": "module",
   "exports": {

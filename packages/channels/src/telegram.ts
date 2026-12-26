@@ -1,7 +1,7 @@
 import { AppError, type AttachmentKind, type Channel, type Clock, type InboundMessage, type OutboundMessage, type RawRequest } from "@ai-agents/contracts";
 import { constantTimeEqual, sleep } from "@ai-agents/core";
 import { z } from "zod";
-import { bodyOf, headerOf, postJson, refusal } from "./http.ts";
+import { bodyOf, headerOf, postTo, refusal } from "./http.ts";
 import { withList } from "./text.ts";
 
 /**
@@ -62,29 +62,89 @@ const ATTACHMENTS = [
 
 const nameOf = ({ first_name, last_name }: z.infer<typeof userSchema>): string => [first_name, last_name].filter(Boolean).join(" ");
 
-export interface TelegramOptions {
+export interface TelegramSenderOptions {
   botToken: string;
-  /** Chosen by us and given to `setWebhook`: Telegram sends it back with each update. */
-  secretToken: string;
   clock: Clock;
   fetch?: typeof fetch;
   timeoutMs?: number;
   wait?: (ms: number) => Promise<void>;
 }
 
-export class TelegramChannel implements Channel {
-  readonly name = "telegram";
-  readonly capabilities = { streaming: false, buttons: true, maxTextLength: MAX_TEXT };
-  readonly #options: TelegramOptions;
+export interface TelegramOptions extends TelegramSenderOptions {
+  /** Chosen by us and given to `setWebhook`: Telegram sends it back with each update. */
+  secretToken: string;
+}
+
+/** What a bot sends, at the pace that Telegram allows. */
+export class TelegramSender {
+  readonly #options: TelegramSenderOptions;
   /** The first part of the token says which bot it is, and is not secret. */
-  readonly #botId: string;
+  readonly botId: string;
   /** When each chat, and each of the last messages, may go. Only of this process. */
   readonly #chats = new Map<string, number>();
   readonly #recent: number[] = [];
 
+  constructor(options: TelegramSenderOptions) {
+    this.#options = options;
+    this.botId = options.botToken.split(":")[0] ?? "";
+  }
+
+  async send(chatId: string, text: string, options: readonly string[] = []): Promise<{ externalId: string }> {
+    const asButtons = options.length > 0 && options.every((option) => Buffer.byteLength(option) <= MAX_BUTTON_BYTES);
+    const body = asButtons ? text : withList(text, options);
+    if (body.length > MAX_TEXT) throw new AppError("invalid_input", "The message is too long for Telegram");
+
+    const { botToken, fetch: request = fetch, timeoutMs = 10_000, clock, wait = (ms: number) => sleep(ms) } = this.#options;
+    for (let attempt = 1; ; attempt++) {
+      await this.#turn(chatId, wait);
+      const answer = await postTo({
+        url: `https://api.telegram.org/bot${botToken}/sendMessage`,
+        body: {
+          chat_id: Number(chatId),
+          text: body,
+          ...(asButtons ? { reply_markup: { inline_keyboard: options.map((option) => [{ text: option, callback_data: option }]) } } : {}),
+        },
+        fetch: request,
+        timeoutMs,
+        now: clock.now(),
+      });
+      const sent = z.object({ ok: z.literal(true), result: z.object({ message_id: z.int() }) }).safeParse(answer.body);
+      if (sent.success) return { externalId: `${this.botId}:${chatId}:${sent.data.result.message_id}` };
+
+      const retry = z.object({ parameters: z.object({ retry_after: z.number() }) }).safeParse(answer.body);
+      const waitMs = retry.success ? retry.data.parameters.retry_after * 1000 : answer.retryAfterMs;
+      // It was refused, not sent: asking again after the wait is safe.
+      if (answer.status === 429 && attempt === 1 && waitMs !== undefined && waitMs <= MAX_WAIT_MS) {
+        await wait(waitMs);
+        continue;
+      }
+      if (answer.status < 300) throw new AppError("timeout", "Telegram did not say whether it sent the message", { retryable: false });
+      throw refusal(answer.status, "");
+    }
+  }
+
+  async #turn(chat: string, wait: (ms: number) => Promise<void>): Promise<void> {
+    const now = this.#options.clock.now().getTime();
+    const oldest = this.#recent.length >= PER_SECOND ? (this.#recent[this.#recent.length - PER_SECOND] ?? 0) : 0;
+    const at = Math.max(now, this.#chats.get(chat) ?? 0, oldest + 1000);
+    this.#chats.set(chat, at + BETWEEN_TO_ONE_CHAT_MS);
+    this.#recent.push(at);
+    if (this.#recent.length > PER_SECOND) this.#recent.shift();
+    // Chats that are quiet are forgotten.
+    if (this.#chats.size > 1000) for (const [key, free] of this.#chats) if (free <= now) this.#chats.delete(key);
+    if (at > now) await wait(at - now);
+  }
+}
+
+export class TelegramChannel implements Channel {
+  readonly name = "telegram";
+  readonly capabilities = { streaming: false, buttons: true, maxTextLength: MAX_TEXT };
+  readonly #options: TelegramOptions;
+  readonly #sender: TelegramSender;
+
   constructor(options: TelegramOptions) {
     this.#options = options;
-    this.#botId = options.botToken.split(":")[0] ?? "";
+    this.#sender = new TelegramSender(options);
   }
 
   async verify(request: RawRequest): Promise<void> {
@@ -100,7 +160,7 @@ export class TelegramChannel implements Channel {
     if (!read.success) return [];
     const { update_id, message, callback_query } = read.data;
     // An update id is of one bot, and a tenant can have two.
-    const externalId = `${this.#botId}:${update_id}`;
+    const externalId = `${this.#sender.botId}:${update_id}`;
 
     if (callback_query?.data !== undefined && callback_query.message?.chat.type === "private") {
       const customer = { channelUserId: String(callback_query.message.chat.id), name: nameOf(callback_query.from) };
@@ -139,49 +199,7 @@ export class TelegramChannel implements Channel {
     return id === undefined ? undefined : { method: "answerCallbackQuery", callback_query_id: id };
   }
 
-  async send({ to, text, options = [] }: OutboundMessage): Promise<{ externalId: string }> {
-    const asButtons = options.length > 0 && options.every((option) => Buffer.byteLength(option) <= MAX_BUTTON_BYTES);
-    const body = asButtons ? text : withList(text, options);
-    if (body.length > MAX_TEXT) throw new AppError("invalid_input", "The message is too long for Telegram");
-
-    const { botToken, fetch: request = fetch, timeoutMs = 10_000, clock, wait = (ms: number) => sleep(ms) } = this.#options;
-    for (let attempt = 1; ; attempt++) {
-      await this.#turn(to.channelUserId, wait);
-      const answer = await postJson({
-        url: `https://api.telegram.org/bot${botToken}/sendMessage`,
-        body: {
-          chat_id: Number(to.channelUserId),
-          text: body,
-          ...(asButtons ? { reply_markup: { inline_keyboard: options.map((option) => [{ text: option, callback_data: option }]) } } : {}),
-        },
-        fetch: request,
-        timeoutMs,
-        now: clock.now(),
-      });
-      const sent = z.object({ ok: z.literal(true), result: z.object({ message_id: z.int() }) }).safeParse(answer.body);
-      if (sent.success) return { externalId: `${this.#botId}:${to.channelUserId}:${sent.data.result.message_id}` };
-
-      const retry = z.object({ parameters: z.object({ retry_after: z.number() }) }).safeParse(answer.body);
-      const waitMs = retry.success ? retry.data.parameters.retry_after * 1000 : answer.retryAfterMs;
-      // It was refused, not sent: asking again after the wait is safe.
-      if (answer.status === 429 && attempt === 1 && waitMs !== undefined && waitMs <= MAX_WAIT_MS) {
-        await wait(waitMs);
-        continue;
-      }
-      if (answer.status < 300) throw new AppError("timeout", "Telegram did not say whether it sent the message", { retryable: false });
-      throw refusal(answer.status, "");
-    }
-  }
-
-  async #turn(chat: string, wait: (ms: number) => Promise<void>): Promise<void> {
-    const now = this.#options.clock.now().getTime();
-    const oldest = this.#recent.length >= PER_SECOND ? (this.#recent[this.#recent.length - PER_SECOND] ?? 0) : 0;
-    const at = Math.max(now, this.#chats.get(chat) ?? 0, oldest + 1000);
-    this.#chats.set(chat, at + BETWEEN_TO_ONE_CHAT_MS);
-    this.#recent.push(at);
-    if (this.#recent.length > PER_SECOND) this.#recent.shift();
-    // Chats that are quiet are forgotten.
-    if (this.#chats.size > 1000) for (const [key, free] of this.#chats) if (free <= now) this.#chats.delete(key);
-    if (at > now) await wait(at - now);
+  send({ to, text, options }: OutboundMessage): Promise<{ externalId: string }> {
+    return this.#sender.send(to.channelUserId, text, options);
   }
 }
