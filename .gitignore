@@ -7,6 +7,8 @@ coverage/
 *.log
 .data/
 backups/
+# The businesses that this server attends, with their keys. The invented ones are in examples/phones.
+/businesses/
 
 # Working notes
 /CLAUDE.md

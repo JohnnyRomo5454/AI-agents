@@ -56,6 +56,7 @@ examples/
   crm-bridge/    A small receiver that hands the leads to the lead-capture of AI-automation (a fixed copy)
   n8n/           A workflow that receives the signed webhook
   connected/     A chat, a call and an invoice that end in the systems of a business
+  phones/        Three businesses whose phone is answered from a file each
 scenarios/
   bright-home/   An invented business: its documents, 60 questions and their score
 docs/

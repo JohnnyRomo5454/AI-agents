@@ -4,6 +4,8 @@ x-app: &app
   build: .
   image: ai-agents:${VERSION:-local}
   restart: unless-stopped
+  volumes:
+    - ./businesses:/app/businesses:ro
   environment: &environment
     DATABASE_URL: postgres://ai_agents:${DATABASE_PASSWORD:?set DATABASE_PASSWORD}@db:5432/ai_agents
     SERVER_SECRET: ${SERVER_SECRET:?set SERVER_SECRET, 32 random characters or more}
@@ -17,6 +19,10 @@ x-app: &app
     GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
     INTUIT_CLIENT_ID: ${INTUIT_CLIENT_ID:-}
     INTUIT_CLIENT_SECRET: ${INTUIT_CLIENT_SECRET:-}
+    # The phones that it answers: a folder for each business (docs/phone.md). Empty: none.
+    BUSINESSES_DIR: ${ANSWER_PHONES:+/app/businesses}
+    OPERATOR_TELEGRAM_BOT_TOKEN: ${OPERATOR_TELEGRAM_BOT_TOKEN:-}
+    OPERATOR_TELEGRAM_CHAT_ID: ${OPERATOR_TELEGRAM_CHAT_ID:-}
     OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
 
 services:
@@ -68,6 +74,21 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+
+  # The commands of the phones: docker compose run --rm phone check my-business
+  phone:
+    <<: *app
+    profiles: ["tools"]
+    restart: "no"
+    entrypoint: ["node", "apps/server/src/phone/cli/main.ts"]
+    # The folder is where the image has it, and here it can be written.
+    volumes:
+      - ./businesses:/app/businesses
+    environment:
+      <<: *environment
+      BUSINESSES_DIR: /app/businesses
+    healthcheck:
+      disable: true
 
   # The door: the panel, the widget and the API, over HTTPS when SITE_ADDRESS is a domain.
   proxy:

@@ -70,7 +70,8 @@ The assistant of a new business answers from its documents and passes everything
 
 - **A CRM, orders or a calendar** are connected in code: the tools of the business in [`start`](../apps/server/src/start.ts), as [the invented company](../apps/server/src/demo/bright-home.ts) does, and their names in its assistant. The adapters are in [Connections](connectors.md).
 - **The search** uses the fake embeddings, which find the same words and a few synonyms, not the meaning. For real ones, see [Providers](providers.md#embeddings).
-- **The alerts** go to the log of the server. Nobody receives them by email or phone.
+- **The alerts** go to the log of the server. To get by Telegram what failed for good, put `OPERATOR_TELEGRAM_BOT_TOKEN` and `OPERATOR_TELEGRAM_CHAT_ID` in `.env`.
+- **The phone** is a folder for each business: [step by step](phone-setup.md).
 
 ### The model
 
@@ -101,6 +102,8 @@ It prints the new one, only that time, and ends the sessions that were open with
 ```bash
 deploy/backup.sh backups/$(date +%F).dump
 ```
+
+The folder `businesses` is not in the database: copy it too, and as privately, because it has keys.
 
 It can run while everything works. Do it every day (with cron, for example), and **send the copies somewhere else**: one on the same disk is lost with it. They have everything the customers wrote, also what was deleted later, so keep them private and delete them after the time you promise.
 

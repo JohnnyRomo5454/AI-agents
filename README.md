@@ -13,7 +13,7 @@
 | Assistant | What it does for you | How far it has been tried |
 |---|---|---|
 | [**Website chat**](agents/support/README.md) | Answers your customers from your documents, and shows where each answer comes from | Complete in the demo, with a fake AI model |
-| [**Phone receptionist**](agents/receptionist/README.md) | Books, moves and cancels visits while the caller is on the line | In a simulator. [Not on a real phone yet](agents/receptionist/README.md#what-is-missing-to-put-it-on-a-real-phone) |
+| [**Phone receptionist**](agents/receptionist/README.md) | Takes messages, books visits while the caller is on the line, and tells the team by Telegram, email or WhatsApp | In simulated calls, with the server [ready for a number](docs/phone.md). [Not on a real phone yet](docs/phone.md#to-check-with-a-real-account) |
 | [**Document reader**](agents/document-reader/README.md) | Turns invoices, orders, forms and contracts into data, and holds what is in doubt | With invented documents. [Not with real scans](agents/document-reader/README.md#what-it-does-and-what-it-does-not) |
 
 These are **demonstration projects**: the companies and the data are invented, and there are no real customers yet. The AI model of the demos is a fake that follows rules. The adapters for Claude, OpenAI and Gemini are written and [have not been run against the real services](docs/providers.md).
@@ -35,6 +35,7 @@ Each piece on its own:
 npm run demo:panel          # the panel of two invented businesses with a month of activity, on http://localhost:3000/panel/
 npm run demo:support        # a website with its assistant, on http://localhost:3001
 npm run demo:receptionist   # six phone calls that you can see and hear, on http://localhost:3002
+npm run demo:phone          # four calls to three businesses, and the notices, texts and reminders that they leave
 npm run demo:documents      # 40 invented documents go in; data, warnings and what waits come out
 npm run demo:connected      # a chat, a call and an invoice end in a CRM, a calendar and a spreadsheet (all stand-ins)
 ```
@@ -88,6 +89,7 @@ flowchart LR
 | [Decisions](docs/decisions/README.md) | Why it is built this way, and what each choice costs |
 | [Agent engine](docs/agent-engine.md) | The loop, the approvals, the limits, and how to create a tool |
 | [Knowledge](docs/knowledge.md) · [Voice](docs/voice.md) · [Channels](docs/channels.md) | How documents are searched, how a call becomes a booking, how a message travels |
+| [The phone of a business](docs/phone.md) | One file for each business, what a call leaves, and [how to turn it on step by step](docs/phone-setup.md) ([español](docs/phone-setup.es.md)) |
 | [Connectors](docs/connectors.md) | Calendar, CRM, sheets, accounting, webhooks and MCP |
 | [The panel](apps/panel/README.md) · [The widget](apps/widget/README.md) | What your team sees, and the one line that goes on your website |
 | [Data model](docs/data-model.md) | The tables, how clients are kept apart, and how data is deleted |

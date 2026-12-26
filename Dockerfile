@@ -30,6 +30,8 @@ COPY packages ./packages
 COPY agents ./agents
 COPY apps ./apps
 COPY scenarios ./scenarios
+# What `new` starts the folder of a business from.
+COPY examples/phones/businesses ./examples/phones/businesses
 COPY --from=build /app/apps/widget/dist ./apps/widget/dist
 COPY --from=build /app/apps/panel/dist ./apps/panel/dist
 USER node

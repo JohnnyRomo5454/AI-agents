@@ -8,7 +8,7 @@ One server holds many businesses, and the database keeps them apart. What change
 
 | Ask | It decides |
 |---|---|
-| Where do people write or call: website, WhatsApp, Telegram, phone? | [Channels](channels.md) and [voice](voice.md) |
+| Where do people write or call: website, WhatsApp, Telegram, phone? | [Channels](channels.md), and [its phone step by step](phone-setup.md) |
 | Which 20 questions do you answer every day? | The first [evaluations](evals.md), written before the assistant |
 | Where are the answers written today? | The documents. What is not written, the assistant does not say |
 | What may it do: give a price, take a request, book? | Its tools, and who approves each one |

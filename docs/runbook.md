@@ -29,7 +29,7 @@ First, always: `docker compose ps` and `docker compose logs --since 15m server w
 
 ## DeadJobs
 
-A message, a send or a document was not done, after all its attempts. Nothing is lost: the job is kept with its reason for 30 days.
+A message, a send, a notice of a call or a document was not done, after all its attempts. Nothing is lost: the job is kept with its reason for 30 days.
 
 1. Which ones: `docker compose run --rm -e TENANT_ID=<business> server node apps/server/src/admin.ts dead-jobs`. The log has a line "Job failed for good" for each.
 2. Fix the cause: the reason says whether it is the provider, a key or the database.
@@ -37,6 +37,8 @@ A message, a send or a document was not done, after all its attempts. Nothing is
 4. A customer whose answer failed was already handed to a person: check the inbox of the panel.
 
 A document that failed is tried again from its screen in the panel.
+
+Of the [phone of a business](phone.md), the type says what it was: `phone.send` is a notice for its team, with the place in the key (often a Telegram chat that blocked the bot: `npm run phone -- notice <business>` tells); `phone.limit`, passing its calls to a person because the month reached its limit, so **its assistant goes on answering and spending**: look at it first; `phone.sheet` and `phone.crm`, where each call is kept.
 
 ## QueueBehind
 

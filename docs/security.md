@@ -23,6 +23,7 @@ The starting point: **somebody will convince the model.** No prompt avoids it fo
 | Somebody who calls from the number of another person | The number proves nothing. A visit needs two details of the booking, the tries are counted, and what fails does not say which one |
 | A model that says "they accepted" | The yes is looked for in the transcript, after the whole question. [How](voice.md#a-request-in-a-call) |
 | A request that arrives after the call | After two minutes it does nothing |
+| A caller who uses the business to write to somebody else, to fill its calendar or to spend its minutes | [What the phone resists](phone.md#what-it-resists), with [a test for each](../apps/server/test/phone-attacks.test.ts) |
 | What is said and what is written | Logs have no words and no phones |
 
 ## The doors of the server
@@ -31,6 +32,7 @@ The starting point: **somebody will convince the model.** No prompt avoids it fo
 |---|---|---|
 | Widget | Anybody on the sites of the business | A public key per agent, the list of sites, and a signed token for each visitor. A visitor has no identifier to change: they only reach their own conversation. A widget or a site that the owner removes stops at once, also for the tokens already given |
 | Webhooks | WhatsApp and Telegram | The signature or the secret of that connection, over the exact bytes |
+| The phone | Retell or Vapi, and Twilio with the answers to the texts | The signature made with the key of that business, for that moment |
 | Panel | Users of one business, with a role | A cookie that scripts cannot read, and a token against forged requests. Its pages load nothing from other sites and cannot be put inside a frame |
 | Integrations | API keys with permissions | Only a hash is saved, and they can be revoked |
 

@@ -2,7 +2,7 @@
 
 [Leer en español](README.es.md)
 
-Answers the calls of a business, books in its calendar, and leaves each call written for the team. It is the part of the business: the audio belongs to a platform such as Retell or Vapi, and [that connection is not finished](#what-is-missing-to-put-it-on-a-real-phone).
+Answers the calls of a business, books in its calendar, and leaves each call written for the team. It is the part of the business: the audio belongs to a platform such as Retell or Vapi. The server is ready to answer a number, [step by step](../../docs/phone-setup.md), and [it has not done it yet](#what-is-missing-to-put-it-on-a-real-phone).
 
 ![A page plays a call: on the left what is said, on the right the calendar with the new visit and what the code allowed](../../docs/images/receptionist-booking.png)
 
@@ -50,12 +50,10 @@ The simulator gives the same events that a platform gives: words, times, interru
 
 | Missing | Depends on |
 |---|---|
-| The route of the server that receives the calls | This repository. The [adapters of Retell and Vapi](../../docs/voice.md#retell-and-vapi) are written and pass their [contract tests](../../packages/voice/test/platforms.test.ts) with requests built by hand |
-| A first call with the real platform | An account of Retell or Vapi |
-| Storing the calls | Done and tested in [Postgres](../../packages/storage/src/calls.ts). The demo keeps them in memory |
+| A first call with the real platform | An account of Retell or Vapi. What receives it, keeps it and tells the team is [done](../../docs/phone.md), and tested with [requests built by hand](../../packages/voice/src/testing/fake-retell.ts) |
 | A real calendar | An account of Google Calendar or Cal.com. The [adapters](../../docs/connectors.md) are written and pass their contract tests against stand-ins |
 | Evals with a real model | A key and the money of the tests. The [adapters](../../docs/providers.md) are written |
-| A phone number, and passing calls to it | The provider and the phone company |
+| A phone number, and passing calls to it | The provider and the phone company. [How](../../docs/phone-setup.md#7-forward-the-phone-of-the-business) |
 | How long it takes to answer, how it hears with noise or an accent, and how the voice sounds | **Almost only the provider.** The code here answers a request in 2.5 seconds at most, or asks the caller to wait |
 | Knowing when somebody interrupts, and which words they heard | **Only the provider.** If it does not say it, the code cannot know that a question was cut |
 | Telling callers that they are recorded, and keeping the recordings | You and the provider. The law changes with the place: ask a lawyer |
@@ -96,9 +94,9 @@ In the page, "Voice on" reads the call with the voices of your browser. They are
 
 What it will need in production:
 
-1. A server with Node and a Postgres: [how to run it](../../docs/channels.md#run-it).
-2. An account of Retell or Vapi, with a number. The agent is exported from its blueprint with `npm run voice:export`: instructions, greeting and tools.
-3. Your calendar and your CRM, connected.
+1. A server with Node and a Postgres: [how to install it](../../docs/deploy.md).
+2. A file with what makes your phone, and an account of Retell with a number: [step by step](../../docs/phone-setup.md). The assistant is created from that file.
+3. Your calendar and your CRM, when you want them.
 4. The same evals with the real model, and twenty calls of people of your team, before the first customer.
 
 ## Costs
@@ -111,4 +109,4 @@ Each call pays three things: the minutes of the platform, the phone line, and th
 | Books a visit, and it is cut | 1:00 | 8 | about 29,000 | about 210 |
 | Books, corrects two mistakes and moves the visit | 2:17 | 19 | about 80,000 | about 620 |
 
-`cost = minutes × (platform + line) + tokens read × input price + tokens written × output price`, with the price pages of your providers. The tokens are the estimate of the mock model, and the length is the one of the simulator. Measure again with yours. **The cost of the voice is not recorded yet**, and the daily budget does not count it.
+`cost = minutes × (platform + line) + tokens read × input price + tokens written × output price`, with the price pages of your providers. The tokens are the estimate of the mock model, and the length is the one of the simulator. Measure again with yours. The daily budget does not count the voice: the [limit of the month](../../docs/phone.md#what-a-call-leaves) does, with what the platform says that each call cost.

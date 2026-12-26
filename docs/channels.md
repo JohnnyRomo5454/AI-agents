@@ -15,7 +15,7 @@ A channel is how a customer writes: the website, WhatsApp or Telegram. Its adapt
 
 **When a send fails.** If it surely did not arrive (no connection, too many requests), it is tried again. If nobody knows whether it arrived (a timeout, or the server stopped in the middle), it is **not** repeated: WhatsApp and Telegram have no key to recognize a repeated send. The team gets an alert to check it.
 
-**WhatsApp after 24 hours.** Free text is not allowed, so the message stays for a person and the team gets an alert. Sending approved templates is not built.
+**WhatsApp after 24 hours.** Free text is not allowed, so the message stays for a person and the team gets an alert. An answer is never turned into a template by itself.
 
 **When the channel was disconnected.** The answer is kept, marked as not sent, and the team is told.
 
@@ -24,6 +24,10 @@ A channel is how a customer writes: the website, WhatsApp or Telegram. Its adapt
 **When the answer itself fails.** If something of ours breaks, it is tried 3 times. After the last one a person is called and the customer is told, so nobody waits for an answer that will not come.
 
 **A confirmation and something else.** "Yes" followed at once by another message does what was confirmed, and the other message gets its own answer. When a person takes the conversation, what the agent was waiting to confirm is dropped: a later "yes" answers the person.
+
+## Messages that start here
+
+A channel answers who wrote first. A [`Messenger`](../packages/contracts/src/messenger.ts) starts: a notice for the team, or a text that a customer agreed to. There is one for Telegram, email (Resend), WhatsApp with an approved template, and SMS (Twilio), and all pass [one contract](../packages/channels/src/testing/messenger-contract.ts). They say apart what surely did not leave, which can be tried again, from what nobody knows. Who uses them: [the phone of a business](phone.md).
 
 ## The website (widget)
 

@@ -2,7 +2,7 @@
 
 How a call becomes a booking, and why nothing is booked that the caller did not accept. The code is in [`packages/voice`](../packages/voice), and the agent that uses it is [the receptionist](../agents/receptionist/README.md).
 
-The platform (Retell or Vapi) has the audio, the turns and the phone line. Here is what the business decides: what the caller may do, what is really done, and what is written down. There is a simulator, and an adapter for [each of the two](#retell-and-vapi) that has not talked to the real service yet.
+How to put it on the phone of a business: [the phone of a business](phone.md). The platform (Retell or Vapi) has the audio, the turns and the phone line. Here is what the business decides: what the caller may do, what is really done, and what is written down. There is a simulator, and an adapter for [each of the two](#retell-and-vapi) that has not talked to the real service yet.
 
 ## Two ways to connect a model
 
@@ -58,7 +58,7 @@ npm run demo:receptionist
 
 ## Retell and Vapi
 
-[`RetellVoice`](../packages/voice/src/platforms/retell.ts) and [`VapiVoice`](../packages/voice/src/platforms/vapi.ts) pass the same [contract](../packages/voice/src/testing/platform-contract.ts) as the fake platform. Their requests are [built by hand](../packages/voice/test/fixtures), from the official packages and from what could be read of the documentation.
+[`RetellVoice`](../packages/voice/src/platforms/retell.ts) and [`VapiVoice`](../packages/voice/src/platforms/vapi.ts) pass the same [contract](../packages/voice/src/testing/platform-contract.ts) as the fake platform. Their requests are built by hand ([Retell](../packages/voice/src/testing/fake-retell.ts), [Vapi](../packages/voice/test/fixtures/vapi.ts)), from the official packages and from what could be read of the documentation.
 
 | | Retell | Vapi |
 |---|---|---|
@@ -71,7 +71,7 @@ npm run demo:receptionist
 npm run voice:export -- --platform retell   # or vapi
 ```
 
-It writes the configuration of the Bright Home receptionist: instructions, greeting, tools and the people that a call can be passed to. Fill the `REPLACE_WITH_` values and give `--url` the address of your server. [Tests](../agents/receptionist/test/voice-config.test.ts).
+It writes the configuration of the Bright Home receptionist: instructions, greeting, tools and the people that a call can be passed to. [Tests](../agents/receptionist/test/voice-config.test.ts). For a business of yours, `npm run phone -- create` makes the assistant in Retell from [its file](phone.md#the-file).
 
 Check these with a real account before a customer calls, because the documentation that could be read does not settle them:
 
@@ -85,9 +85,8 @@ Write a [`VoicePlatform`](../packages/contracts/src/voice.ts): it verifies, turn
 
 ## What is not done
 
-- The route of the server that receives the calls of a platform.
 - A call with the real Retell or Vapi.
-- The cost of the minutes. The daily budget does not count it.
+- The daily budget does not count the minutes of a call. The [limit of the month](phone.md#what-a-call-leaves) does.
 - Calls that go out. [Why](decisions/README.md).
 - The model of the platform can say something false before anybody checks it. The record warns afterwards.
 - An emergency is seen by the code when a tool is asked for. If the model of the platform answers alone, it is not seen.

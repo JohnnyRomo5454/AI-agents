@@ -8,7 +8,7 @@ Un solo servidor atiende a muchos negocios, y la base de datos los mantiene sepa
 
 | Pregunta | Qué decide |
 |---|---|
-| ¿Por dónde te escriben o llaman: página, WhatsApp, Telegram, teléfono? | [Canales](channels.md) y [voz](voice.md) |
+| ¿Por dónde te escriben o llaman: página, WhatsApp, Telegram, teléfono? | [Canales](channels.md), y [su teléfono paso a paso](phone-setup.es.md) |
 | ¿Qué 20 preguntas contestas todos los días? | Las primeras [evaluaciones](evals.md), escritas antes que el asistente |
 | ¿Dónde están escritas hoy las respuestas? | Los documentos. Lo que no está escrito, el asistente no lo dice |
 | ¿Qué puede hacer: dar un precio, tomar un pedido, agendar? | Sus herramientas, y quién aprueba cada una |
