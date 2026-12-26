@@ -38,7 +38,7 @@ const because = (error: unknown): string => {
   return `${message} (${code})`;
 };
 
-async function ofRetell({ file, keys }: BusinessFolder, context: Context): Promise<Finding[]> {
+async function ofRetell({ id, file, keys }: BusinessFolder, context: Context): Promise<Finding[]> {
   const { say } = context;
   const { number, voiceId } = file.line;
   const api = new RetellApi({ apiKey: keyOf(keys, "RETELL_API_KEY"), ...asking(context) });
@@ -46,7 +46,7 @@ async function ofRetell({ file, keys }: BusinessFolder, context: Context): Promi
   const voice = voices.find(({ voice_id }) => voice_id === voiceId);
   const found: Finding[] = [
     voice === undefined
-      ? { state: "bad", what: "Retell", detail: say(`La llave funciona, pero line.voiceId no es una de sus voces. Míralas con: npm run phone -- voices`, `The key works, but line.voiceId is none of its voices. Look at them with: npm run phone -- voices`) }
+      ? { state: "bad", what: "Retell", detail: say(`La llave funciona, pero line.voiceId no es una de sus voces. Míralas con: npm run phone -- voices ${id}`, `The key works, but line.voiceId is none of its voices. Look at them with: npm run phone -- voices ${id}`) }
       : { state: "good", what: "Retell", detail: say(`La llave funciona. La voz es ${voice.voice_name}.`, `The key works. The voice is ${voice.voice_name}.`) },
   ];
   if (number === undefined) return [...found, { state: "careful", what: say("Número", "Number"), detail: say("line.number está vacío: el asistente se crea, pero ningún teléfono lo llama.", "line.number is empty: the assistant is created, but no phone calls it.") }];
@@ -72,7 +72,7 @@ async function ofRetell({ file, keys }: BusinessFolder, context: Context): Promi
 
 const telegramAnswer = z.object({ ok: z.boolean(), result: z.object({ username: z.string().optional(), title: z.string().optional(), first_name: z.string().optional() }).optional() });
 
-async function ofTelegram({ file, keys }: BusinessFolder, context: Context): Promise<Finding[]> {
+async function ofTelegram({ id, file, keys }: BusinessFolder, context: Context): Promise<Finding[]> {
   const { say } = context;
   const what = "Telegram";
   const ask = async (method: string) => {
@@ -84,7 +84,7 @@ async function ofTelegram({ file, keys }: BusinessFolder, context: Context): Pro
   if (bot.result === undefined) return [{ state: "bad", what, detail: say(`La llave del bot no funciona (HTTP ${bot.status}).`, `The key of the bot does not work (HTTP ${bot.status}).`) }];
   const chat = await ask(`getChat?chat_id=${encodeURIComponent(file.notices.telegram?.chatId ?? "")}`);
   const name = `@${bot.result.username ?? "?"}`;
-  if (chat.result === undefined) return [{ state: "bad", what, detail: say(`El bot ${name} no puede escribir en ese chat. Abre el bot, toca Iniciar, y busca el número con: npm run phone -- chats`, `The bot ${name} cannot write in that chat. Open the bot, press Start, and find the number with: npm run phone -- chats`) }];
+  if (chat.result === undefined) return [{ state: "bad", what, detail: say(`El bot ${name} no puede escribir en ese chat. Abre el bot, toca Iniciar, y busca el número con: npm run phone -- chats ${id}`, `The bot ${name} cannot write in that chat. Open the bot, press Start, and find the number with: npm run phone -- chats ${id}`) }];
   return [{ state: "good", what, detail: say(`${name} puede escribirle a ${chat.result.title ?? chat.result.first_name ?? "?"}.`, `${name} can write to ${chat.result.title ?? chat.result.first_name ?? "?"}.`) }];
 }
 

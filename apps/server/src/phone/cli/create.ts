@@ -83,7 +83,7 @@ export async function create(context: Context, id: string, { url: given, isDryRu
   const url = addressOf(context, given);
   const stops = [
     ...leftFromExample(file).map((place) => say(`${place}: todavía es del ejemplo`, `${place}: it is still of the example`)),
-    ...(file.line.platform === "retell" && file.line.voiceId === undefined ? [say("Falta line.voiceId. Las voces: npm run phone -- voices", "line.voiceId is missing. The voices: npm run phone -- voices")] : []),
+    ...(file.line.platform === "retell" && file.line.voiceId === undefined ? [say(`Falta line.voiceId. Las voces: npm run phone -- voices ${id}`, `line.voiceId is missing. The voices: npm run phone -- voices ${id}`)] : []),
     ...missingKeys(file, keys).map(({ name }) => say(`Falta ${name}`, `${name} is missing`)),
     ...(url === undefined ? [say("Falta PUBLIC_URL, o --url, con la dirección https de tu servidor", "PUBLIC_URL, or --url, is missing, with the https address of your server")] : []),
   ];

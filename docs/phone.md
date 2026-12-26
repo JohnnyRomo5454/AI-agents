@@ -32,7 +32,7 @@ Each thing is a job of its own: one that fails is tried again and never stops th
 
 ```
 businesses/
-  .env                     keys that all of them share, such as one account of Retell
+  .env                     keys that all of them share, such as one bot of Telegram
   my-business/
     business.json          what makes its phone
     .env                   its own keys, which count before the shared ones

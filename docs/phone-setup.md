@@ -44,17 +44,18 @@ To start with everything on: `--like limpieza-arce`. Then open `businesses/my-bu
 
 ## 3. Retell
 
-1. Create the account. It works with a balance paid before: in **Billing**, add a card and turn on **Auto recharge**, because without a balance the assistant stops answering. On the same page, **Spending limit** is the most that your whole account can spend in a month.
-2. In **Settings, API Keys**, copy the key that is marked for the webhooks. It goes in `businesses/.env`, so it works for all your customers:
+1. Create your account, and in it a workspace for this business: the selector at the top left, **Add another workspace**. Each one has [its own card, balance and invoices](https://docs.retellai.com/accounts/workspace), so each customer pays what they use, and one that stops does not stop the others.
+2. In **Settings, Workspace, Users**, invite the owner as **Admin**: only an Admin can pay. In [**Billing**](https://docs.retellai.com/accounts/billing) they add their card and turn on **Auto recharge**, because without a balance the assistant stops answering.
+3. In **Settings, API Keys**, copy the key that is marked for the webhooks. It goes in `businesses/my-business/.env`:
 
    ```
    RETELL_API_KEY=
    ```
-3. In **Phone Numbers**, buy a number of the area of the business. Write it in `line.number`, as `+16045550142`.
-4. Choose the voice:
+4. In **Phone Numbers**, buy a number of the area of the business. Write it in `line.number`, as `+16045550142`.
+5. Choose the voice:
 
    ```bash
-   docker compose run --rm phone voices
+   docker compose run --rm phone voices my-business
    ```
 
    Listen to it first in the language of the customers. Its code goes in `line.voiceId`.
@@ -67,7 +68,7 @@ To start with everything on: `--like limpieza-arce`. Then open `businesses/my-bu
 4. Find the number of the chat and put it in `notices.telegram.chatId`:
 
    ```bash
-   docker compose run --rm phone chats
+   docker compose run --rm phone chats my-business
    ```
 5. See that it arrives:
 
@@ -175,7 +176,7 @@ The keys are `WHATSAPP_ACCESS_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID`. What a cust
 "limit": { "minutesPerMonth": 300, "whenReached": { "callsGoTo": "+16045550142" } }
 ```
 
-It warns at 80 %. When it is reached, the calls go straight to that phone until the next month. If you raise it, the assistant comes back when the server starts again. The limit of Retell is another thing: it is of your whole account, and when it is reached all your customers stop at once.
+It warns at 80 %. When it is reached, the calls go straight to that phone until the next month. If you raise it, the assistant comes back when the server starts again. **Spending limit**, in Billing, is another thing: when it is reached the calls stop, and nobody answers. Put it higher than this one, as the last barrier.
 
 ## When something does not work
 

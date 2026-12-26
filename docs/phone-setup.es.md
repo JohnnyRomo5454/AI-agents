@@ -44,17 +44,18 @@ Para empezar con todo encendido: `--like limpieza-arce`. Luego abre `businesses/
 
 ## 3. Retell
 
-1. Crea la cuenta. Funciona con saldo pagado antes: en **Billing**, pon una tarjeta y enciende **Auto recharge**, porque sin saldo el asistente deja de contestar. En la misma página, **Spending limit** es el máximo de toda tu cuenta al mes.
-2. En **Settings, API Keys**, copia la llave que está marcada para los webhooks. Va en `businesses/.env`, así sirve para todos tus clientes:
+1. Crea tu cuenta y, dentro, un espacio para este negocio: el selector de arriba a la izquierda, **Add another workspace**. Cada uno tiene [su tarjeta, su saldo y sus facturas](https://docs.retellai.com/accounts/workspace): cada cliente paga lo que usa, y si uno se para, los demás siguen.
+2. En **Settings, Workspace, Users**, invita al dueño como **Admin**: solo un Admin puede pagar. En [**Billing**](https://docs.retellai.com/accounts/billing) pone su tarjeta y enciende **Auto recharge**, porque sin saldo el asistente deja de contestar.
+3. En **Settings, API Keys**, copia la llave que está marcada para los webhooks. Va en `businesses/mi-negocio/.env`:
 
    ```
    RETELL_API_KEY=
    ```
-3. En **Phone Numbers**, compra un número de la zona del negocio. Escríbelo en `line.number`, como `+16045550142`.
-4. Elige la voz:
+4. En **Phone Numbers**, compra un número de la zona del negocio. Escríbelo en `line.number`, como `+16045550142`.
+5. Elige la voz:
 
    ```bash
-   docker compose run --rm phone voices --es
+   docker compose run --rm phone voices mi-negocio --es
    ```
 
    Escúchala antes en español: no todas lo hablan bien. Su código va en `line.voiceId`.
@@ -67,7 +68,7 @@ Para empezar con todo encendido: `--like limpieza-arce`. Luego abre `businesses/
 4. Busca su número y ponlo en `notices.telegram.chatId`:
 
    ```bash
-   docker compose run --rm phone chats --es
+   docker compose run --rm phone chats mi-negocio --es
    ```
 5. Prueba que llegue:
 
@@ -175,7 +176,7 @@ Las llaves son `WHATSAPP_ACCESS_TOKEN` y `WHATSAPP_PHONE_NUMBER_ID`. Lo que un c
 "limit": { "minutesPerMonth": 300, "whenReached": { "callsGoTo": "+16045550142" } }
 ```
 
-Avisa al 80 %. Al llegar, las llamadas van directo a ese teléfono hasta el mes siguiente. Si lo subes, el asistente vuelve al reiniciar. El límite de Retell es otra cosa: es de toda tu cuenta, y al llegar se paran todos tus clientes a la vez.
+Avisa al 80 %. Al llegar, las llamadas van directo a ese teléfono hasta el mes siguiente. Si lo subes, el asistente vuelve al reiniciar. **Spending limit**, en Billing, es otra cosa: al llegar se paran las llamadas y nadie contesta. Ponlo más alto que este, como última barrera.
 
 ## Cuando algo no va
 

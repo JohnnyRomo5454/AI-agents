@@ -1,7 +1,7 @@
 /**
  * The folder of the businesses:
  *
- *   .env                     keys that all of them share: one account of Retell for everybody
+ *   .env                     keys that all of them share, such as one bot of Telegram
  *   <id>/business.json       what makes its phone
  *   <id>/.env                its own keys, which count before the shared ones
  *   <id>/google.json         the service account of Google, when it uses a calendar or a sheet
