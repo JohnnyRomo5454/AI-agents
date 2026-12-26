@@ -21,7 +21,7 @@ import { example } from "./phone-world.ts";
 vi.setConfig({ testTimeout: 60_000 });
 
 const NOW = "2026-07-20T17:00:00.000Z";
-const NUMBER = "+16047770150";
+const NUMBER = "+16045550250";
 const CHAT = "987654321";
 const SHEET = "1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789";
 const CALENDAR = "visits@group.calendar.google.com";
@@ -30,9 +30,9 @@ const answer = (status: number, body: unknown): Response => new Response(JSON.st
 /** Of a business that is real in everything but its accounts. */
 const own = (id: string): WrittenBusiness => {
   const text = JSON.stringify(example(id))
-    .replaceAll(/\+1604555(\d{4})/g, "+1604777$1")
+    .replaceAll(/\+160455501(\d{2})/g, "+160455502$1")
     .replaceAll("100000002", CHAT)
-    .replaceAll("limpieza-arce.test", "limpieza-arce.ca")
+    .replaceAll("limpieza-arce.test", "limpieza-arce.example")
     .replaceAll("limpieza-arce@group.calendar.test", CALENDAR)
     .replaceAll("1demo-sheet-of-limpieza-arce-00000", SHEET)
     .replaceAll("REPLACE_WITH_VOICE_ID", "fake-Lucia");
@@ -45,11 +45,11 @@ async function commands({ business = own("limpieza-arce"), keys = {}, env = {} }
   const clock = new ManualClock(NOW);
   const [telegram, resend, twilio] = [new FakeTelegram(), new FakeResend(), new FakeTwilio()];
   const retell = new FakeRetell({ numbers: [NUMBER] });
-  const robot = fakeServiceAccount(clock, "calls@ioni.iam.gserviceaccount.com");
+  const robot = fakeServiceAccount(clock, "calls@demo-project.iam.gserviceaccount.com");
   const google = fakeGoogleCalendar({ [CALENDAR]: "robot-1" });
   const sheets = fakeSheets(SHEET, "robot-1");
   sheets.grid("Llamadas");
-  const state = { chats: [CHAT], domains: "verified", isHealthy: true, texts: "https://calls.ioni.ca/v1/texts/arce" };
+  const state = { chats: [CHAT], domains: "verified", isHealthy: true, texts: "https://calls.example.com/v1/texts/arce" };
   const telegramApi = async (url: string, init: { body?: string }): Promise<Response> => {
     const { pathname, searchParams } = new URL(url);
     if (!pathname.startsWith(`/bot${telegram.botToken}/`)) return answer(401, { ok: false });
@@ -62,12 +62,12 @@ async function commands({ business = own("limpieza-arce"), keys = {}, env = {} }
   const outside = byHost({
     "api.retellai.com": retell.fetch,
     "api.telegram.org": telegramApi,
-    "api.resend.com": async (url, init) => (url.endsWith("/domains") ? (state.domains === "restricted" ? answer(401, { name: "restricted_api_key" }) : answer(200, { data: [{ name: "limpieza-arce.ca", status: state.domains }] })) : resend.fetch(url, init)),
-    "api.twilio.com": async (url, init) => (url.includes("IncomingPhoneNumbers") ? answer(200, { incoming_phone_numbers: [{ phone_number: "+16047770151", sms_url: state.texts, capabilities: { sms: true } }] }) : twilio.fetch(url, init)),
+    "api.resend.com": async (url, init) => (url.endsWith("/domains") ? (state.domains === "restricted" ? answer(401, { name: "restricted_api_key" }) : answer(200, { data: [{ name: "limpieza-arce.example", status: state.domains }] })) : resend.fetch(url, init)),
+    "api.twilio.com": async (url, init) => (url.includes("IncomingPhoneNumbers") ? answer(200, { incoming_phone_numbers: [{ phone_number: "+16045550251", sms_url: state.texts, capabilities: { sms: true } }] }) : twilio.fetch(url, init)),
     "oauth2.googleapis.com": robot.fetch,
     "www.googleapis.com": google.fetch,
     "sheets.googleapis.com": sheets.fetch,
-    "calls.ioni.ca": async () => answer(state.isHealthy ? 200 : 502, {}),
+    "calls.example.com": async () => answer(state.isHealthy ? 200 : 502, {}),
   });
   for (let index = 2; index < 20; index++) {
     sheets.tokens.add(`robot-${index}`);
@@ -77,7 +77,7 @@ async function commands({ business = own("limpieza-arce"), keys = {}, env = {} }
   await writeFile(join(folder, ".env"), Object.entries(all).map(([name, value]) => `${name}=${value}`).join("\n"));
   await writeFile(join(folder, "google.json"), robot.file);
   const printed: string[] = [];
-  const base = { print: (line = "") => void printed.push(line), env: { PUBLIC_URL: "https://calls.ioni.ca", LANG: "es_CA.UTF-8", ...env }, now: () => clock.now(), fetch: outside as typeof fetch };
+  const base = { print: (line = "") => void printed.push(line), env: { PUBLIC_URL: "https://calls.example.com", LANG: "es_CA.UTF-8", ...env }, now: () => clock.now(), fetch: outside as typeof fetch };
   const phone = async (...args: string[]): Promise<{ code: number; text: string }> => {
     printed.length = 0;
     const code = await run([...args, "--folder", folder], base);
@@ -127,7 +127,7 @@ describe("check", () => {
     const { code, text } = await phone("check", "arce");
     expect(text).not.toContain("[falta]");
     expect(code).toBe(0);
-    for (const line of ["Retell: La llave funciona. La voz es Lucia.", "Número: Está en la cuenta, y todavía no tiene asistente.", "Telegram: @arce_calls_bot puede escribirle a Marta.", "Correo: La llave funciona, y limpieza-arce.ca está verificado.", 'horas libres para "Limpieza estándar" en dos semanas', 'Hoja: Se puede leer, y tiene la pestaña "Llamadas"', "A2P 10DLC", "Servidor: https://calls.ioni.ca contesta."]) expect(text).toContain(line);
+    for (const line of ["Retell: La llave funciona. La voz es Lucia.", "Número: Está en la cuenta, y todavía no tiene asistente.", "Telegram: @arce_calls_bot puede escribirle a Marta.", "Correo: La llave funciona, y limpieza-arce.example está verificado.", 'horas libres para "Limpieza estándar" en dos semanas', 'Hoja: Se puede leer, y tiene la pestaña "Llamadas"', "A2P 10DLC", "Servidor: https://calls.example.com contesta."]) expect(text).toContain(line);
     // It only looks.
     expect(retell.requests.map(({ method }) => method)).toEqual(["GET", "GET"]);
     expect([telegram.sent, resend.sent, sheets.grid("Llamadas")]).toEqual([[], [], []]);
@@ -135,13 +135,13 @@ describe("check", () => {
 
   it("says what is wrong with each account, and goes on with the others", async () => {
     const business = own("limpieza-arce");
-    const { phone, state, google, sheets, robot } = await commands({ business: { ...business, line: { ...business.line, number: "+16047770199", voiceId: "nobody" } } });
+    const { phone, state, google, sheets, robot } = await commands({ business: { ...business, line: { ...business.line, number: "+16045550299", voiceId: "nobody" } } });
     Object.assign(state, { chats: [], domains: "pending", isHealthy: false, texts: "" });
     google.tokens.get(CALENDAR)?.clear();
     sheets.tokens.clear();
     const { code, text } = await phone("check", "arce");
     expect(code).toBe(1);
-    for (const line of ["line.voiceId no es una de sus voces", "+16047770199 no está en esa cuenta de Retell", "no puede escribir en ese chat", "limpieza-arce.ca no está verificado", `Comparte el calendario con ${robot.email}`, `Comparte la hoja con ${robot.email} como editor`, "contesta con un error (HTTP 502)", "A message comes in"]) expect(text).toContain(line);
+    for (const line of ["line.voiceId no es una de sus voces", "+16045550299 no está en esa cuenta de Retell", "no puede escribir en ese chat", "limpieza-arce.example no está verificado", `Comparte el calendario con ${robot.email}`, `Comparte la hoja con ${robot.email} como editor`, "contesta con un error (HTTP 502)", "A message comes in"]) expect(text).toContain(line);
   });
 
   it("explains where a missing key is, and shows no key", async () => {
@@ -171,16 +171,16 @@ describe("create", () => {
     const { code, text } = await phone("create", "arce");
     expect(code).toBe(0);
     expect(text).toContain(`${NUMBER} ya lo contesta el asistente.`);
-    expect(text).toContain("https://calls.ioni.ca/v1/texts/arce");
+    expect(text).toContain("https://calls.example.com/v1/texts/arce");
     const { agentId } = made(folder);
     const { agent, llm } = retell.agent(agentId) ?? {};
-    expect(agent).toMatchObject({ agent_name: "Limpieza Arce", voice_id: "fake-Lucia", language: ["es-419", "en-US"], timezone: "America/Vancouver", max_call_duration_ms: 600_000, is_published: true, webhook_url: "https://calls.ioni.ca/v1/voice/retell/arce" });
+    expect(agent).toMatchObject({ agent_name: "Limpieza Arce", voice_id: "fake-Lucia", language: ["es-419", "en-US"], timezone: "America/Vancouver", max_call_duration_ms: 600_000, is_published: true, webhook_url: "https://calls.example.com/v1/voice/retell/arce" });
     expect(llm).toMatchObject({ is_published: true, start_speaker: "agent", begin_message: expect.stringContaining("Soy el asistente de IA. Esta llamada se graba.") as string });
     const tools = llm?.general_tools as { name: string; type: string; parameters?: { properties: Record<string, { description?: string }> } }[];
     // Its team reads Spanish: an owner who does not read English gets what an English caller said.
     expect(tools.find(({ name }) => name === "take_message")?.parameters?.properties.about?.description).toContain("in Spanish even if they speak another language");
     expect(tools.map(({ name }) => name)).toEqual(["find_times", "book_visit", "check_visit", "change_visit", "cancel_visit", "take_message", "report_emergency", "end_call", "confirm_action", "request_human", "transfer_to_team", "transfer_to_on_duty", "hang_up"]);
-    expect(retell.numbers.get(NUMBER)).toMatchObject({ nickname: "Limpieza Arce", inbound_agents: [{ agent_id: agentId, agent_version: "latest_published", weight: 1 }], inbound_webhook_url: "https://calls.ioni.ca/v1/voice/retell/arce/incoming", fallback_number: "+16047770100" });
+    expect(retell.numbers.get(NUMBER)).toMatchObject({ nickname: "Limpieza Arce", inbound_agents: [{ agent_id: agentId, agent_version: "latest_published", weight: 1 }], inbound_webhook_url: "https://calls.example.com/v1/voice/retell/arce/incoming", fallback_number: "+16045550200" });
     expect((await phone("check", "arce")).text).toContain("Está en la cuenta y tiene un asistente.");
   });
 
@@ -220,7 +220,7 @@ describe("create", () => {
   });
 
   it("stops when something is missing, and shows everything with --dry-run without any account", async () => {
-    const { phone, retell, write } = await commands({ env: { PUBLIC_URL: "http://calls.ioni.ca" }, keys: { RETELL_API_KEY: "" } });
+    const { phone, retell, write } = await commands({ env: { PUBLIC_URL: "http://calls.example.com" }, keys: { RETELL_API_KEY: "" } });
     const stopped = await phone("create", "arce");
     expect([stopped.code, stopped.text]).toEqual([1, "Todavía no se puede:\n  - Falta RETELL_API_KEY\n  - Falta PUBLIC_URL, o --url, con la dirección https de tu servidor"]);
     await write("arce", example("limpieza-arce"));
@@ -238,7 +238,7 @@ describe("create", () => {
     await writeFile(join(folder, "arce/.env"), "VAPI_SECRET=a-long-one");
     expect(await phone("create", "arce")).toMatchObject({ code: 0, text: expect.stringContaining("En Vapi el asistente se crea a mano") as string });
     const file = readFileSync(join(folder, "arce/vapi.json"), "utf8");
-    expect(file).toContain("https://calls.ioni.ca/v1/voice/vapi/arce");
+    expect(file).toContain("https://calls.example.com/v1/voice/vapi/arce");
     expect(file).not.toContain("a-long-one");
   });
 });
@@ -254,7 +254,7 @@ describe("the small ones", () => {
     const { phone, clock, telegram, resend } = await commands();
     expect(await phone("notice", "arce")).toMatchObject({ code: 0 });
     expect(telegram.sent[0]?.text).toContain("Aviso de prueba");
-    expect(resend.emails).toMatchObject([{ to: "dueno@limpieza-arce.ca", subject: "Aviso de prueba - Limpieza Arce" }]);
+    expect(resend.emails).toMatchObject([{ to: "dueno@limpieza-arce.example", subject: "Aviso de prueba - Limpieza Arce" }]);
     clock.advance(1000);
     telegram.failNext({ status: 403, body: { ok: false } });
     const failed = await phone("notice", "arce");
@@ -304,7 +304,7 @@ describe("try", () => {
       "Sí, está libre. ¿A nombre de quién, qué teléfono y qué dirección? ¿Te mandamos un recordatorio?",
       {
         tool: "book_visit",
-        input: () => ({ service: "Limpieza profunda", startsAt, name: "Laura Gómez", phone: "604 777 0142", address: "15 Alder Street", mayText: true }),
+        input: () => ({ service: "Limpieza profunda", startsAt, name: "Laura Gómez", phone: "604 555 0242", address: "15 Alder Street", mayText: true }),
       },
       // It reads the question that the tool gave it.
       "",
@@ -322,7 +322,7 @@ describe("try", () => {
         else yield event;
       }
     };
-    const lines = ["Hola, quiero una limpieza profunda el viernes a las dos.", "Laura Gómez, 604 777 0142, 15 Alder Street. Sí, mándame el mensaje.", "Sí"];
+    const lines = ["Hola, quiero una limpieza profunda el viernes a las dos.", "Laura Gómez, 604 555 0242, 15 Alder Street. Sí, mándame el mensaje.", "Sí"];
     const printed: string[] = [];
     const context: Context = { ...base, folder, language: "es", say: (es) => es, print: (line = "") => void printed.push(line), ask: async () => lines.shift() };
     expect(await converse(rehearsal, model, context)).toBe("agent");
@@ -335,8 +335,8 @@ describe("try", () => {
     showWritten(context, rehearsal.written, "America/Vancouver");
     const text = printed.join("\n");
     expect(text).toContain("Telegram, 987654321, lunes 20 de julio a las 10:00 a. m.\n  Nueva visita");
-    expect(text).toContain("Mensaje de texto, +16047770142, jueves 23 de julio a las 2:00 p. m.\n  Hola, Laura. Te recordamos tu visita");
-    expect(text).toContain("Mensaje de texto, +16047770142, sábado 25 de julio a las 9:00 a. m.\n  Hola, Laura. Gracias por elegir a Limpieza Arce.");
+    expect(text).toContain("Mensaje de texto, +16045550242, jueves 23 de julio a las 2:00 p. m.\n  Hola, Laura. Te recordamos tu visita");
+    expect(text).toContain("Mensaje de texto, +16045550242, sábado 25 de julio a las 9:00 a. m.\n  Hola, Laura. Gracias por elegir a Limpieza Arce.");
     expect(rehearsal.rows).toMatchObject([{ Nombre: "Laura Gómez", Resultado: "Nueva visita" }]);
   });
 

@@ -22,7 +22,7 @@ export const HOUR = 60 * MINUTE;
 export const DAY = 24 * HOUR;
 /** Monday, July 20, at 10:00 in Vancouver. */
 export const NOW = "2026-07-20T17:00:00.000Z";
-export const PUBLIC_URL = "https://calls.ioni.test";
+export const PUBLIC_URL = "https://calls.arce.test";
 export const LAURA = "+16045550142";
 
 const EXAMPLES = join(import.meta.dirname, "../../../examples/phones/businesses");
@@ -43,7 +43,7 @@ export async function createPhoneWorld({ businesses = Object.fromEntries(["limpi
   const [telegram, resend, twilio, whatsapp] = [new FakeTelegram(), new FakeResend(), new FakeTwilio(), new FakeWhatsApp()];
   const numbers = Object.values(businesses).flatMap(({ line }) => line.number ?? []);
   const retell = new FakeRetell({ numbers });
-  const robot = fakeServiceAccount(clock, "calls@ioni.iam.gserviceaccount.test");
+  const robot = fakeServiceAccount(clock, "calls@demo-project.iam.gserviceaccount.test");
   const calendars = Object.values(businesses).flatMap(({ visits }) => (visits === undefined || visits.calendar === "cal" ? [] : [visits.calendar.google]));
   const google = fakeGoogleCalendar(Object.fromEntries(calendars.map((id) => [id, "robot-1"])));
   const sheetId = Object.values(businesses).find(({ sheet }) => sheet !== undefined)?.sheet?.id ?? "none";
