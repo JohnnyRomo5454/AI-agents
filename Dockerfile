@@ -3,7 +3,7 @@
 #
 # Behind a proxy with its own certificate: docker build --secret id=ca,src=company-ca.crt .
 
-FROM node:22-bookworm-slim AS base
+FROM node:26-bookworm-slim AS base
 WORKDIR /app
 
 # Only the manifests, so that the dependencies are installed again only when they change.
