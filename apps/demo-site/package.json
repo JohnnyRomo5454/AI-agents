@@ -18,7 +18,7 @@
     "@fontsource-variable/figtree": "^5.3.0",
     "@hono/node-server": "^2.1.13",
     "axe-core": "^4.10.3",
-    "hono": "^4.13.28",
+    "hono": "^5.0.5",
     "playwright": "1.63.0"
   }
 }
