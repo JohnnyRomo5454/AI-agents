@@ -33,4 +33,10 @@ describe("variables that a server has for other things", () => {
   it.each(["DATABSE_URL", "DATABASE_URI", "SERVER_SECRE", "ANTHROPIC_APIKEYS", "WORKER_CONCURENCY"])("still refuses %s", (name) => {
     expect(() => readConfig({ [name]: "something" })).toThrow(/written wrong/);
   });
+
+  it("answers no phone when it says no, although the folder is there", () => {
+    expect(readConfig({ BUSINESSES_DIR: "/app/businesses", ANSWER_PHONES: "no" }).BUSINESSES_DIR).toBeUndefined();
+    expect(readConfig({ BUSINESSES_DIR: "/app/businesses", ANSWER_PHONES: "yes" }).BUSINESSES_DIR).toBe("/app/businesses");
+    expect(() => readConfig({ ANSWER_PHONES: "maybe" })).toThrow("ANSWER_PHONES");
+  });
 });

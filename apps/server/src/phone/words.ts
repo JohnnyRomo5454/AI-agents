@@ -1,6 +1,6 @@
 /** What the phone of a business writes: to its team, and to the customers who may be written to. In English and in Spanish. */
 import type { CallRecord, CallReport, CallResult, Language, TextMessage } from "@ai-agents/contracts";
-import { addDays, cleanText, toLocal, writtenDate, writtenMoment, writtenPhone, type LocalDate } from "@ai-agents/core";
+import { addDays, cleanText, readFigures, sameFigure, toLocal, writtenDate, writtenMoment, writtenPhone, type LocalDate } from "@ai-agents/core";
 import type { CallFacts } from "@ai-agents/voice";
 
 /** One thing that the team should know. The title, who and when, what, and what is next are also the four values of the template of WhatsApp. */
@@ -41,6 +41,7 @@ const WORDS = {
     nothingDone: "Nothing was done.",
     next: "To do",
     said: "They said",
+    corrected: (phone: string) => `(Later they corrected it: ${phone})`,
     careful: "Careful",
     correction: "Correction",
     urgent: "Urgent",
@@ -56,6 +57,7 @@ const WORDS = {
     nothingDone: "No se hizo nada.",
     next: "Qué falta",
     said: "Dijo",
+    corrected: (phone: string) => `(Después lo corrigió: ${phone})`,
     careful: "Ojo",
     correction: "Corrección",
     urgent: "Urgente",
@@ -99,8 +101,10 @@ export function callNotice(call: CallRecord, { report, contact, isUrgent }: Pick
   const moment = writtenMoment(toLocal(call.startedAt, timeZone), language);
   const who = [...(contact.name === undefined ? [] : [clean(contact.name)]), phones, ...(email === undefined ? [] : [email])].join(", ");
   const title = [...(isCorrection ? [words.correction] : []), ...(isUrgent && report.result !== "emergency" ? [words.urgent] : []), TITLES[report.result][language]].join(". ");
+  // The first thing that they said can have the phone that they corrected after.
+  const isOther = phone !== undefined && readFigures(report.reason).figures.some((figure) => figure.kind === "phone" && !sameFigure(figure, { kind: "phone", values: [(contact.phone ?? "").replace(/\D/g, "")], text: "", at: 0 }));
   const more = [
-    ...(report.reason === "" ? [] : [`${words.said}: "${clean(report.reason)}"`]),
+    ...(report.reason === "" ? [] : [`${words.said}: "${clean(report.reason)}"${isOther ? ` ${words.corrected(phone)}` : ""}`]),
     ...(report.warnings.length === 0 ? [] : [`${words.careful}: ${report.warnings.map(clean).join(" ")}`]),
   ].join("\n\n");
   return {
@@ -118,6 +122,20 @@ export function toMessage({ title, who, when, what, long = what, next, more }: N
   const words = WORDS[language];
   const text = [title, when === undefined ? who : `${who}\n${when}`, long, ...(next === words.nothingToDo ? [] : [`${words.next}: ${next}`]), ...(more === undefined ? [] : [more])].join("\n\n");
   return { subject: `${title} - ${business}`, text, values: [title, when === undefined ? who : `${sentence(who)} ${when}`, what, next] };
+}
+
+/** Nobody knows whether the first try arrived: with this, whoever gets two does not call the customer twice. */
+export function maybeRepeated<T extends { text: string; values?: string[] | undefined }>(message: T, language: Language): T {
+  const mark = language === "es" ? "Posible repetido" : "Maybe repeated";
+  const [title, ...rest] = message.values ?? [];
+  return { ...message, text: `${mark}. ${message.text}`, ...(title === undefined ? {} : { values: [`${mark}. ${title}`, ...rest] }) };
+}
+
+/** For the other places of the team, when one of them stopped getting the notices. */
+export function undeliveredNotice(place: string, language: Language): Notice {
+  return language === "es"
+    ? { title: "Un aviso no llegó", who: WORDS.es.assistant, what: `No se pudo entregar un aviso por ${place}. El mismo aviso se mandó también aquí.`, next: "Revisa ese destino: hasta que funcione, los avisos solo llegan aquí." }
+    : { title: "A notice did not arrive", who: WORDS.en.assistant, what: `A notice could not be delivered by ${place}. The same notice was also sent here.`, next: "Look at that place: until it works, the notices only arrive here." };
 }
 
 // ---------------------------------------------------------------- how much it was used

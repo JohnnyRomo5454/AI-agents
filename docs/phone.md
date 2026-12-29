@@ -54,7 +54,7 @@ Three examples to start from: [only messages](../examples/phones/businesses/pint
 | `isRecorded` | Whether the calls are recorded. Then it says so before anything else |
 | `knows` | What it can answer, one thing each. What is not here, it says that it does not know |
 | `rules`, `tone` | What it must do in this business, and how it speaks |
-| `line` | The number that it answers, the voice, minutes for each call, calls in an hour from the same phone, and blocked numbers |
+| `line` | The number that it answers, the voice, the model, minutes for each call, calls in an hour from the same phone, and blocked numbers |
 | `team` | The phone of whoever takes a call, in which hours, closed days, and `onDuty` for what cannot wait |
 | `notices` | `telegram`, `email` and `whatsapp`, one or several. `of`: `every_call`, or only `important_calls` |
 | `limit` | Minutes for the month, and `whenReached`: `"keep_answering"`, or `{ "callsGoTo": "+1..." }` |
@@ -91,12 +91,12 @@ After changing the file: `check`, `create`, and start the server again. `create`
 - **Passing a call:** only to the phones of the file. The model cannot write a number.
 - **Orders for the team:** what a stranger says arrives between quotes, in one paragraph, and an address of the web cannot be opened. In the sheet, a formula is text.
 - **Texts to strangers:** only the first name goes in them, never what somebody says, and only to phones of the country of the business. 200 a day at most, and never from nine at night to eight in the morning.
-- **Spending the minutes of a business:** a call has a longest time, a number has calls for each hour, and the month has a limit.
+- **Spending the minutes of a business:** a call has a longest time, a number has calls for each hour, and the month has a limit that also counts the calls that are going on.
 - **The doors:** each request is signed for that moment. The same one twice is one.
 
 ## Who is told when something fails
 
-The team is told of its calls. Whoever runs the server is told of what failed for good, by Telegram, with `OPERATOR_TELEGRAM_BOT_TOKEN` and `OPERATOR_TELEGRAM_CHAT_ID`. Without them, it is only in the log ([runbook](runbook.md)).
+The team is told of its calls, also of who asked for something and hung up before leaving a message. When a place stops getting the notices, the other places are told. Whoever runs the server is told of what failed for good, by Telegram, with `OPERATOR_TELEGRAM_BOT_TOKEN` and `OPERATOR_TELEGRAM_CHAT_ID`. Without them, it is only in the log ([runbook](runbook.md)).
 
 ## To check with a real account
 

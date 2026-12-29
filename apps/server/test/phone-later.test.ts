@@ -224,7 +224,7 @@ describe("the limit of the month", () => {
     await talk(world, 5);
     await world.pass(DAY);
     expect(notices(world)).toHaveLength(3);
-    expect(world.retell.requests.filter(({ method }) => method === "PATCH")).toHaveLength(2);
+    expect(world.retell.requests.filter(({ method }) => method === "PATCH")).toHaveLength(3);
   });
 
   it("goes on answering when the business prefers it, and counts what the platform says that each call cost", async () => {
@@ -235,9 +235,35 @@ describe("the limit of the month", () => {
     expect(world.retell.requests).toEqual([]);
   });
 
+  it("passes the next calls while the ones that spend the last minutes are still going on", async () => {
+    const world = await createPhoneWorld({ businesses: quiet({ limit: { minutesPerMonth: 10, whenReached: { callsGoTo: "+16045550101" } } }) });
+    const start = (callId: string) => world.deliver("limpieza-arce")(world.retell.webhook({ type: "call_started", callId, from: LAURA, to: LINE, at: world.clock.now().toISOString() }, world.clock.now()));
+    await Promise.all([start("one"), start("two"), start("three")]);
+    for (let minute = 0; minute < 3; minute++) await world.pass(MINUTE);
+    expect(fallback(world)).toBeNull();
+    for (let minute = 0; minute < 2; minute++) await world.pass(MINUTE);
+    // Three calls, more than three minutes each, and none has ended.
+    expect(fallback(world)).toBe("+16045550101");
+  });
+
+  it("puts the platform as it should be when the server starts, also when its database forgot it", async () => {
+    const files = quiet({ limit: { minutesPerMonth: 10, whenReached: { callsGoTo: "+16045550101" } } });
+    const world = await createPhoneWorld({ businesses: files });
+    // A copy of before the limit was restored: the platform still passes the calls.
+    await world.runtime.phones?.lineOf("limpieza-arce")?.passCallsTo?.("+16045550101");
+    expect(fallback(world)).toBe("+16045550101");
+    const { runtime, createWorker } = world.create(files);
+    await runtime.phones?.prepare();
+    await createWorker({}).runDue();
+    expect(fallback(world)).toBeNull();
+    expect(notices(world)).toEqual([]);
+  });
+
   it("does not say that the calls are passed until they are, and tries again", async () => {
     const world = await createPhoneWorld({ businesses: quiet({ limit: { minutesPerMonth: 10, whenReached: { callsGoTo: "+16045550101" } } }) });
-    world.retell.failNext(500, 500);
+    // The start of the server looked at the platform.
+    await world.pass(0);
+    world.retell.failNext(500, 500, 500);
     await talk(world, 11);
     await world.pass(0);
     expect([fallback(world), notices(world)]).toEqual([null, []]);

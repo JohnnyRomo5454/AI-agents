@@ -10,6 +10,7 @@ import { RetellApi } from "../retell-api.ts";
 import { addressOf, asking, type Context } from "./context.ts";
 import { whereIs } from "./help.ts";
 import { withLine } from "./here.ts";
+import { problemIn } from "./problems.ts";
 
 export type State = "good" | "bad" | "careful" | "unknown";
 export interface Finding {
@@ -46,7 +47,7 @@ async function ofRetell({ id, file, keys }: BusinessFolder, context: Context): P
   const voice = voices.find(({ voice_id }) => voice_id === voiceId);
   const found: Finding[] = [
     voice === undefined
-      ? { state: "bad", what: "Retell", detail: say(`La llave funciona, pero line.voiceId no es una de sus voces. Míralas con: npm run phone -- voices ${id}`, `The key works, but line.voiceId is none of its voices. Look at them with: npm run phone -- voices ${id}`) }
+      ? { state: "bad", what: "Retell", detail: say(`La llave funciona, pero line.voiceId no es una de sus voces. Míralas con: npm run phone -- voices ${id} --es`, `The key works, but line.voiceId is none of its voices. Look at them with: npm run phone -- voices ${id}`) }
       : { state: "good", what: "Retell", detail: say(`La llave funciona. La voz es ${voice.voice_name}.`, `The key works. The voice is ${voice.voice_name}.`) },
   ];
   if (number === undefined) return [...found, { state: "careful", what: say("Número", "Number"), detail: say("line.number está vacío: el asistente se crea, pero ningún teléfono lo llama.", "line.number is empty: the assistant is created, but no phone calls it.") }];
@@ -61,7 +62,7 @@ async function ofRetell({ id, file, keys }: BusinessFolder, context: Context): P
           ? say("Sus llamadas van directo a una persona, no al asistente. Pasa cuando se llegó al límite del mes.", "Its calls go straight to a person, not to the assistant. It happens when the limit of the month was reached.")
           : isOn
             ? say("Está en la cuenta y tiene un asistente.", "It is in the account and it has an assistant.")
-            : say("Está en la cuenta, y todavía no tiene asistente. Lo pone: npm run phone -- create", "It is in the account, and it has no assistant yet. This puts it: npm run phone -- create"),
+            : say("Está en la cuenta, y todavía no tiene asistente. Lo pone: npm run phone -- create --es", "It is in the account, and it has no assistant yet. This puts it: npm run phone -- create"),
     });
   } catch (error) {
     const isMissing = error instanceof AppError && error.code === "not_found";
@@ -84,7 +85,7 @@ async function ofTelegram({ id, file, keys }: BusinessFolder, context: Context):
   if (bot.result === undefined) return [{ state: "bad", what, detail: say(`La llave del bot no funciona (HTTP ${bot.status}).`, `The key of the bot does not work (HTTP ${bot.status}).`) }];
   const chat = await ask(`getChat?chat_id=${encodeURIComponent(file.notices.telegram?.chatId ?? "")}`);
   const name = `@${bot.result.username ?? "?"}`;
-  if (chat.result === undefined) return [{ state: "bad", what, detail: say(`El bot ${name} no puede escribir en ese chat. Abre el bot, toca Iniciar, y busca el número con: npm run phone -- chats ${id}`, `The bot ${name} cannot write in that chat. Open the bot, press Start, and find the number with: npm run phone -- chats ${id}`) }];
+  if (chat.result === undefined) return [{ state: "bad", what, detail: say(`El bot ${name} no puede escribir en ese chat. Abre el bot, toca Iniciar, y busca el número con: npm run phone -- chats ${id} --es`, `The bot ${name} cannot write in that chat. Open the bot, press Start, and find the number with: npm run phone -- chats ${id}`) }];
   return [{ state: "good", what, detail: say(`${name} puede escribirle a ${chat.result.title ?? chat.result.first_name ?? "?"}.`, `${name} can write to ${chat.result.title ?? chat.result.first_name ?? "?"}.`) }];
 }
 
@@ -101,7 +102,7 @@ async function ofResend({ file, keys }: BusinessFolder, context: Context): Promi
     return [{ state: "bad", what, detail: say(`La llave funciona, pero ${domain} no está verificado en Resend: solo llegarían correos a ti.`, `The key works, but ${domain} is not verified in Resend: emails would only reach you.`) }];
   }
   const { name } = z.object({ name: z.string().default("") }).catch({ name: "" }).parse(body);
-  if (name === "restricted_api_key") return [{ state: "unknown", what, detail: say("La llave funciona, y solo sirve para enviar. Si el dominio está listo se sabe enviando uno: npm run phone -- notice", "The key works, and it can only send. Whether the domain is ready is known by sending one: npm run phone -- notice") }];
+  if (name === "restricted_api_key") return [{ state: "unknown", what, detail: say("La llave funciona, y solo sirve para enviar. Si el dominio está listo se sabe enviando uno: npm run phone -- notice --es", "The key works, and it can only send. Whether the domain is ready is known by sending one: npm run phone -- notice") }];
   return [{ state: "bad", what, detail: say("Resend no acepta la llave.", "Resend does not take the key.") }];
 }
 
@@ -193,7 +194,7 @@ const accountsOf = ({ line, notices, texts }: BusinessFile, business: BusinessFo
     ...(notices.email === undefined ? [] : [() => ofResend(business, context)]),
     ...(notices.whatsapp === undefined && !(texts !== undefined && "whatsapp" in texts.by)
       ? []
-      : [async (): Promise<Finding[]> => [{ state: "unknown", what: "WhatsApp", detail: say("Si la plantilla está aprobada se sabe enviando un aviso: npm run phone -- notice", "Whether the template is approved is known by sending a notice: npm run phone -- notice") }]]),
+      : [async (): Promise<Finding[]> => [{ state: "unknown", what: "WhatsApp", detail: say("Si la plantilla está aprobada se sabe enviando un aviso: npm run phone -- notice --es", "Whether the template is approved is known by sending a notice: npm run phone -- notice") }]]),
     ...(texts !== undefined && "sms" in texts.by ? [() => ofTwilio(business, context, url)] : []),
     () => ofGoogle(business, context),
   ];
@@ -204,7 +205,7 @@ export async function findingsOf(context: Context, id: string, givenUrl?: string
   const { folder, say } = context;
   const inspected = await inspectBusiness(folder, id);
   const file = say("Archivo", "File");
-  if ("problems" in inspected) return { findings: inspected.problems.map((detail) => ({ state: "bad", what: file, detail })) };
+  if ("problems" in inspected) return { findings: inspected.problems.map((problem) => ({ state: "bad", what: file, detail: problemIn(context, problem) })) };
   const { business } = inspected;
   const left = leftFromExample(business.file);
   const missing = missingKeys(business.file, business.keys);
@@ -213,6 +214,9 @@ export async function findingsOf(context: Context, id: string, givenUrl?: string
     left.length === 0
       ? { state: "good", what: file, detail: say("Está bien escrito.", "It is well written.") }
       : { state: "bad", what: file, detail: say(`Todavía tiene datos del ejemplo: ${left.join(", ")}.`, `It still has data of the example: ${left.join(", ")}.`) },
+    ...(Object.values(business.file.team.hours).some((ranges) => (ranges ?? []).length > 0)
+      ? []
+      : [{ state: "careful", what: file, detail: say("team.hours está vacío: nadie contestará cuando pidan una persona, a ninguna hora.", "team.hours is empty: nobody will answer when they ask for a person, at any hour.") } satisfies Finding]),
     ...missing.map(({ name, for: what }): Finding => ({ state: "bad", what: say("Llave", "Key"), detail: say(`Falta ${name}, para ${what}. ${whereIs(name, context)}`, `${name} is missing, for ${what}. ${whereIs(name, context)}`) })),
   ];
   // With a key left out, its account would say no, and that is already known.
@@ -245,7 +249,7 @@ export async function check(context: Context, id: string, url?: string): Promise
   print(
     bad > 0
       ? say(`Falta arreglar ${bad} ${bad === 1 ? "cosa" : "cosas"}.`, `${bad} ${bad === 1 ? "thing" : "things"} to fix.`)
-      : say(`Listo para crear el asistente: npm run phone -- create ${id}`, `Ready to create the assistant: npm run phone -- create ${id}`),
+      : say(`Listo para crear el asistente: npm run phone -- create ${id} --es`, `Ready to create the assistant: npm run phone -- create ${id}`),
   );
   return bad > 0 ? 1 : 0;
 }

@@ -130,7 +130,35 @@ describe("a call to a business with a calendar", () => {
     await world.pass(15_000);
     expect(world.alerts.sent).toMatchObject([{ level: "critical", tenantId: "limpieza-arce", title: "A job failed for good" }]);
     expect(JSON.stringify(world.alerts.sent)).not.toContain("domingo");
-    expect(world.resend.emails).toHaveLength(1);
+    // The rest of the team knows it, once a day.
+    expect(world.resend.emails.map(({ subject }) => subject)).toEqual(["Nuevo recado - Limpieza Arce", "Un aviso no llegó - Limpieza Arce"]);
+    world.telegram.failNext({ status: 403, body: { ok: false, error_code: 403, description: "Forbidden: bot was blocked by the user" } });
+    await world.call("limpieza-arce", { lines: messageOf("quiero otra cosa") });
+    await world.pass(15_000);
+    expect(world.resend.emails).toHaveLength(3);
+  });
+
+  it("says that a notice may be repeated when nobody knows whether the first one arrived", async () => {
+    const world = await createPhoneWorld({ businesses: OLMO });
+    world.telegram.failNext({ throws: "timeout" });
+    await world.call("pinturas-olmo", { lines: messageOf("quiero pintar mi sala") });
+    await world.pass(15_000);
+    await world.pass(MINUTE);
+    expect(world.telegram.sent.map(({ text }) => text.split("\n")[0])).toEqual(["Posible repetido. Nuevo recado"]);
+  });
+
+  it("gives the notice that was waiting to who reads them now, when the place changed in the file", async () => {
+    const world = await createPhoneWorld({ businesses: OLMO });
+    world.telegram.failNext({ status: 502, body: {} });
+    await world.call("pinturas-olmo", { lines: messageOf("quiero pintar mi sala") });
+    await world.pass(15_000);
+    expect(world.telegram.sent).toEqual([]);
+    const business = example("pinturas-olmo");
+    const { runtime, createWorker } = world.create({ "pinturas-olmo": { ...business, notices: { telegram: { chatId: "100000009" } } } });
+    await runtime.phones?.prepare();
+    world.clock.advance(MINUTE);
+    await createWorker({}).runDue();
+    expect(world.telegram.sent.map(({ to }) => to)).toEqual(["100000009"]);
   });
 });
 
@@ -171,6 +199,54 @@ describe("a business that only wants to be told of what matters, by WhatsApp", (
     await world.pass(MINUTE);
     expect(world.whatsapp.sent[0]?.text).toContain("| Urgente. Nuevo recado |");
     expect(world.whatsapp.sent[0]?.text).toContain("Llámale ahora: dijo que es urgente.");
+  });
+});
+
+describe("who asked for something and left no message", () => {
+  const important = { "limpieza-arce": { ...ARCE["limpieza-arce"], notices: { ...ARCE["limpieza-arce"].notices, of: "important_calls" as const } } };
+  it.each([
+    ["Necesito una limpieza para el lunes. Soy Ari, llámenme al 604 555 0143."],
+    ["Please call back about the kitchen. Ari, 604 555 0143."],
+  ])("is told to the team with their words and their phone: %s", async (said) => {
+    const world = await createPhoneWorld({ businesses: important });
+    await world.call("limpieza-arce", { lines: [{ caller: said }] });
+    await world.pass(MINUTE);
+    const [{ text = "" } = {}] = world.telegram.sent;
+    expect(text).toContain(`Llámale: no dejó recado, pero pidió algo: "${said}"`);
+    expect(text).toContain("(604) 555-0143 (llamó desde (604) 555-0142)");
+  });
+  it.each([["Perdón, me equivoqué de número."], ["¿Abren los domingos?"], ["Hola"]])("is not when they asked for nothing: %s", async (said) => {
+    const world = await createPhoneWorld({ businesses: important });
+    await world.call("limpieza-arce", { lines: [{ caller: said }] });
+    await world.pass(MINUTE);
+    expect(world.telegram.sent).toEqual([]);
+  });
+  it("shows the phone that they corrected, and a question about how it ends is no mistake", async () => {
+    const world = await createPhoneWorld({ businesses: OLMO });
+    await world.call("pinturas-olmo", {
+      lines: [
+        { caller: "Llamo por la cerca. Me pueden llamar al 604 555 0141." },
+        { agent: "¿Acaba en 41?" },
+        { caller: "No, 42." },
+        { asks: "take_message", with: { about: "Quiere pintar la cerca", name: "Ari", phone: "604 555 0142" } },
+        { caller: "Gracias, adiós." },
+      ],
+    });
+    await world.pass(MINUTE);
+    const [{ text = "" } = {}] = world.telegram.sent;
+    expect(text).not.toContain("Ojo");
+    expect(text).toContain("(Después lo corrigió: (604) 555-0142)");
+  });
+});
+
+describe("a business that starts its visits later than it opens", () => {
+  it("does not book before that hour, although it is open", async () => {
+    const { visits, ...rest } = ARCE["limpieza-arce"];
+    if (visits === undefined) throw new Error("It has visits");
+    const world = await createPhoneWorld({ businesses: { "limpieza-arce": { ...rest, visits: { ...visits, firstStart: "12:00" } } } });
+    const slots = await world.runtime.phones?.lineOf("limpieza-arce")?.calendar?.findSlots(world.tenant("limpieza-arce"), { service: visits.services[0]?.name ?? "", from: "2026-07-22T07:00:00.000Z", to: "2026-07-23T07:00:00.000Z" });
+    // Noon in Vancouver.
+    expect(slots?.[0]?.startsAt).toBe("2026-07-22T19:00:00.000Z");
   });
 });
 
@@ -238,6 +314,7 @@ describe("starting with the same folder again", () => {
     await createWorker({}).runDue();
     expect(world.telegram.sent).toEqual([]);
     expect(await world.dead("pinturas-olmo")).toEqual([]);
+    expect(world.alerts.sent).toMatchObject([{ level: "warning", tenantId: "pinturas-olmo" }]);
   });
 
   it("forgets everything of a person who asks for it, also what was waiting", async () => {

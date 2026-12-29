@@ -14,6 +14,8 @@ interface Notes {
   approve: (what: string) => string;
   neededPerson: string;
   checkByHand: (tool: string) => string;
+  /** They asked for something, and the agent wrote nothing down. */
+  wantsAnswer: (said: string) => string;
   readWarnings: string;
   emergency: string;
   nothingDone: string;
@@ -41,6 +43,7 @@ export const NOTES: Record<Language, Notes> = {
     approve: (what) => `Somebody has to approve this: ${what}.`,
     neededPerson: "Call them back: they needed a person, and the call was not passed to anybody.",
     checkByHand: (tool) => `Check by hand whether "${tool}" was done: nobody knows.`,
+    wantsAnswer: (said) => `Call them back: they left no message, but they asked for something: "${said}"`,
     readWarnings: "Read the warnings: the agent said something that nothing supports.",
     emergency: "They reported an emergency.",
     nothingDone: "Nothing was done.",
@@ -66,6 +69,7 @@ export const NOTES: Record<Language, Notes> = {
     approve: (what) => `Alguien tiene que aprobarlo: ${what}.`,
     neededPerson: "Llámale: necesitaba hablar con una persona y la llamada no se pasó a nadie.",
     checkByHand: (tool) => `Revisa a mano si "${tool}" se hizo: no se sabe.`,
+    wantsAnswer: (said) => `Llámale: no dejó recado, pero pidió algo: "${said}"`,
     readWarnings: "Lee los avisos: el asistente dijo algo que no tiene respaldo.",
     emergency: "Avisó de una emergencia.",
     nothingDone: "No se hizo nada.",

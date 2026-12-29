@@ -59,6 +59,8 @@ export interface VoiceGatewayDeps {
   source?: string;
   /** The one that the record of each call is written in. Default: English. */
   teamLanguage?: Language;
+  /** When a call begins, to watch its minutes while it lasts. It has to stand repeats. */
+  callStarted?: (call: CallRecord) => Promise<void>;
   /**
    * What the business does with each call: tell the team, count its minutes. It runs every time that the record is
    * written, which can be more than once, so it has to stand repeats. If it fails, the platform sends the end again.
@@ -132,6 +134,7 @@ export class VoiceGateway {
       const call = await this.#open(event.callId, event.from, event.to, event.at);
       // It arrived after the end: what was written down did not know the number that called.
       if (call.ended !== undefined) await this.#inLine(event.callId, () => this.#writeDown(event.callId));
+      else await this.#deps.callStarted?.(call);
       return undefined;
     }
     const { type: _, callId, ...ending } = event;

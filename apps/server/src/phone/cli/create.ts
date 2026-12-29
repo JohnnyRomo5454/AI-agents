@@ -12,6 +12,7 @@ import { RetellApi } from "../retell-api.ts";
 import { leftFromExample } from "./check.ts";
 import { addressOf, asking, type Context } from "./context.ts";
 import { withLine } from "./here.ts";
+import { problemIn } from "./problems.ts";
 
 const madeSchema = z.object({ platform: z.literal("retell"), llmId: z.string().optional(), agentId: z.string().optional() });
 type Made = z.infer<typeof madeSchema>;
@@ -75,7 +76,7 @@ export async function create(context: Context, id: string, { url: given, isDryRu
   const { folder, print, say } = context;
   const inspected = await inspectBusiness(folder, id);
   if ("problems" in inspected) {
-    for (const problem of inspected.problems) print(`  - ${problem}`);
+    for (const problem of inspected.problems) print(`  - ${problemIn(context, problem)}`);
     return 1;
   }
   const { business } = inspected;
@@ -83,7 +84,7 @@ export async function create(context: Context, id: string, { url: given, isDryRu
   const url = addressOf(context, given);
   const stops = [
     ...leftFromExample(file).map((place) => say(`${place}: todavía es del ejemplo`, `${place}: it is still of the example`)),
-    ...(file.line.platform === "retell" && file.line.voiceId === undefined ? [say(`Falta line.voiceId. Las voces: npm run phone -- voices ${id}`, `line.voiceId is missing. The voices: npm run phone -- voices ${id}`)] : []),
+    ...(file.line.platform === "retell" && file.line.voiceId === undefined ? [say(`Falta line.voiceId. Las voces: npm run phone -- voices ${id} --es`, `line.voiceId is missing. The voices: npm run phone -- voices ${id}`)] : []),
     ...missingKeys(file, keys).map(({ name }) => say(`Falta ${name}`, `${name} is missing`)),
     ...(url === undefined ? [say("Falta PUBLIC_URL, o --url, con la dirección https de tu servidor", "PUBLIC_URL, or --url, is missing, with the https address of your server")] : []),
   ];

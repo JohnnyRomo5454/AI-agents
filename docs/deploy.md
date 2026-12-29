@@ -120,6 +120,8 @@ deploy/restore.sh backups/2026-03-01.dump
 docker compose up -d --wait
 ```
 
+**Messages that were waiting in the copy are held.** They were probably sent after it was made, and nobody should get them twice. When there are some, the script says how many: look at them with [`dead-jobs`](runbook.md#deadjobs) and send the ones that are missing with `retry-job`. What happened after the copy is not in it: for the [phones](phone.md), look at the calls of those days in Retell, and at who asked for no more texts.
+
 The volume is named after the folder; `docker volume ls` shows it. Try the restore from time to time on another machine: a copy that was never restored may not work. The automatic checks of this repository do it on every change ([deploy/smoke.sh](../deploy/smoke.sh): install, use, copy, destroy, restore and use again), and also [a test](../apps/server/test/restore.postgres.test.ts).
 
 ## New versions

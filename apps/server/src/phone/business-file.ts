@@ -3,6 +3,7 @@
  * What is not written is off. Keys never go here: they are in the `.env` next to it (`keys.ts`).
  */
 import { AppError } from "@ai-agents/contracts";
+import { fold } from "@ai-agents/core";
 import { z } from "zod";
 import { readClosedDay, readHours, type WeekHours } from "./hours.ts";
 
@@ -42,7 +43,7 @@ const lineSchema = z.strictObject({
   number: phone.optional(),
   /** Of the list of the platform: `npm run phone -- voices`. */
   voiceId: line(100).optional(),
-  /** The language model of the platform. Without it, the one that it gives. */
+  /** The language model of the platform. Without it, the one that Retell recommends: `RETELL_MODEL`. */
   model: line(60).optional(),
   maxMinutesPerCall: z.number().min(1).max(60).default(10),
   /** Calls from the same phone in one hour. Someone who calls more than this is not answered. */
@@ -65,7 +66,7 @@ const noticesSchema = z.strictObject({
   /** `important_calls`: only the ones that booked or changed something, or that leave something to do. */
   of: z.enum(["every_call", "important_calls"]).default("every_call"),
   telegram: z.strictObject({ chatId: z.string().regex(/^-?\d{3,20}$/, "it is a number: `npm run phone -- chats` finds it") }).optional(),
-  email: z.strictObject({ to: z.array(z.email()).min(1).max(10), from: line(200) }).optional(),
+  email: z.strictObject({ to: z.array(z.email()).min(1).max(10).refine((list) => unique(list.map((one) => one.toLowerCase())), "an address is repeated"), from: line(200) }).optional(),
   whatsapp: z.strictObject({ to: z.array(phone).min(1).max(10), template }).optional(),
 });
 
@@ -164,7 +165,7 @@ const schema = z
     }
     if (notices.telegram === undefined && notices.email === undefined && notices.whatsapp === undefined) wrong(["notices"], "write at least one: telegram, email or whatsapp. Otherwise nobody knows who called");
     if (visits !== undefined) {
-      if (!unique(visits.services.map(({ name }) => name.toLowerCase()))) wrong(["visits", "services"], "two services have the same name");
+      if (!unique(visits.services.map(({ name }) => fold(name).trim()))) wrong(["visits", "services"], "two services have the same name, or one that only changes in capitals or accents: nobody could tell them apart");
       if (visits.calendar === "cal") for (const [index, { eventTypeId }] of visits.services.entries()) if (eventTypeId === undefined) wrong(["visits", "services", index, "eventTypeId"], "Cal.com needs it");
       if (visits.firstStart !== undefined && visits.lastStart !== undefined && visits.firstStart > visits.lastStart) wrong(["visits", "lastStart"], "it is before the first one");
     }

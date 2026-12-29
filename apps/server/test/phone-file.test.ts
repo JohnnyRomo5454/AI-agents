@@ -57,6 +57,7 @@ describe("the file of a business", () => {
     ["WhatsApp without its template", { ...small, texts: { by: { whatsapp: {} }, missedCall: true } }, "texts.by.whatsapp.missedCall: WhatsApp needs the template"],
     ["a review that is not on https", { ...whole, texts: { ...whole.texts, review: { link: "http://g.page/x" } } }, "texts.review.link"],
     ["Cal.com without its event type", { ...whole, visits: { ...whole.visits, calendar: "cal" } }, "visits.services[1].eventTypeId: Cal.com needs it"],
+    ["two services that only change in an accent", { ...whole, visits: { calendar: { google: "x" }, services: [{ name: "Baño", minutes: 60 }, { name: "Bano", minutes: 10 }] } }, "visits.services: two services have the same name"],
     ["two services with the same name", { ...whole, visits: { calendar: { google: "x" }, services: [{ name: "Techo", minutes: 60 }, { name: "techo", minutes: 90 }] } }, "visits.services: two services have the same name"],
     ["a chat that is a name", { ...small, notices: { telegram: { chatId: "@olmo" } } }, "notices.telegram.chatId: it is a number"],
   ])("says what is wrong with %s", (_, file, problem) => {

@@ -18,6 +18,7 @@ import { addressOf, asking, using, type Context } from "./context.ts";
 import { publish, type Exported } from "./create.ts";
 import { whereIs } from "./help.ts";
 import { copyExample } from "./new.ts";
+import { problemIn } from "./problems.ts";
 import { showWritten } from "./try.ts";
 
 /** Apart from what `create` made: a trial never touches the assistant that answers a phone. */
@@ -28,7 +29,7 @@ const EXAMPLE = "limpieza-arce";
 const KEY = "RETELL_API_KEY";
 const MAX_BYTES = 4_000_000;
 /** Until the name of the new address is known everywhere. */
-const ADDRESS_TRIES = 40;
+const ADDRESS_TRIES = 90;
 const SPANISH = /mexic|spanish|español|latin|colombia|argentin|chile|peru/i;
 
 const callSchema = z.object({ event: z.string().optional(), name: z.string().optional(), call: z.object({ call_id: z.string().min(1), transcript_object: z.array(z.object({ role: z.string(), content: z.string().optional() })).optional() }) });
@@ -152,7 +153,7 @@ async function rehearse(context: Context, id = TRIAL, { url: given, like = EXAMP
   if (isBusinessId(id) && id === TRIAL && !(await businessIds(folder)).includes(id)) await copyExample(context, id, like);
   const inspected = await inspectBusiness(folder, id);
   if ("problems" in inspected) {
-    for (const problem of inspected.problems) print(`  - ${problem}`);
+    for (const problem of inspected.problems) print(`  - ${problemIn(context, problem)}`);
     return 1;
   }
   const { business } = inspected;
@@ -168,7 +169,7 @@ async function rehearse(context: Context, id = TRIAL, { url: given, like = EXAMP
   const { key, voices } = account;
   const voice = voiceFor(business, voices);
   if (voice === undefined) throw new AppError("not_found", "The account of Retell has no voices");
-  print(say(`\nVoz: ${voice.voice_name}. Para cambiarla: npm run phone -- voices ${id}`, `\nVoice: ${voice.voice_name}. To change it: npm run phone -- voices ${id}`));
+  print(say(`\nVoz: ${voice.voice_name}. Para cambiarla: npm run phone -- voices ${id} --es`, `\nVoice: ${voice.voice_name}. To change it: npm run phone -- voices ${id}`));
 
   // Of the file only what the trial needs: the number is answered by the real one.
   const { number: _, ...line } = file.line;

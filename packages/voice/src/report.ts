@@ -1,6 +1,6 @@
 /** The record of a call: what really happened, from the actions that ran. What the model said only gives warnings. */
 import type { AgentBlueprint, CallReport, CallRecord, CallRequest, CallResult, Guards, Language, LeadInput } from "@ai-agents/contracts";
-import { cleanText, fold } from "@ai-agents/core";
+import { cleanText, fold, readFigures } from "@ai-agents/core";
 import { callerWords } from "./heard.ts";
 import { NOTES } from "./notes.ts";
 import { forSpeech } from "./speech.ts";
@@ -59,6 +59,22 @@ function reasonOf(call: CallRecord): string {
   const turns = (call.ended?.transcript ?? []).filter(({ speaker }) => speaker === "caller").map(({ text }) => cleanText(text));
   // "Hello?" says nothing about what they want.
   return (turns.find((text) => text.split(" ").length >= 4) ?? turns[0] ?? "").slice(0, 200);
+}
+
+/** They ask to be called, or say what they came for. Folded, in both languages. */
+const ASKS_FOR_A_CALL = /(?<!\p{L})(?:(?:llam|marqu|devuelv|contact|escrib)\p{L}*(?:me|nos)(?!\p{L})|(?:me|nos) (?:pued\p{L}+ |podria\p{L}* )?(?:llam|devuelv|contact)\p{L}*|mi (?:numero|telefono|celular)|call(?:ing)? (?:me|us|back)|(?:me|us) a call|(?:get|be) back to (?:me|us)|(?:my|a) (?:phone )?number (?:is|to)|reach me|text me)/u;
+const NEEDS_SOMETHING = /(?<!\p{L})(?:necesit\p{L}+|quier[oae]\p{L}*|quisiera\p{L}*|queria\p{L}*|busc(?:o|amos)|me urge|me interesa|presupuesto|cotiza\p{L}*|(?:una|la|mi) cita|i need|we need|i want(?:ed)?|i'd like|i would like|i'm looking|looking for|interested in|(?:a|an|my) (?:quote|estimate|appointment))(?!\p{L})/u;
+const GAVE_UP = /(?<!\p{L})(?:olvid\p{L}*|dejalo|no importa|ya no|me equivoque|equivocad[oa]|forget it|never ?mind|wrong number|no longer)(?!\p{L})/u;
+
+const phonesIn = (text: string): string[] => readFigures(text).figures.flatMap(({ kind, values }) => (kind === "phone" ? values.slice(0, 1) : []));
+
+/** What somebody who left no message still waits for, in their own words. A call can be cut before the agent writes it down. */
+function pendingOf(call: CallRecord, isAnswered: boolean): { said: string; phone?: string } | undefined {
+  const turns = (call.ended?.transcript ?? []).filter(({ speaker }) => speaker === "caller").map(({ text }) => cleanText(text));
+  if (GAVE_UP.test(fold(turns.at(-1) ?? ""))) return undefined;
+  const phone = turns.flatMap(phonesIn).at(-1);
+  const asks = turns.findLast((text) => ASKS_FOR_A_CALL.test(fold(text)) || phonesIn(text).length > 0) ?? (isAnswered ? undefined : turns.find((text) => NEEDS_SOMETHING.test(fold(text))));
+  return asks === undefined ? undefined : { said: asks.slice(0, 300), ...(phone === undefined ? {} : { phone }) };
 }
 
 const sentencesOf = (text: string): string[] => text.split(/(?<=[.!?])\s+/).filter((sentence) => sentence !== "");
@@ -133,6 +149,8 @@ export function factsOf(call: CallRecord, deps: ReportDeps): CallFacts {
   // A message already says why to call them.
   if (handoffs.length > 0 && call.ended?.endedBy !== "transfer" && result !== "emergency" && result !== "message") nextSteps.push(words.neededPerson);
   for (const { result: one, tool } of call.requests) if (one === undefined) nextSteps.push(words.checkByHand(tool));
+  const pending = nextSteps.length === 0 && (result === "nothing" || result === "answered") ? pendingOf(call, result === "answered") : undefined;
+  if (pending !== undefined) nextSteps.push(words.wantsAnswer(pending.said));
   const warnings = warningsOf(call, deps, notes);
   if (warnings.length > 0) nextSteps.push(words.readWarnings);
 
@@ -144,7 +162,7 @@ export function factsOf(call: CallRecord, deps: ReportDeps): CallFacts {
   return {
     report: { result, reason, summary, done: things, nextSteps: [...new Set(nextSteps)], warnings },
     isUrgent: isEmergency || notes.some((note) => note.isUrgent === true),
-    contact: Object.assign({}, ...notes.map((note) => note.contact ?? {})) as CallFacts["contact"],
+    contact: Object.assign({}, pending?.phone === undefined ? {} : { phone: pending.phone }, ...notes.map((note) => note.contact ?? {})) as CallFacts["contact"],
     ...(leadId === undefined ? {} : { leadId }),
   };
 }

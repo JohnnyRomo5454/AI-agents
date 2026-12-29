@@ -80,18 +80,22 @@ export const inboxCrm: CrmPort = {
   addNote: async () => undefined,
 };
 
+/** The one that Retell recommends for calls. Written here, a line never depends on the one that the account had. */
+export const RETELL_MODEL = "tell-1";
+
 const LOCALE = { es: "es-419", en: "en-US" } as const;
 
 const servicesOf = ({ visits }: BusinessFile): Service[] => (visits?.services ?? []).map(({ name, minutes, es, en }) => ({ id: name, minutes, name: { es, en } }));
 
 export function calendarRules({ timeZone, team, visits }: BusinessFile): CalendarRules | undefined {
   if (visits === undefined) return undefined;
-  const { services, hours = team.hours, lastStart, marginMinutes, stepMinutes, noticeHours, daysAhead } = visits;
+  const { services, hours = team.hours, firstStart, lastStart, marginMinutes, stepMinutes, noticeHours, daysAhead } = visits;
   return {
     timeZone,
     services: Object.fromEntries(services.map(({ name, minutes }) => [name, minutes])),
     hours,
     specialDays: Object.fromEntries(team.closedDays.map((day) => [day, []])),
+    ...(firstStart === undefined ? {} : { firstStart }),
     ...(lastStart === undefined ? {} : { lastStart }),
     marginMinutes,
     stepMinutes,
@@ -171,7 +175,8 @@ function toolsOf(file: BusinessFile, { clock, countAttempt }: LineDeps, calendar
   ];
 }
 
-function teamOf({ notices }: BusinessFile, keys: Keys, { clock, stage, fetch: fake = {}, wait }: LineDeps): Destination[] {
+/** Where the notices go. It asks only for the keys of those places. */
+export function teamOf({ notices }: BusinessFile, keys: Keys, { clock, stage, fetch: fake = {}, wait }: Pick<LineDeps, "clock" | "stage" | "fetch" | "wait">): Destination[] {
   const { telegram, email, whatsapp } = notices;
   if (stage !== undefined) {
     const all = (name: Messenger["name"], to: readonly string[] = []): Destination[] => to.map((one) => ({ messenger: stage.messenger(name), to: one }));
@@ -207,10 +212,16 @@ function textsOf({ texts }: BusinessFile, keys: Keys, { clock, stage, fetch: fak
   return { ...(missed === undefined ? {} : { missed_call: missed }), ...(reminder === undefined ? {} : { reminder }), ...(review === undefined ? {} : { review }) };
 }
 
+/** What the business does with its calls. */
+export interface LineEvents {
+  callStarted: (line: PhoneLine) => Promise<void>;
+  afterCall: (line: PhoneLine, call: CallRecord, facts: CallFacts) => Promise<void>;
+}
+
 const asFetch = (one: typeof fetch | undefined): { fetch?: Fetch } => (one === undefined ? {} : { fetch: one });
 
 /** `blueprint` is the one that was saved: each call says which version answered it. */
-export function openLine({ id, file, keys }: BusinessFolder, blueprint: AgentBlueprint, deps: LineDeps, afterCall: (line: PhoneLine, call: CallRecord, facts: CallFacts) => Promise<void>): PhoneLine {
+export function openLine({ id, file, keys }: BusinessFolder, blueprint: AgentBlueprint, deps: LineDeps, { callStarted, afterCall }: LineEvents): PhoneLine {
   const tenantId = id as TenantId;
   const { storage, guards, clock, logger, prices, expectedModel, token, random = systemRandom, stage, fetch: fake = {} } = deps;
   const { line: own, team, visits, name, timeZone, languages } = file;
@@ -256,7 +267,7 @@ export function openLine({ id, file, keys }: BusinessFolder, blueprint: AgentBlu
           clock,
           language: languages.map((language) => LOCALE[language]),
           ...(own.voiceId === undefined ? {} : { voiceId: own.voiceId }),
-          agent: { name, timeZone, maxMinutes: own.maxMinutesPerCall, keywords: [name, ...servicesOf(file).map(({ id: service }) => service)], ...(own.model === undefined ? {} : { model: own.model }) },
+          agent: { name, timeZone, maxMinutes: own.maxMinutesPerCall, keywords: [name, ...servicesOf(file).map(({ id: service }) => service)], model: own.model ?? RETELL_MODEL },
         })
       : new VapiVoice({ auth: { sharedSecret: stage?.signingKey ?? keyOf(keys, "VAPI_SECRET") }, transfers, clock, assistantName: name, timeZone, maxMinutes: own.maxMinutesPerCall });
 
@@ -291,6 +302,7 @@ export function openLine({ id, file, keys }: BusinessFolder, blueprint: AgentBlu
       ...(team.onDuty === undefined ? {} : { onDuty: { phone: team.onDuty.phone, ...(alsoFor === undefined ? {} : { alsoFor }) } }),
       messageTools: ["take_message"],
       teamLanguage: team.language,
+      callStarted: () => callStarted(line),
       afterCall: (call, facts) => afterCall(line, call, facts),
     }),
   };

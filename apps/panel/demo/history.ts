@@ -130,7 +130,9 @@ function plan(scripts: Weighted[], perDay: [weekday: number, weekend: number], n
       let at = day + 14 * HOUR + Math.floor(random() * 12 * HOUR);
       if (at > now.getTime() - 2 * HOUR) at = now.getTime() - 2 * HOUR - Math.floor(random() * 4 * HOUR);
       const who = pick(PEOPLE, random);
-      const script = pick(weighted, random)(who);
+      const picked = pick(weighted, random);
+      // Each one happens at least once: by chance alone, a rare one was missing on some days of the week.
+      const script = (scripts[planned.length]?.[1] ?? picked)(who);
       const channel = pick<Channel>(["web", "web", "web", "web", "whatsapp", "whatsapp", "whatsapp", "telegram"], random);
       planned.push({ at, channel, person: script.person ?? who, script });
     }

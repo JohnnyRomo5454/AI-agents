@@ -27,6 +27,23 @@ end
 # As the owner, so that everything is theirs as before. In one transaction: all of it or nothing.
 restore="--role=$owner --no-owner --no-comments --exit-on-error --single-transaction"
 
+# What was waiting to be written to somebody when the copy was made was probably written after it. It is kept apart,
+# with the jobs that failed: nobody gets the same text twice, and each one can be looked at and sent.
+hold="
+do \$\$
+declare v_count int;
+begin
+  update jobs set status = 'dead', lease_until = null, finished_at = now(),
+         last_error = 'conflict: it was waiting in a copy that was restored, so it may have been sent already'
+  where status in ('queued', 'running') and run_at <= now()
+    and type in ('send', 'phone.notice', 'phone.send', 'phone.missed_call', 'phone.reminder', 'phone.review', 'phone.weekly');
+  get diagnostics v_count = row_count;
+  if v_count > 0 then
+    raise warning '% messages were waiting in the copy and may have been sent already. They are held: look at them with dead-jobs, and send the ones that are missing with retry-job', v_count;
+  end if;
+end
+\$\$;"
+
 if [ -n "${ADMIN_URL:-}" ]; then
   psql -v ON_ERROR_STOP=1 --quiet --dbname "$ADMIN_URL" --command "$roles"
   # The tools here can be newer than the server. Version 17 and later begin with a setting that older servers do
@@ -41,9 +58,11 @@ if [ -n "${ADMIN_URL:-}" ]; then
   else
     psql -v ON_ERROR_STOP=1 --quiet --single-transaction --dbname "$ADMIN_URL" --file "$script" >/dev/null
   fi
+  psql -v ON_ERROR_STOP=1 --quiet --dbname "$ADMIN_URL" --command "$hold"
 else
   # The tools of the container have the version of the server.
   docker compose exec -T db psql -v ON_ERROR_STOP=1 --quiet -U postgres -d ai_agents --command "$roles"
   docker compose exec -T db pg_restore $restore -U postgres -d ai_agents <"$file"
+  docker compose exec -T db psql -v ON_ERROR_STOP=1 --quiet -U postgres -d ai_agents --command "$hold"
 fi
 echo "Restored $file"

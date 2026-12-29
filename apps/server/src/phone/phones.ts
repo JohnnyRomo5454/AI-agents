@@ -5,7 +5,7 @@ import { withLock } from "@ai-agents/connectors";
 import { sleep, type Alerts } from "@ai-agents/core";
 import type { PostgresJobWorker } from "@ai-agents/storage";
 import type { InboundSms } from "@ai-agents/channels";
-import { handlePhoneJobs, planAfterCall, planRegular, receiveText, type PhoneRuntime } from "./after-call.ts";
+import { handlePhoneJobs, planAfterCall, planRegular, receiveText, watchLimit, type PhoneRuntime } from "./after-call.ts";
 import type { BusinessFolder } from "./folder.ts";
 import { blueprintOf, openLine, type LineDeps, type PhoneLine } from "./line.ts";
 
@@ -34,7 +34,7 @@ export class Phones {
   async prepare(): Promise<void> {
     for (const business of this.#businesses) {
       const blueprint = await this.#save(business);
-      const line = openLine(business, blueprint, this.#deps, (one, call, facts) => planAfterCall(this.#runtime, one, call, facts));
+      const line = openLine(business, blueprint, this.#deps, { callStarted: (one) => watchLimit(this.#runtime, one), afterCall: (one, call, facts) => planAfterCall(this.#runtime, one, call, facts) });
       this.#lines.set(business.id, line);
       await planRegular(this.#runtime, line);
       this.#deps.logger.info(`The phone of ${business.file.name} is ready`, { tenantId: line.tenantId, agentVersion: blueprint.version });

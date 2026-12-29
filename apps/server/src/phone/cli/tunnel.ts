@@ -16,19 +16,35 @@ export interface TunnelOptions {
   command?: string;
   argsFor?: (port: number) => string[];
   timeoutMs?: number;
+  /** How long to wait for it to say that it is connected, before trying the address anyway. */
+  connectMs?: number;
+  /** Between connected and first use: asked too soon, a computer can remember for a while that the name is not there. */
+  settleMs?: number;
 }
 
 const ADDRESS = /https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/;
+const CONNECTED = /Registered tunnel connection/;
 const WITHIN_MS = 40_000;
+const CONNECT_MS = 20_000;
+const SETTLE_MS = 10_000;
 
 export const openTunnel =
-  ({ command = "cloudflared", argsFor = (port) => ["tunnel", "--no-autoupdate", "--url", `http://127.0.0.1:${port}`], timeoutMs = WITHIN_MS }: TunnelOptions = {}): OpenTunnel =>
+  ({ command = "cloudflared", argsFor = (port) => ["tunnel", "--no-autoupdate", "--url", `http://127.0.0.1:${port}`], timeoutMs = WITHIN_MS, connectMs = CONNECT_MS, settleMs = SETTLE_MS }: TunnelOptions = {}): OpenTunnel =>
   (port) =>
     new Promise((resolve, reject) => {
       const program = spawn(command, argsFor(port), { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
       let said = "";
+      let connecting: NodeJS.Timeout | undefined;
+      let settling: NodeJS.Timeout | undefined;
+      let isSettling = false;
+      const stopWaiting = (): void => {
+        clearTimeout(waiting);
+        clearTimeout(connecting);
+        clearTimeout(settling);
+      };
       const close = (): void => void program.kill();
       const fail = (reason: string): void => {
+        stopWaiting();
         close();
         const last = said.trim().split("\n").slice(-3).join("\n");
         reject(new AppError("unavailable", `${command} did not open an address: ${reason}${last === "" ? "" : `\n${last}`}`));
@@ -39,19 +55,26 @@ export const openTunnel =
         if (said.length > 100_000) return;
         said += chunk.toString("utf8");
         const [url] = ADDRESS.exec(said) ?? [];
-        if (url === undefined) return;
+        if (url === undefined || isSettling) return;
         clearTimeout(waiting);
-        resolve({ url, close });
+        const settle = (): void => {
+          isSettling = true;
+          clearTimeout(connecting);
+          settling = setTimeout(() => resolve({ url, close }), settleMs);
+        };
+        if (CONNECTED.test(said)) settle();
+        // Another version may say it with other words: the address is checked anyway before it is used.
+        else connecting ??= setTimeout(settle, connectMs);
       };
       program.stdout.on("data", listen);
       program.stderr.on("data", listen);
       program.once("error", (error: NodeJS.ErrnoException) => {
-        clearTimeout(waiting);
+        stopWaiting();
         if (error.code === "ENOENT") resolve(undefined);
         else fail(error.message);
       });
       program.once("exit", (code) => {
-        clearTimeout(waiting);
+        stopWaiting();
         // Later than the address, nobody is waiting for this anymore.
         fail(`it ended with ${code ?? "a signal"}`);
       });

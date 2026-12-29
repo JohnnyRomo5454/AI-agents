@@ -11,18 +11,19 @@ import { z } from "zod";
 import { inspectBusiness, KEYS_FILE, type BusinessFolder } from "../folder.ts";
 import { keysFrom, missingKeys, type KeyName, type Keys } from "../keys.ts";
 import { destinationKey } from "../after-call.ts";
+import { teamOf } from "../line.ts";
 import { RetellApi } from "../retell-api.ts";
 import { monthOf } from "../when.ts";
 import { toMessage } from "../words.ts";
-import { asking, type Context } from "./context.ts";
+import { asking, using, type Context } from "./context.ts";
 import { whereIs } from "./help.ts";
-import { withLine } from "./here.ts";
+import { problemIn } from "./problems.ts";
 
 /** The business, or what is wrong, already said. */
-export async function businessOf({ folder, print }: Context, id: string): Promise<BusinessFolder | undefined> {
-  const inspected = await inspectBusiness(folder, id);
+export async function businessOf(context: Context, id: string): Promise<BusinessFolder | undefined> {
+  const inspected = await inspectBusiness(context.folder, id);
   if ("business" in inspected) return inspected.business;
-  for (const problem of inspected.problems) print(`  - ${problem}`);
+  for (const problem of inspected.problems) context.print(`  - ${problemIn(context, problem)}`);
   return undefined;
 }
 
@@ -74,7 +75,8 @@ export async function notice(context: Context, id: string): Promise<number> {
   const { print, say, now } = context;
   const business = await businessOf(context, id);
   if (business === undefined) return 1;
-  const missing = missingKeys(business.file, business.keys);
+  // Only what the notices need: the calendar, the texts and the line are not used to send one.
+  const missing = missingKeys(business.file, business.keys).filter(({ for: what }) => what.startsWith("notices."));
   if (missing.length > 0) {
     print(say(`Faltan llaves: ${missing.map(({ name }) => name).join(", ")}`, `Keys are missing: ${missing.map(({ name }) => name).join(", ")}`));
     return 1;
@@ -84,21 +86,25 @@ export async function notice(context: Context, id: string): Promise<number> {
     language === "es"
       ? { title: "Aviso de prueba", who: "Tu asistente telefónico", what: "Si lees esto, los avisos de las llamadas llegarán aquí.", next: "Nada." }
       : { title: "Test notice", who: "Your phone assistant", what: "If you read this, the notices of the calls will arrive here.", next: "Nothing." };
-  return withLine(business, context, async (line) => {
-    let failed = 0;
-    for (const destination of line.team) {
-      const to = destinationKey(destination);
-      try {
-        await destination.messenger.send({ ...toMessage(trial, language, business.file.name), to: destination.to, idempotencyKey: `trial:${id}:${to}:${now().getTime()}` });
-        print(`  [${say("enviado", "sent")}] ${to}`);
-      } catch (error) {
-        failed++;
-        print(`  [${say("falló", "failed")}] ${to}: ${toAppError(error).message}`);
-      }
-    }
-    print(failed === 0 ? say("\nMira que haya llegado a cada uno.", "\nSee that it arrived to each of them.") : "");
-    return failed === 0 ? 0 : 1;
+  const { fetch } = using(context);
+  const team = teamOf(business.file, business.keys, {
+    clock: { now },
+    ...(fetch === undefined ? {} : { fetch: { telegram: fetch, email: fetch, whatsapp: fetch } }),
+    ...(context.wait === undefined ? {} : { wait: context.wait }),
   });
+  let failed = 0;
+  for (const destination of team) {
+    const to = destinationKey(destination);
+    try {
+      await destination.messenger.send({ ...toMessage(trial, language, business.file.name), to: destination.to, idempotencyKey: `trial:${id}:${to}:${now().getTime()}` });
+      print(`  [${say("enviado", "sent")}] ${to}`);
+    } catch (error) {
+      failed++;
+      print(`  [${say("falló", "failed")}] ${to}: ${toAppError(error).message}`);
+    }
+  }
+  print(failed === 0 ? say("\nMira que haya llegado a cada uno.", "\nSee that it arrived to each of them.") : "");
+  return failed === 0 ? 0 : 1;
 }
 
 export async function usage(context: Context, id: string): Promise<number> {

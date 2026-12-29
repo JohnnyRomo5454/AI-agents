@@ -43,6 +43,6 @@ export async function newBusiness(context: Context, id: string, like = SMALLEST)
   }
   await copyExample(context, id, like);
   print(say(`Listo: ${path}`, `Done: ${path}`));
-  print(say(`\n1. Abre ${FILE} y cambia todo: es de una empresa inventada.\n2. Escribe las llaves en ${KEYS_FILE}.\n3. npm run phone -- check ${id}`, `\n1. Open ${FILE} and change everything: it is of an invented company.\n2. Write the keys in ${KEYS_FILE}.\n3. npm run phone -- check ${id}`));
+  print(say(`\n1. Abre ${FILE} y cambia todo: es de una empresa inventada.\n2. Escribe las llaves en ${KEYS_FILE}.\n3. npm run phone -- check ${id} --es`, `\n1. Open ${FILE} and change everything: it is of an invented company.\n2. Write the keys in ${KEYS_FILE}.\n3. npm run phone -- check ${id}`));
   return 0;
 }

@@ -3,10 +3,10 @@
  * itself, and one that fails never makes another one wait.
  */
 import type { Booking, CallRecord, CallReport, Clock, Job, Language, Messenger, NewJob, TenantStore } from "@ai-agents/contracts";
-import { maskPhone, toAppError, type Alerts, type Logger } from "@ai-agents/core";
+import { maskPhone, toAppError, toLocal, type Alerts, type Logger } from "@ai-agents/core";
 import type { InboundSms } from "@ai-agents/channels";
 import type { MayText, VisitResult } from "@ai-agents/receptionist";
-import type { PostgresJobWorker, PostgresStorage, TextKind } from "@ai-agents/storage";
+import { isPermanent, type PostgresJobWorker, type PostgresStorage, type TextKind } from "@ai-agents/storage";
 import { leadOf, type CallFacts } from "@ai-agents/voice";
 import { z } from "zod";
 import { sha256 } from "../secrets.ts";
@@ -14,7 +14,7 @@ import { textable } from "./e164.ts";
 import { isOpen } from "./hours.ts";
 import type { Destination, PhoneLine } from "./line.ts";
 import { dayAfter, dayBefore, momentOf, monthOf, nextWeekly } from "./when.ts";
-import { callNotice, callRow, customerText, firstNameOf, isImportant, limitNotice, replyNotice, stoppedText, toMessage, weekBefore, weekNotice, type CustomerWords, type Notice } from "./words.ts";
+import { callNotice, callRow, customerText, firstNameOf, isImportant, limitNotice, maybeRepeated, replyNotice, stoppedText, toMessage, undeliveredNotice, weekBefore, weekNotice, type CustomerWords, type Notice } from "./words.ts";
 
 export interface PhoneRuntime {
   storage: PostgresStorage;
@@ -59,6 +59,7 @@ const ofCall = z.object({ callId: z.string() });
 const ofNotice = ofCall.extend({ hash: z.string() });
 const ofSend = z.object({ to: z.string(), message: z.object({ subject: z.string().optional(), text: z.string(), values: z.array(z.string()).optional() }) });
 const ofVisit = z.object({ visit: z.string(), startsAt: z.string(), phone: z.string().optional(), email: z.string().optional() });
+const ofLimit = z.object({ isStart: z.boolean().optional() });
 const ofWeek = z.object({ date: z.string() });
 
 /** The database gives back the parts of a record in another order. */
@@ -123,7 +124,7 @@ export async function planRegular({ storage, clock }: PhoneRuntime, line: PhoneL
   const now = clock.now();
   await storage.forTenant(tenantId, async (store) => {
     // The limit may have been changed in the file, or taken away.
-    await store.jobs.enqueue({ type: JOB.limit, payload: {} });
+    await store.jobs.enqueue({ type: JOB.limit, payload: { isStart: true } });
     if (file.weeklySummary !== undefined) await planWeek(store, line, now);
   });
 }
@@ -156,6 +157,8 @@ async function tell(store: TenantStore, { file, team }: PhoneLine, notice: Notic
   }
 }
 
+const PLACES: Readonly<Record<string, string>> = { telegram: "Telegram", email: "email", whatsapp: "WhatsApp" };
+
 /** Something that is not of a call. */
 export const tellTeam = ({ storage }: PhoneRuntime, line: PhoneLine, notice: Notice, key: string): Promise<void> => storage.forTenant(line.tenantId, (store) => tell(store, line, notice, key));
 
@@ -174,25 +177,59 @@ async function noticeOfCall({ storage }: PhoneRuntime, line: PhoneLine, { payloa
   });
 }
 
-async function sendNotice(_: PhoneRuntime, line: PhoneLine, { payload, dedupeKey, id }: Job): Promise<void> {
+async function sendNotice({ storage, clock }: PhoneRuntime, line: PhoneLine, job: Job): Promise<void> {
+  const { payload, dedupeKey, id, attempt, maxAttempts = 1, conversationId, concurrencyKey } = job;
   const { to, message } = ofSend.parse(payload);
-  const destination = line.team.find((one) => destinationKey(one) === to);
-  // It was taken out of the file.
-  if (destination === undefined) return;
-  const { subject, text, values } = message;
-  // When nobody knows whether it arrived, it is sent again: the team prefers to read it twice.
-  await destination.messenger.send({ to: destination.to, text, ...(subject === undefined ? {} : { subject }), ...(values === undefined ? {} : { values }), idempotencyKey: dedupeKey ?? id });
+  const { tenantId, team, file } = line;
+  const destination = team.find((one) => destinationKey(one) === to);
+  if (destination === undefined) {
+    // It was taken out of the file, maybe for another one. Whoever reads the notices now gets it, unless they already did.
+    if (dedupeKey?.endsWith(`:${to}`) !== true) return;
+    const key = dedupeKey.slice(0, -to.length);
+    await storage.forTenant(tenantId, async (store) => {
+      for (const one of team) {
+        const other = destinationKey(one);
+        await store.jobs.enqueue({ type: JOB.send, payload: { to: other, message }, ...(conversationId === undefined ? {} : { conversationId }), dedupeKey: `${key}${other}`, ...(concurrencyKey === undefined ? {} : { concurrencyKey: `${concurrencyKey.slice(0, -to.length)}${other}` }), maxAttempts: NOTICE_ATTEMPTS });
+      }
+    });
+    return;
+  }
+  // When nobody knows whether it arrived, it is sent again: the team prefers to read it twice, and it says so.
+  // Email does not need it: its service sends once what has the same key, and refuses it with other words.
+  const { subject, text, values } = attempt > 1 && destination.messenger.name !== "email" ? maybeRepeated(message, file.team.language) : message;
+  try {
+    await destination.messenger.send({ to: destination.to, text, ...(subject === undefined ? {} : { subject }), ...(values === undefined ? {} : { values }), idempotencyKey: dedupeKey ?? id });
+  } catch (error) {
+    if (attempt >= maxAttempts || isPermanent(error)) {
+      const others = team.filter((one) => one !== destination);
+      const notice = undeliveredNotice(PLACES[destination.messenger.name] ?? destination.messenger.name, file.team.language);
+      // Once a day for each place.
+      await storage.forTenant(tenantId, (store) => tell(store, { ...line, team: others }, notice, `undelivered:${to}:${toLocal(clock.now(), file.timeZone).date}`));
+    }
+    throw error;
+  }
 }
 
 // ---------------------------------------------------------------- the limit of the month
 
-async function applyLimit({ storage, clock }: PhoneRuntime, line: PhoneLine): Promise<void> {
+/** Two calls at once spend two minutes each minute: it is looked at while they last, and not only when they end. */
+export async function watchLimit({ storage, clock }: PhoneRuntime, line: PhoneLine, afterMs = MINUTE): Promise<void> {
+  if (typeof line.file.limit?.whenReached !== "object") return;
+  const at = new Date(Math.ceil((clock.now().getTime() + afterMs) / MINUTE) * MINUTE).toISOString();
+  await storage.forTenant(line.tenantId, (store) => store.jobs.enqueue({ type: JOB.limit, payload: {}, dedupeKey: `${JOB.limit}:watch:${at}`, runAt: at }));
+}
+
+async function applyLimit(runtime: PhoneRuntime, line: PhoneLine, { payload }: Job): Promise<void> {
+  const { storage, clock, logger } = runtime;
+  const isStart = ofLimit.parse(payload).isStart === true;
   const { tenantId, file, passCallsTo } = line;
   const { limit, timeZone, team } = file;
   const now = clock.now();
   const month = monthOf(now, timeZone);
-  const { usage, before } = await storage.forServer(tenantId, async (_, { phone }) => ({ usage: await phone.usage(month.from.toISOString(), month.to.toISOString()), before: await phone.passesTo() }));
-  const minutes = usage.seconds / 60;
+  // No call lasts longer than this: the platform ends it.
+  const since = new Date(Math.max(month.from.getTime(), now.getTime() - (file.line.maxMinutesPerCall + 1) * MINUTE)).toISOString();
+  const { usage, before, running } = await storage.forServer(tenantId, async (_, { phone }) => ({ usage: await phone.usage(month.from.toISOString(), month.to.toISOString()), before: await phone.passesTo(), running: await phone.running(since) }));
+  const minutes = (usage.seconds + running.seconds) / 60;
   const isReached = limit !== undefined && minutes >= limit.minutesPerMonth;
   const goesTo = typeof limit?.whenReached === "object" ? limit.whenReached.callsGoTo : undefined;
   const wanted = isReached && goesTo !== undefined ? goesTo : null;
@@ -201,11 +238,15 @@ async function applyLimit({ storage, clock }: PhoneRuntime, line: PhoneLine): Pr
     // First the platform: when it cannot be done, the team is not told that it was.
     await passCallsTo(wanted);
     await storage.forServer(tenantId, (_, { phone }) => phone.setPassesTo(wanted));
+  } else if (isStart && passCallsTo !== undefined && (goesTo !== undefined || before !== null)) {
+    // After restoring a copy, what is written here may not be how the platform is: it could go on passing the calls.
+    await passCallsTo(wanted).catch((error: unknown) => logger.child("phone", { tenantId }).warn("Nobody could check in the platform where the calls go", { error }));
   }
+  if (!isReached && running.calls > 0 && limit !== undefined) await watchLimit(runtime, line, Math.max(MINUTE, ((limit.minutesPerMonth - minutes) / running.calls) * MINUTE));
   const use = {
     minutes,
     limit: limit?.minutesPerMonth ?? 0,
-    usd: usage.costUsd + ((usage.seconds - usage.pricedSeconds) / 60) * (limit?.usdPerMinute ?? 0),
+    usd: usage.costUsd + ((usage.seconds + running.seconds - usage.pricedSeconds) / 60) * (limit?.usdPerMinute ?? 0),
     until: month.nextDay,
     ...(goesTo === undefined ? {} : { goesTo }),
   };
@@ -441,8 +482,11 @@ export function handlePhoneJobs(worker: PostgresJobWorker, runtime: PhoneRuntime
   for (const [type, handle] of Object.entries(HANDLERS)) {
     worker.on(type, async (job) => {
       const line = runtime.lineOf(job.tenantId);
-      // Its folder was taken away: nobody answers its phone any more.
-      if (line === undefined) return;
+      if (line === undefined) {
+        // Its folder was taken away: nobody answers its phone any more. What the team did not read, somebody has to know.
+        if (type === JOB.notice || type === JOB.send) await runtime.alerts.send({ level: "warning", title: "A notice of a business that is not here", message: "Its folder was taken away with a call that nobody was told about. It is in its panel.", tenantId: job.tenantId });
+        return;
+      }
       await handle(runtime, line, job);
     });
   }

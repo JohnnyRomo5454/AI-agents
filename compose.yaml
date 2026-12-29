@@ -21,6 +21,8 @@ x-app: &app
     INTUIT_CLIENT_SECRET: ${INTUIT_CLIENT_SECRET:-}
     # The phones that it answers: a folder for each business (docs/phone.md). Empty: none.
     BUSINESSES_DIR: ${ANSWER_PHONES:+/app/businesses}
+    # yes, or no to stop answering without deleting anything.
+    ANSWER_PHONES: ${ANSWER_PHONES:-}
     OPERATOR_TELEGRAM_BOT_TOKEN: ${OPERATOR_TELEGRAM_BOT_TOKEN:-}
     OPERATOR_TELEGRAM_CHAT_ID: ${OPERATOR_TELEGRAM_CHAT_ID:-}
     OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}

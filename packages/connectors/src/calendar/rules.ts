@@ -18,6 +18,8 @@ export interface CalendarRules {
   hours: Readonly<Partial<Record<number, readonly OpenHours[]>>>;
   /** They replace the hours of that day: "2026-11-26", or "*-12-25" for every year. Empty is closed. */
   specialDays?: Readonly<Record<string, readonly OpenHours[]>>;
+  /** No visit starts earlier than this, although it is open. */
+  firstStart?: LocalTime;
   /** No visit starts later than this. */
   lastStart?: LocalTime;
   /** To go from one visit to the next one. */
@@ -79,7 +81,7 @@ export function freeSlots({ rules, minutes, from, to, now, busy }: SlotQuery): S
 }
 
 /** Instants at which a visit of that length could start that day, if nothing was booked. */
-function startsOf(day: LocalDate, { timeZone, hours, specialDays = {}, lastStart = "24:00", stepMinutes }: CalendarRules, minutes: number): number[] {
+function startsOf(day: LocalDate, { timeZone, hours, specialDays = {}, firstStart = "00:00", lastStart = "24:00", stepMinutes }: CalendarRules, minutes: number): number[] {
   const open = specialDays[day] ?? specialDays[`*${day.slice(4)}`] ?? hours[weekdayOf(day)] ?? [];
   const instantOf = (time: LocalTime): number | undefined =>
     (time === "24:00" ? fromLocal({ date: addDays(day, 1), time: "00:00" }, timeZone) : fromLocal({ date: day, time }, timeZone))?.getTime();
@@ -87,6 +89,7 @@ function startsOf(day: LocalDate, { timeZone, hours, specialDays = {}, lastStart
     const close = instantOf(to);
     const found: number[] = [];
     for (let minute = minutesOf(from); minute < minutesOf(to) && minute <= minutesOf(lastStart); minute += stepMinutes) {
+      if (minute < minutesOf(firstStart)) continue;
       // Undefined in the hour that the spring change skips. The visit lasts the same, also when the clock changes in the middle.
       const start = instantOf(timeOf(minute));
       if (start !== undefined && close !== undefined && start + minutes * MINUTE <= close) found.push(start);

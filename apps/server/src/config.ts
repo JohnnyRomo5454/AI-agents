@@ -43,6 +43,8 @@ export const configSchema = logConfigSchema.extend({
   INTUIT_CLIENT_SECRET: z.string().optional(),
   /** The businesses whose phone this server answers: a folder for each one (docs/phone.md). Without it, none. */
   BUSINESSES_DIR: z.string().optional(),
+  /** `no`: this server answers none, although the folder is there. */
+  ANSWER_PHONES: z.enum(["yes", "no"], { error: 'write "yes" or "no"' }).optional(),
   /** Where whoever runs the server is told of what fails: a bot of Telegram and a chat. Without them, only in the log. */
   OPERATOR_TELEGRAM_BOT_TOKEN: z.string().optional(),
   OPERATOR_TELEGRAM_CHAT_ID: z.string().regex(/^-?\d+$/, "it is a number").optional(),
@@ -113,5 +115,5 @@ export function readConfig(env: Readonly<Record<string, string | undefined>> = p
   } else if (config.SERVER_SECRET === undefined) {
     throw new AppError("invalid_input", "Configuration: SERVER_SECRET is missing. With a real database it must not change between starts");
   }
-  return config;
+  return config.ANSWER_PHONES === "no" ? { ...config, BUSINESSES_DIR: undefined } : config;
 }

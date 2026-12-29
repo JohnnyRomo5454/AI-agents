@@ -80,10 +80,17 @@ describe("a copy of the database", () => {
       };
       expect(await use(before)).toContain("OK: signed in, asked and was answered");
 
+      // Two texts wait: one that was due when the copy was made, and one for much later.
+      await query(urlOf(before), `insert into jobs (tenant_id, id, type, payload, run_at, max_attempts, created_at) select tenant_id, 'job_due', 'phone.send', '{}', now() - interval '1 minute', 5, now() from tenants limit 1`);
+      await query(urlOf(before), `insert into jobs (tenant_id, id, type, payload, run_at, max_attempts, created_at) select tenant_id, 'job_later', 'phone.reminder', '{}', now() + interval '30 days', 5, now() from tenants limit 1`);
+
       const copy = join(folder, "copy.dump");
       await run(join(root, "deploy/backup.sh"), [copy], { env: { ...process.env, ADMIN_URL: urlOf(before) } });
       await createEmpty(after);
-      await run(join(root, "deploy/restore.sh"), [copy], { env: { ...process.env, ADMIN_URL: urlOf(after), OWNER: owner } });
+      const { stderr } = await run(join(root, "deploy/restore.sh"), [copy], { env: { ...process.env, ADMIN_URL: urlOf(after), OWNER: owner } });
+      // What may have been sent after the copy is not sent again by itself.
+      expect(stderr).toContain("1 messages were waiting in the copy");
+      expect(await query(urlOf(after), "select id, status from jobs where id in ('job_due', 'job_later') order by id")).toEqual([{ id: "job_due", status: "dead" }, { id: "job_later", status: "queued" }]);
 
       expect(await use(after)).toContain("the 2 messages of before are there");
       // The isolation between businesses came back with the data: its own owner sees nothing without saying whose.

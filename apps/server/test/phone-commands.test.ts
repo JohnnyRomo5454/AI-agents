@@ -157,9 +157,9 @@ describe("check", () => {
   it("says that a file has something wrong, with its name", async () => {
     const { phone, folder } = await commands();
     await writeFile(join(folder, "arce/business.json"), '{ "name": "Arce", }');
-    expect((await phone("check", "arce")).text).toContain("It is not valid JSON");
+    expect((await phone("check", "arce")).text).toContain("No es un JSON válido");
     expect((await phone("check")).text).toContain("Hay: arce.");
-    expect((await phone("check", "olmo")).text).toContain("There is no");
+    expect((await phone("check", "olmo")).text).toContain("No existe");
   });
 });
 
@@ -259,6 +259,32 @@ describe("the small ones", () => {
     telegram.failNext({ status: 403, body: { ok: false } });
     const failed = await phone("notice", "arce");
     expect([failed.code, failed.text.includes(`[falló] telegram:${CHAT}`), resend.emails.length]).toEqual([1, true, 2]);
+  });
+
+  it("send a notice with only the keys of the notices, whatever else the business uses", async () => {
+    const business = { ...own("limpieza-arce"), notices: { telegram: { chatId: CHAT } } };
+    const others = { RETELL_API_KEY: "", TWILIO_ACCOUNT_SID: "", TWILIO_AUTH_TOKEN: "", RESEND_API_KEY: "" };
+    const { phone, folder, telegram } = await commands({ business, keys: others });
+    await rm(join(folder, "google.json"));
+    expect(await phone("notice", "arce")).toMatchObject({ code: 0 });
+    expect(telegram.sent).toMatchObject([{ to: CHAT }]);
+    const without = await commands({ business, keys: { ...others, TELEGRAM_BOT_TOKEN: "" } });
+    const { code, text } = await without.phone("notice", "arce");
+    expect([code, text.trim(), without.telegram.sent]).toEqual([1, "Faltan llaves: TELEGRAM_BOT_TOKEN", []]);
+  });
+
+  it("say in Spanish what is wrong in the file, and give the next command in Spanish", async () => {
+    const { line, ...rest } = own("limpieza-arce");
+    const { phone } = await commands({ business: { ...rest, line, timeZone: "Vancouver", team: { ...rest.team, phone: "604 555 0101" } } });
+    const { text } = await phone("check", "arce");
+    expect(text).toContain('timeZone: no es una zona horaria. Escríbela como "America/Vancouver"');
+    expect(text).toContain('team.phone: escríbelo con su país, como "+16045550142"');
+  });
+
+  it("warn that nobody of the team ever answers", async () => {
+    const business = own("limpieza-arce");
+    const { phone } = await commands({ business: { ...business, team: { ...business.team, hours: {} } } });
+    expect((await phone("check", "arce")).text).toContain("team.hours está vacío");
   });
 
   it("say that the use is in the server, and which commands there are", async () => {

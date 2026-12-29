@@ -144,6 +144,14 @@ const spelledPhones = (folded: string): string[] => [...folded.matchAll(SPELLED_
 const knowsPhone = (digits: string, { statements, said }: Evidence): boolean =>
   [...statements.flatMap(({ figures }) => figures), ...said].some((figure) => figure.kind === "phone" && sameFigure(figure, { kind: "phone", values: [digits], text: digits, at: 0 }));
 
+/** "Does it end in 41?": the last figures of a phone that is known, asked to be sure of it. */
+const ENDS_IN = /(?<!\p{L})(?:(?:acab|termin)\p{L}*(?: en| con)?|ultim[oa]s? (?:\p{L}+ )?(?:cifras?|digitos?|numeros?)(?: \p{L}+)?|end(?:s|ing)?(?: in| with)?|last (?:\p{L}+ )?digits?(?: \p{L}+)?)[\s:,]*$/u;
+const endsAPhone = (folded: string, { at, values }: Figure, { statements, said }: Evidence): boolean => {
+  const [digits = ""] = values;
+  if (!/^\d{2,4}$/.test(digits) || !ENDS_IN.test(folded.slice(0, at))) return false;
+  return [...statements.flatMap(({ figures }) => figures), ...said].some((figure) => figure.kind === "phone" && (figure.values[0] ?? "").replace(/\D/g, "").endsWith(digits));
+};
+
 const problem = (code: AnswerProblem["code"], message: string): AnswerProblem => ({ code, message });
 
 /** Every citation of the passage with the words that it supports. */
@@ -191,7 +199,7 @@ function figureProblem(passage: string, before: string, evidence: Evidence, now:
     const { kind, values } = figure;
     if (kind === "number") {
       const isCounting = values.every((value) => Number(value) <= MAX_COUNT && Number.isInteger(Number(value)));
-      if (isCounting || values.some((value) => ALWAYS_TRUE.has(value) || evidence.numbers.has(value))) continue;
+      if (isCounting || endsAPhone(folded, figure, evidence) || values.some((value) => ALWAYS_TRUE.has(value) || evidence.numbers.has(value))) continue;
     } else if (kind === "code") {
       if (evidence.text.includes(values[0] ?? "")) continue;
     } else {

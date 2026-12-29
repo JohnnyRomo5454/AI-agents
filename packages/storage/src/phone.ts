@@ -47,6 +47,17 @@ export function phoneOf(tenant: Tenant) {
       return { calls, seconds, costUsd: cost, pricedSeconds: priced };
     },
 
+    /** The calls that are going on, and how long they have been. One that began before `since` lost its end: it does not count. */
+    async running(since: Timestamp): Promise<{ calls: number; seconds: number }> {
+      const { rows } = await tenant.query<{ calls: number; seconds: number }>(
+        `select count(*)::int as calls, coalesce(sum(greatest(0, extract(epoch from $3::timestamptz - started_at))), 0)::float8 as seconds
+         from calls where tenant_id = $1 and started_at >= $2::timestamptz and ending is null`,
+        since,
+        nowOf(tenant),
+      );
+      return rows[0] ?? { calls: 0, seconds: 0 };
+    },
+
     /** Oldest first. */
     async between(from: Timestamp, to: Timestamp): Promise<EndedCall[]> {
       const { rows } = await tenant.query<{ id: string; conversation_id: string; from_number: string; started_at: Date; seconds: number; report: CallReport | null }>(

@@ -179,12 +179,32 @@ describe("talk", () => {
 });
 
 describe("the address of this computer", () => {
-  const program = (code: string, timeoutMs = 10_000) => openTunnel({ command: process.execPath, argsFor: (port) => ["-e", code, String(port)], timeoutMs });
+  const program = (code: string, timeoutMs = 10_000, waits: { connectMs?: number; settleMs?: number } = { connectMs: 100, settleMs: 0 }) => openTunnel({ command: process.execPath, argsFor: (port) => ["-e", code, String(port)], timeoutMs, ...waits });
+  const SAYS_ADDRESS = `console.error("INF |  https://some-words.trycloudflare.com   |");`;
+  const stays = "setInterval(() => {}, 1000);";
 
   it("is the one that the program says, also in the middle of its log", async () => {
     const tunnel = await program(`console.error("INF Requesting new quick Tunnel on trycloudflare.com... https://api.trycloudflare.com/tunnel"); setTimeout(() => console.error("INF |  https://port-" + process.argv.at(-1) + ".trycloudflare.com   |"), 50); setInterval(() => {}, 1000);`)(3055);
     expect(tunnel?.url).toBe("https://port-3055.trycloudflare.com");
     tunnel?.close();
+  });
+
+  it("is given once the program says that it is connected, and not before", async () => {
+    const started = performance.now();
+    const tunnel = await program(`${SAYS_ADDRESS} setTimeout(() => console.error("INF Registered tunnel connection connIndex=0"), 600); ${stays}`, 10_000, { connectMs: 8000, settleMs: 200 })(1);
+    const took = performance.now() - started;
+    expect([took >= 750, took < 6000]).toEqual([true, true]);
+    tunnel?.close();
+  });
+
+  it("is given anyway when the program never says that it is connected", async () => {
+    const tunnel = await program(`${SAYS_ADDRESS} ${stays}`)(1);
+    expect(tunnel?.url).toBe("https://some-words.trycloudflare.com");
+    tunnel?.close();
+  });
+
+  it("is none when the program ends before connecting", async () => {
+    await expect(program(`${SAYS_ADDRESS} setTimeout(() => process.exit(1), 100);`, 10_000, { connectMs: 8000 })(1)).rejects.toThrow("it ended with 1");
   });
 
   it("is none when the program is not there", async () => {
