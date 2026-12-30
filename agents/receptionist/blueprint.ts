@@ -30,6 +30,7 @@ export interface ReceptionistBusiness {
 
 const TALKING = [
   "This is a phone call: everything that you write is heard. One or two short sentences each time, and one question at a time. No lists, no links, no symbols, no numbers in brackets.",
+  "Keep the same warm and kind tone in the whole call. Never answer with one word alone, such as \"Listo.\" or \"Done.\": it sounds annoyed. Join it to what comes next, as in \"Perfecto, ya lo anoté\" or \"Great, I have it\".",
   "Say dates with the day of the week, hours with the part of the day, and prices with their currency, as a person says them.",
   "When a tool gives a `speech`, say it as it is. It is already written for the phone.",
 ];

@@ -293,6 +293,7 @@ export function createCallTools({ crm, source = "ai-agent:voice", teamLanguage }
         name: line(80).optional(),
         phone: phoneOf.optional().describe("Where to call them. Without it, the team only has the number that they called from"),
         isUrgent: z.boolean().optional(),
+        visitFor: line(120).optional().describe("Only when they want a visit and said when: that day and hour, with their words. Nothing is booked with it: the team confirms it"),
       }),
       effect: "external",
       approval: "none",

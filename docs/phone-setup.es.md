@@ -121,7 +121,7 @@ Desde tu computadora, sin servidor, es igual con `npm run phone -- new mi-negoci
    docker compose run --rm phone voices mi-negocio --es
    ```
 
-   Escúchala antes en español: no todas lo hablan bien. Su código va en `line.voiceId`.
+   Escúchala antes en español: no todas lo hablan bien. Su código va en `line.voiceId`. Si cambia de ánimo entre una frase y otra, baja `line.voiceTemperature` (de 0 a 2, normal 0.4); si suena plana, súbelo un poco.
 
 El modelo es [Tell-1](https://www.retellai.com/tell-1), el que Retell recomienda para llamadas. Para usar otro de [su lista](https://docs.retellai.com/api-references/create-retell-llm), escríbelo en `line.model`: cambia lo que cuesta cada minuto.
 

@@ -97,7 +97,7 @@ export function createReceptionistVoice({ services, today }: VoiceTextDeps): Rec
     book_visit: visitTool(
       (visit, language) =>
         language === "es"
-          ? `Listo. Tu visita es ${moment(visit, "es")}. Tu código es ${sayCode(visit.code ?? "", "es")}. Lo repito: ${sayCode(visit.code ?? "", "es")}. ¿Te ayudo con algo más?`
+          ? `¡Listo, tu visita quedó reservada! Es ${moment(visit, "es")}. Tu código es ${sayCode(visit.code ?? "", "es")}. Lo repito: ${sayCode(visit.code ?? "", "es")}. ¿Te ayudo con algo más?`
           : `All set. Your visit is on ${moment(visit, "en")}. Your code is ${sayCode(visit.code ?? "", "en")}. Again: ${sayCode(visit.code ?? "", "en")}. Anything else?`,
       (visit, input, team) => {
         const { name, address } = input as { name: string; address: string };
@@ -121,11 +121,11 @@ export function createReceptionistVoice({ services, today }: VoiceTextDeps): Rec
       note: (input, data) => ((data as VisitsFound).found ? { result: "answered", contact: contactOf(input) } : undefined),
     },
     change_visit: visitTool(
-      (visit, language) => (language === "es" ? `Listo. Ahora tu visita es ${moment(visit, "es")}. El código es el mismo. ¿Te ayudo con algo más?` : `Done. Your visit is now on ${moment(visit, "en")}. The code is the same. Anything else?`),
+      (visit, language) => (language === "es" ? `¡Listo, ya la cambié! Ahora tu visita es ${moment(visit, "es")}. El código es el mismo. ¿Te ayudo con algo más?` : `All done! Your visit is now on ${moment(visit, "en")}. The code is the same. Anything else?`),
       (visit, input, team) => ({ result: "moved", done: team === "es" ? sentence(`Movió la visita ${codeOf(visit)}. Ahora es ${written(visit, "es")}`) : `Moved the visit ${codeOf(visit)} to ${written(visit, "en")}.`, contact: contactOf(input) }),
     ),
     cancel_visit: visitTool(
-      (visit, language) => (language === "es" ? `Listo. Tu visita de ${moment(visit, "es").replace(/^el /, "")} queda cancelada. ¿Te ayudo con algo más?` : `Done. Your visit on ${moment(visit, "en")} is cancelled. Anything else?`),
+      (visit, language) => (language === "es" ? `Listo, ya está. Tu visita de ${moment(visit, "es").replace(/^el /, "")} queda cancelada. ¿Te ayudo con algo más?` : `That's done. Your visit on ${moment(visit, "en")} is cancelled. Anything else?`),
       (visit, input, team) => ({ result: "cancelled", done: team === "es" ? sentence(`Canceló la visita ${codeOf(visit)}, que era ${written(visit, "es")}`) : `Cancelled the visit ${codeOf(visit)}, which was ${written(visit, "en")}.`, contact: contactOf(input) }),
     ),
     take_message: {
@@ -135,13 +135,13 @@ export function createReceptionistVoice({ services, today }: VoiceTextDeps): Rec
         return `The team has your message${phone === undefined ? "" : `, and they will call you at ${sayPhone(phone, "en")}`}. Anything else?`;
       },
       note: (input, data, team) => {
-        const { about, isUrgent = false } = input as { about: string; isUrgent?: boolean };
+        const { about, isUrgent = false, visitFor } = input as { about: string; isUrgent?: boolean; visitFor?: string };
         const { leadId } = data as { leadId: string };
         const said = about.replace(/[.\s]+$/, "");
         const [done, nextStep] =
           team === "es"
-            ? [`Dejó un recado: "${said}".`, isUrgent ? "Llámale ahora: dijo que es urgente." : "Llámale."]
-            : [`Took a message: "${said}".`, isUrgent ? "Call them back now: they said that it is urgent." : "Call them back."];
+            ? [`Dejó un recado: "${said}".`, isUrgent ? "Llámale ahora: dijo que es urgente." : visitFor === undefined ? "Llámale." : `Confírmale la cita (${visitFor.replace(/[.\s]+$/, "")}). Todavía no está reservada.`]
+            : [`Took a message: "${said}".`, isUrgent ? "Call them back now: they said that it is urgent." : visitFor === undefined ? "Call them back." : `Confirm the visit with them (${visitFor.replace(/[.\s]+$/, "")}). It is not booked yet.`];
         return { result: "message", done, nextStep, ...(isUrgent ? { isUrgent } : {}), contact: contactOf(input), leadId };
       },
     },

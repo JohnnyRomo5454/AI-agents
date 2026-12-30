@@ -244,6 +244,17 @@ describe("who asked for something and left no message", () => {
   });
 });
 
+describe("a message about a visit", () => {
+  it("says that the day has to be confirmed, not only to call", async () => {
+    const world = await createPhoneWorld({ businesses: OLMO });
+    await world.call("pinturas-olmo", { lines: [{ caller: "Quiero pintar mi sala el miércoles a las tres" }, { asks: "take_message", with: { about: "Pintar la sala el miércoles a las tres", name: "Ari", phone: "604 555 0142", visitFor: "el miércoles a las tres" } }] });
+    await world.pass(MINUTE);
+    const [{ text = "" } = {}] = world.telegram.sent;
+    expect(text).toContain("Qué falta: Confírmale la cita (el miércoles a las tres). Todavía no está reservada.");
+    expect(text).not.toContain("Llámale");
+  });
+});
+
 describe("a business that starts its visits later than it opens", () => {
   it("does not book before that hour, although it is open", async () => {
     const { visits, ...rest } = ARCE["limpieza-arce"];

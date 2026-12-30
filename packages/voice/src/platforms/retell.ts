@@ -24,6 +24,8 @@ export interface RetellOptions {
   /** Of the exported agent. */
   language?: readonly string[];
   voiceId?: string;
+  /** From 0, always the same, to 2, very expressive. Without it, the one of Retell: 1. */
+  voiceTemperature?: number;
   agent?: RetellAgentOptions;
   clock?: Clock;
 }
@@ -226,6 +228,7 @@ export class RetellVoice implements VoicePlatform {
         ...(name === undefined ? {} : { agent_name: name }),
         response_engine: { type: "retell-llm", llm_id: "REPLACE_WITH_LLM_ID" },
         voice_id: this.#options.voiceId ?? "REPLACE_WITH_VOICE_ID",
+        ...(this.#options.voiceTemperature === undefined ? {} : { voice_temperature: this.#options.voiceTemperature }),
         language: language.length === 1 ? language[0] : language,
         ...(timeZone === undefined ? {} : { timezone: timeZone }),
         ...(maxMinutes === undefined ? {} : { max_call_duration_ms: Math.round(maxMinutes * 60_000) }),

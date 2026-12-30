@@ -121,7 +121,7 @@ From your computer, without a server, it is the same with `npm run phone -- new 
    docker compose run --rm phone voices my-business
    ```
 
-   Listen to it first in the language of the customers. Its code goes in `line.voiceId`.
+   Listen to it first in the language of the customers. Its code goes in `line.voiceId`. If its mood changes between one sentence and the next, lower `line.voiceTemperature` (from 0 to 2, normally 0.4); if it sounds flat, raise it a little.
 
 The model is [Tell-1](https://www.retellai.com/tell-1), the one that Retell recommends for calls. To use another of [its list](https://docs.retellai.com/api-references/create-retell-llm), write it in `line.model`: it changes what each minute costs.
 

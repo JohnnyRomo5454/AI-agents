@@ -267,6 +267,7 @@ export function openLine({ id, file, keys }: BusinessFolder, blueprint: AgentBlu
           clock,
           language: languages.map((language) => LOCALE[language]),
           ...(own.voiceId === undefined ? {} : { voiceId: own.voiceId }),
+          voiceTemperature: own.voiceTemperature,
           agent: { name, timeZone, maxMinutes: own.maxMinutesPerCall, keywords: [name, ...servicesOf(file).map(({ id: service }) => service)], model: own.model ?? RETELL_MODEL },
         })
       : new VapiVoice({ auth: { sharedSecret: stage?.signingKey ?? keyOf(keys, "VAPI_SECRET") }, transfers, clock, assistantName: name, timeZone, maxMinutes: own.maxMinutesPerCall });

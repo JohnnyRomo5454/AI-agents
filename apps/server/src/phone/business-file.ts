@@ -43,6 +43,8 @@ const lineSchema = z.strictObject({
   number: phone.optional(),
   /** Of the list of the platform: `npm run phone -- voices`. */
   voiceId: line(100).optional(),
+  /** How much the voice changes of mood, from 0 to 2. The one of Retell is 1, and a sentence can sound happy and the next one annoyed. */
+  voiceTemperature: z.number().min(0).max(2).default(0.4),
   /** The language model of the platform. Without it, the one that Retell recommends: `RETELL_MODEL`. */
   model: line(60).optional(),
   maxMinutesPerCall: z.number().min(1).max(60).default(10),
