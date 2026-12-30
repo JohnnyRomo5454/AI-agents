@@ -24,6 +24,35 @@ describe("how much the phone was used", () => {
     expect(await phone(tenantId, (one) => one.usage(at(10), at(20)))).toEqual({ calls: 0, seconds: 0, costUsd: 0, pricedSeconds: 0 });
   });
 
+  it("goes on counting what was erased, once and without who called", async () => {
+    const tenantId = await t.newTenant();
+    await call(tenantId, "first", at(0), { durationSeconds: 90, costUsd: 0.2 });
+    await call(tenantId, "second", at(0), { durationSeconds: 30 });
+    await call(tenantId, "ringing", at(0));
+    const before = await phone(tenantId, (one) => one.usage(at(0), at(2)));
+    const erase = () => t.storage.forTenant(tenantId, (store) => store.privacy.eraseCustomer("voice", "+16045550142"));
+    expect(await erase()).toMatchObject({ calls: 3 });
+    expect(await erase()).toMatchObject({ calls: 0 });
+    expect(await phone(tenantId, (one) => one.usage(at(0), at(2)))).toEqual(before);
+    expect(await phone(tenantId, (one) => one.between(at(0), at(2)))).toEqual([]);
+    // They call again, and are erased again.
+    await call(tenantId, "third", at(0), { durationSeconds: 60 });
+    await erase();
+    expect(await phone(tenantId, (one) => one.usage(at(0), at(2)))).toEqual({ calls: 3, seconds: 180, costUsd: 0.2, pricedSeconds: 90 });
+  });
+
+  it("goes on counting what was too old to keep, and forgets it too when its month is long gone", async () => {
+    const tenantId = await t.newTenant({ retentionDays: 5 });
+    await call(tenantId, "old", at(0), { durationSeconds: 90 });
+    const usage = () => phone(tenantId, (one) => one.usage(at(0), at(1)));
+    t.clock.advance(6 * DAY);
+    expect(await t.storage.cleanUp()).toMatchObject({ conversations: 1 });
+    expect(await usage()).toMatchObject({ calls: 1, seconds: 90 });
+    t.clock.advance(60 * DAY);
+    await t.storage.cleanUp();
+    expect(await usage()).toMatchObject({ calls: 0, seconds: 0 });
+  });
+
   it("gives the calls in order, with their record", async () => {
     const tenantId = await t.newTenant();
     await call(tenantId, "b", at(1), {});

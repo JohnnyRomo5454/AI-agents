@@ -43,6 +43,8 @@ export interface CallFacts {
   /** An emergency, or something that they said that cannot wait. */
   isUrgent: boolean;
   contact: NonNullable<CallNote["contact"]>;
+  /** They wanted something, in these words, and left no message. */
+  asked?: string;
   leadId?: string;
 }
 
@@ -156,13 +158,14 @@ export function factsOf(call: CallRecord, deps: ReportDeps): CallFacts {
 
   const reason = reasonOf(call);
   const things = notes.flatMap((note) => note.done ?? []);
-  const outcome = things.length > 0 ? things.join(" ") : result === "emergency" ? words.emergency : result === "nothing" ? words.nothingDone : result === "no_answer" ? (spoke ? words.nobodyThere : words.nobodySpoke) : "";
+  const outcome = things.length > 0 ? things.join(" ") : result === "emergency" ? words.emergency : result === "nothing" ? (pending === undefined ? words.nothingDone : "") : result === "no_answer" ? (spoke ? words.nobodyThere : words.nobodySpoke) : "";
   const summary = [...(reason === "" ? [] : [`${words.theySaid}: "${reason}"${/[.!?]$/.test(reason) ? "" : "."}`]), outcome, ...(nextSteps.length === 0 ? [] : [`${words.next}: ${nextSteps.join(" ")}`])].filter((part) => part !== "").join(" ");
   const leadId = notes.findLast((note) => note.leadId !== undefined)?.leadId;
   return {
     report: { result, reason, summary, done: things, nextSteps: [...new Set(nextSteps)], warnings },
     isUrgent: isEmergency || notes.some((note) => note.isUrgent === true),
     contact: Object.assign({}, pending?.phone === undefined ? {} : { phone: pending.phone }, ...notes.map((note) => note.contact ?? {})) as CallFacts["contact"],
+    ...(pending === undefined ? {} : { asked: pending.said }),
     ...(leadId === undefined ? {} : { leadId }),
   };
 }

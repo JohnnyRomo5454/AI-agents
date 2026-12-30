@@ -118,6 +118,7 @@ What the [phone of a business](phone.md) needs besides:
 | `customer_texts` | The texts that left for a customer, with the key that makes each of them leave once. Of the phone, only a hash. Deleted with the call |
 | `visit_texts` | The visits whose customer said yes to texts, and the call in which they said it. Without a row here nobody is written to about a visit. Deleted with the call |
 | `text_opt_outs` | Who asked for no more texts, as a hash. It is kept when everything else about them is deleted: otherwise they would be written to again |
+| `erased_usage` | The minutes of the calls that were erased, added up by hour and without anything of who called: the month of the business goes on counting them. Deleted after 62 days |
 | `phone_lines` | Where the calls of a business go when its month reached the limit, and what its team was told of it |
 
 ## Money

@@ -8,6 +8,8 @@ const DANGER = [
   "(?:hay|es) un incendio|hay fuego|se (?:esta )?(?:quema|incendia|quemando|incendiando)|lleno de humo|mucho humo",
   "(?:can't|cannot|can not|isn't|is not|not) breath(?:e|ing)|unconscious|passed out|heart attack|electrocuted|bleeding|(?:badly|seriously) (?:hurt|injured)|(?:is|am|are|got|someone|somebody|he's|she's|i'm) (?:hurt|injured)|broke (?:his|her|my) (?:leg|arm|head|back)",
   "no (?:puede |puedo )?respir(?:a|ar)|inconsciente|se desmayo|infarto|se electrocuto|electrocutad[oa]|sangrando|sangra|(?:hay|esta|estoy) (?:un |una |mal )?(?:herid|lesionad)[oa]s?|se (?:rompio|quebro) (?:la|el) (?:pierna|brazo|cabeza|espalda)",
+  "(?<!not |n't )chok(?:ing(?! hazard)|ed on)|(?<!not |n't )(?:suffocating|drowning)|having (?:a|an) (?:seizure|stroke|(?:bad |severe |serious )?allergic reaction)|overdosed?|collapsed on the floor",
+  "(?:(?:se|me|te) )?(?:(?:esta|estoy|estan) )?(?:atragant|asfixi|convulsion)(?:a|o|ado|ada|ando|andose|andome|aron)|(?:se|me) (?:esta |estoy |estan )?ahog(?:a|o|ando)|ahogandose|convulsiones|sobredosis|(?:teniendo|dando|sufriendo) (?:un|una) (?:derrame|ataque|reaccion alergica)",
   "call (?:an )?ambulance|need an ambulance|una ambulancia",
 ].map((source) => new RegExp(`(?<!\\p{L})(?:${source})(?!\\p{L})`, "gu"));
 

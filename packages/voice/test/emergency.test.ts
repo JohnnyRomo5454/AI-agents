@@ -15,6 +15,12 @@ describe("isEmergency", () => {
     "Can you fix the gas leak in my kitchen",
     "Hay una fuga de gas y ayer también olía",
     "No, huele a gas",
+    "A guest is choking. Help now.",
+    "Una persona se está atragantando. Ayuda ya.",
+    "Mi hijo se atragantó con un pedazo de carne",
+    "Me estoy ahogando",
+    "He's having a seizure",
+    "Le está dando un ataque",
   ])("hears the danger in %o", (said) => expect(isEmergency(said)).toBe(true));
 
   it.each([
@@ -28,5 +34,11 @@ describe("isEmergency", () => {
     "My mother got hurt last week",
     "La semana pasada hubo mucho humo",
     "It was on fire two years ago",
+    "No, he's not choking anymore",
+    "Is that toy a choking hazard?",
+    "No se está ahogando nadie",
+    "El mes pasado se atragantó mi hijo",
+    "My mother had a stroke, so she needs help with the cleaning",
+    "Tuve una reacción alérgica a un producto, ¿cuáles usan?",
   ])("is calm about %o", (said) => expect(isEmergency(said)).toBe(false));
 });

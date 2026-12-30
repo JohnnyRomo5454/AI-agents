@@ -252,8 +252,15 @@ describe("take_message", () => {
     };
     expect(asked("es")).toContain("in Spanish even if they speak another language");
     expect(asked("en")).toContain("in English even if they speak another language");
-    expect(asked()).toBe("What they need, with their words");
+    expect(asked()).toMatch(/^What they need, with their words\. .*the day and the place/);
   });
+});
+
+describe("the phone of a message", () => {
+  const tool = createCallTools({ crm: new MemoryCrm() }).find(({ name }) => name === "take_message");
+  const takes = (phone: string): boolean => tool?.input.safeParse({ about: "A deep cleaning on Friday", phone }).success === true;
+  it.each(["604 555 0142", "(604) 555-0142", "1-604-555-0142", "+1 604 555 0142", "+503 2255 0142", "+593 99 555 0142"])("takes %s", (phone) => expect(takes(phone)).toBe(true));
+  it.each(["1-800-999-34", "604 555 014", "555-0142", "1 604 555 01422", "+1 604 555 014"])("asks again for %s, which nobody could call", (phone) => expect(takes(phone)).toBe(false));
 });
 
 describe("what is heard", () => {

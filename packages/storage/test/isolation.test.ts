@@ -56,6 +56,9 @@ async function fill(tenantId: TenantId) {
   await t.storage.connections.addPending(tenantId, "hash", { provider: "google", verifier: "secret", expiresAt: "2027-01-01T00:00:00.000Z" });
   await t.storage.coordinator.take(tenantId, "oauth:google", "secret", 60_000);
   await t.storage.coordinator.markDone(tenantId, "move:secret");
+  await t.storage.calls.open(tenantId, { callId: "erased", agentId: "support", from: "secret erased", to: "", language: "en", startedAt: at });
+  await t.storage.calls.end(tenantId, "erased", { at, endedBy: "caller", transcript: [], durationSeconds: 60 }, "en");
+  await t.storage.forTenant(tenantId, (store) => store.privacy.eraseCustomer("voice", "secret erased"));
   await t.storage.calls.open(tenantId, { callId: "c1", agentId: "support", from: "secret", to: "", language: "en", startedAt: at });
   await t.storage.calls.begin(tenantId, "c1", { toolCallId: "t1", tool: "book_visit", input: "secret", at, turn: 0 });
   const document = { ...documentOf(`${tenantId}:file-doc`, conversationId), createdAt: at };

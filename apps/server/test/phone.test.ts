@@ -212,7 +212,12 @@ describe("who asked for something and left no message", () => {
     await world.call("limpieza-arce", { lines: [{ caller: said }] });
     await world.pass(MINUTE);
     const [{ text = "" } = {}] = world.telegram.sent;
-    expect(text).toContain(`Llámale: no dejó recado, pero pidió algo: "${said}"`);
+    expect(text).toMatch(/^Pidió algo y no dejó recado\n/);
+    expect(text).toContain(`Pidió esto: "${said}"`);
+    expect(text).toContain("Qué falta: Llámale.");
+    expect(text).not.toContain("No se hizo nada");
+    // Once is enough.
+    expect(text.split(said)).toHaveLength(2);
     expect(text).toContain("(604) 555-0143 (llamó desde (604) 555-0142)");
   });
   it.each([["Perdón, me equivoqué de número."], ["¿Abren los domingos?"], ["Hola"]])("is not when they asked for nothing: %s", async (said) => {
@@ -305,7 +310,7 @@ describe("starting with the same folder again", () => {
     expect(await versionWith(changed)).toBe(2);
   });
 
-  it("does nothing with the jobs of a business whose folder was taken away", async () => {
+  it("keeps the notices of a business whose folder was taken away, and sends them once when it is back", async () => {
     const world = await createPhoneWorld({ businesses: { ...OLMO, ...ARCE } });
     await world.call("pinturas-olmo", { lines: messageOf("quiero pintar mi sala") });
     const { runtime, createWorker } = world.create(ARCE);
@@ -313,8 +318,31 @@ describe("starting with the same folder again", () => {
     world.clock.advance(MINUTE);
     await createWorker({}).runDue();
     expect(world.telegram.sent).toEqual([]);
+    expect(await world.dead("pinturas-olmo")).toHaveLength(1);
+    expect(world.alerts.sent).toMatchObject([{ level: "critical", tenantId: "pinturas-olmo" }]);
+    for (const _ of ["it is back", "and it starts again"]) {
+      const back = world.create({ ...OLMO, ...ARCE });
+      await back.runtime.phones?.prepare();
+      world.clock.advance(MINUTE);
+      await back.createWorker({}).runDue();
+    }
+    expect(world.telegram.sent).toHaveLength(1);
+    expect(world.telegram.sent[0]?.text).toContain("quiero pintar mi sala");
     expect(await world.dead("pinturas-olmo")).toEqual([]);
-    expect(world.alerts.sent).toMatchObject([{ level: "warning", tenantId: "pinturas-olmo" }]);
+  });
+
+  it("goes on passing the calls of a month that reached its limit, after erasing who spent it", async () => {
+    const limit = { minutesPerMonth: 1, warnAt: 0.8, usdPerMinute: 0.13, whenReached: { callsGoTo: "+16045550123" } };
+    const world = await createPhoneWorld({ businesses: { "pinturas-olmo": { ...OLMO["pinturas-olmo"], limit } } });
+    await world.call("pinturas-olmo", { callId: "long", durationSeconds: 75, lines: messageOf("quiero pintar mi sala") });
+    await world.pass(MINUTE);
+    const tenantId = world.tenant("pinturas-olmo");
+    const goesTo = () => world.runtime.storage.forServer(tenantId, (_, { phone }) => phone.passesTo());
+    expect(await goesTo()).toBe("+16045550123");
+    await world.runtime.storage.forTenant(tenantId, (store) => store.privacy.eraseCustomer("voice", "long"));
+    await world.runtime.phones?.prepare();
+    await world.pass(MINUTE);
+    expect(await goesTo()).toBe("+16045550123");
   });
 
   it("forgets everything of a person who asks for it, also what was waiting", async () => {

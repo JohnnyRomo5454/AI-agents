@@ -38,6 +38,9 @@ const WORDS = {
     minutes: (count: number) => (count === 1 ? "1 minute" : `${count} minutes`),
     lessThanOne: "less than a minute",
     nothingToDo: "Nothing.",
+    asked: "They asked for something and left no message",
+    askedFor: "They asked for this",
+    callBack: "Call them back.",
     nothingDone: "Nothing was done.",
     next: "To do",
     said: "They said",
@@ -54,6 +57,9 @@ const WORDS = {
     minutes: (count: number) => (count === 1 ? "1 minuto" : `${count} minutos`),
     lessThanOne: "menos de un minuto",
     nothingToDo: "Nada.",
+    asked: "Pidió algo y no dejó recado",
+    askedFor: "Pidió esto",
+    callBack: "Llámale.",
     nothingDone: "No se hizo nada.",
     next: "Qué falta",
     said: "Dijo",
@@ -90,8 +96,12 @@ export interface CallNoticeOptions {
   isCorrection?: boolean;
 }
 
+/** Whether those words have a phone that is not the one of the contact. */
+const isOtherIn = (said: string, phone: string | undefined): boolean =>
+  phone !== undefined && readFigures(said).figures.some((figure) => figure.kind === "phone" && !sameFigure(figure, { kind: "phone", values: [phone.replace(/\D/g, "")], text: "", at: 0 }));
+
 /** The contact is what they said in the call; the number that they called from proves nothing. */
-export function callNotice(call: CallRecord, { report, contact, isUrgent }: Pick<CallFacts, "report" | "contact" | "isUrgent">, { language, timeZone, isCorrection = false }: CallNoticeOptions): Notice {
+export function callNotice(call: CallRecord, { report, contact, isUrgent, asked }: Pick<CallFacts, "report" | "contact" | "isUrgent" | "asked">, { language, timeZone, isCorrection = false }: CallNoticeOptions): Notice {
   const words = WORDS[language];
   const clean = (text: string): string => withoutLinks(cleanText(text), language);
   const from = call.from === "" ? words.hidden : writtenPhone(call.from);
@@ -100,19 +110,22 @@ export function callNotice(call: CallRecord, { report, contact, isUrgent }: Pick
   const email = contact.email;
   const moment = writtenMoment(toLocal(call.startedAt, timeZone), language);
   const who = [...(contact.name === undefined ? [] : [clean(contact.name)]), phones, ...(email === undefined ? [] : [email])].join(", ");
-  const title = [...(isCorrection ? [words.correction] : []), ...(isUrgent && report.result !== "emergency" ? [words.urgent] : []), TITLES[report.result][language]].join(". ");
+  const title = [...(isCorrection ? [words.correction] : []), ...(isUrgent && report.result !== "emergency" ? [words.urgent] : []), asked === undefined ? TITLES[report.result][language] : words.asked].join(". ");
   // The first thing that they said can have the phone that they corrected after.
-  const isOther = phone !== undefined && readFigures(report.reason).figures.some((figure) => figure.kind === "phone" && !sameFigure(figure, { kind: "phone", values: [(contact.phone ?? "").replace(/\D/g, "")], text: "", at: 0 }));
+  const isOther = isOtherIn(report.reason, contact.phone);
   const more = [
-    ...(report.reason === "" ? [] : [`${words.said}: "${clean(report.reason)}"${isOther ? ` ${words.corrected(phone)}` : ""}`]),
+    // Once is enough.
+    ...(report.reason === "" || (asked !== undefined && asked.startsWith(report.reason)) ? [] : [`${words.said}: "${clean(report.reason)}"${isOther ? ` ${words.corrected(phone ?? "")}` : ""}`]),
     ...(report.warnings.length === 0 ? [] : [`${words.careful}: ${report.warnings.map(clean).join(" ")}`]),
   ].join("\n\n");
+  const steps = asked === undefined ? report.nextSteps : [words.callBack, ...report.nextSteps.slice(1)];
+  const done = [...report.done.map((one) => sentence(clean(one))), ...(asked === undefined ? [] : [`${words.askedFor}: "${clean(asked)}"${isOtherIn(asked, contact.phone) ? ` ${words.corrected(phone ?? "")}` : ""}`])];
   return {
     title,
     who,
     when: capital(`${moment}, ${minutesOf(call.ended?.durationSeconds ?? 0, language)}`),
-    what: report.done.length === 0 ? words.nothingDone : report.done.map((one) => sentence(clean(one))).join(" "),
-    next: report.nextSteps.length === 0 ? words.nothingToDo : report.nextSteps.map((one) => sentence(clean(one))).join(" "),
+    what: done.length === 0 ? words.nothingDone : done.join(" "),
+    next: steps.length === 0 ? words.nothingToDo : steps.map((one) => sentence(clean(one))).join(" "),
     ...(more === "" ? {} : { more }),
   };
 }

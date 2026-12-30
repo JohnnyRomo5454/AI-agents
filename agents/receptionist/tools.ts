@@ -89,11 +89,18 @@ const digitsOf = (text: string): string => text.replace(/\D/g, "");
 const endOf = (startsAt: string, minutes: number): string => new Date(Date.parse(startsAt) + minutes * 60_000).toISOString();
 const phoneKey = (phone: string): string => digitsOf(phone).slice(-10);
 
+/** Ten digits, or eleven with the 1. Of another country it starts with + and can be shorter. Nobody can call back a number that lacks one. */
+function isWholePhone(phone: string): boolean {
+  if (!/^\+?[\d\s().-]+$/.test(phone)) return false;
+  const digits = digitsOf(phone);
+  if (digits.startsWith("1")) return digits.length === 11;
+  return digits.length >= (phone.startsWith("+") ? 8 : 10) && digits.length <= 15;
+}
 const phoneOf = z
   .string()
   .trim()
   .max(30)
-  .refine((phone) => /^\+?[\d\s().-]+$/.test(phone) && digitsOf(phone).length >= 7 && digitsOf(phone).length <= 15, "is not a phone number: ask for it again, digit by digit")
+  .refine(isWholePhone, "is not a whole phone number: say that some digits are missing or left over, and ask for it again, digit by digit")
   .describe("In digits, as they said it. Never take it from the number that calls");
 /** What they hear before accepting must be all that is done, in one line and with nothing hidden. */
 const line = (max: number) => z.string().transform(cleanText).pipe(z.string().min(1).max(max));
@@ -275,12 +282,12 @@ const WRITTEN_IN: Record<Language, string> = { en: "in English", es: "in Spanish
 export function createCallTools({ crm, source = "ai-agent:voice", teamLanguage }: CallToolDeps): Tool[] {
   const about =
     teamLanguage === undefined
-      ? "What they need, with their words"
-      : `What they need, ${WRITTEN_IN[teamLanguage]} even if they speak another language: it is what the team reads. Stay close to their words, and leave names, addresses and numbers as they said them`;
+      ? "What they need, with their words. Of a visit, also the day and the place that they asked for"
+      : `What they need, ${WRITTEN_IN[teamLanguage]} even if they speak another language: it is what the team reads. Of a visit, also the day and the place that they asked for. Stay close to their words, and leave names, addresses and numbers as they said them`;
   return [
     defineTool({
       name: "take_message",
-      description: "Leaves a message for the team: when nobody can talk, when it is something that you cannot do, or when they prefer it. Repeat their phone before you use it. With a correction, use it again.",
+      description: "Leaves a message for the team: when nobody can talk, when it is something that you cannot do, or when they prefer it. If they want a visit, first ask which day suits them and where, and write both in it. Repeat their phone before you use it. With a correction, use it again.",
       input: z.object({
         about: line(500).describe(about),
         name: line(80).optional(),
@@ -305,7 +312,7 @@ export function createCallTools({ crm, source = "ai-agent:voice", teamLanguage }
     }),
     defineTool({
       name: "report_emergency",
-      description: "When somebody is in danger: a gas leak, a fire, somebody hurt. Use it at once, before anything else. Tell them the number that it returns and nothing more, and pass them to a person.",
+      description: "When somebody is in danger: a gas leak, a fire, somebody hurt or choking. Use it at once, before anything else. Tell them the number that it returns and nothing more, and pass them to a person.",
       input: z.object({ what: line(300).describe("What they said") }),
       effect: "read",
       approval: "none",

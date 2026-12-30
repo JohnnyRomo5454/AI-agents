@@ -32,14 +32,20 @@ export interface CustomerText {
 
 export function phoneOf(tenant: Tenant) {
   return {
-    /** Of the calls that started since `from` and before `to`, and already ended. */
+    /** Of the calls that started since `from` and before `to`, and already ended. Also of the ones that were erased. */
     async usage(from: Timestamp, to: Timestamp): Promise<PhoneUsage> {
       const { rows } = await tenant.query<{ calls: number; seconds: number; cost: number; priced: number }>(
-        `select count(*)::int as calls,
-                coalesce(sum((ending ->> 'durationSeconds')::numeric), 0)::float8 as seconds,
-                coalesce(sum((ending ->> 'costUsd')::numeric), 0)::float8 as cost,
-                coalesce(sum((ending ->> 'durationSeconds')::numeric) filter (where ending ? 'costUsd'), 0)::float8 as priced
-         from calls where tenant_id = $1 and started_at >= $2::timestamptz and started_at < $3::timestamptz and ending is not null`,
+        `select coalesce(sum(calls), 0)::int as calls, coalesce(sum(seconds), 0)::float8 as seconds, coalesce(sum(cost), 0)::float8 as cost, coalesce(sum(priced), 0)::float8 as priced
+         from (
+           select count(*) as calls,
+                  sum((ending ->> 'durationSeconds')::numeric)::float8 as seconds,
+                  sum((ending ->> 'costUsd')::numeric)::float8 as cost,
+                  sum((ending ->> 'durationSeconds')::numeric) filter (where ending ? 'costUsd')::float8 as priced
+           from calls where tenant_id = $1 and started_at >= $2::timestamptz and started_at < $3::timestamptz and ending is not null
+           union all
+           select sum(calls), sum(seconds), sum(cost_usd), sum(priced_seconds)
+           from erased_usage where tenant_id = $1 and hour >= $2::timestamptz and hour < $3::timestamptz
+         ) as both_of_them`,
         from,
         to,
       );
@@ -82,6 +88,18 @@ export function phoneOf(tenant: Tenant) {
       if (rows[0] === undefined || before === hash) return "same";
       await tenant.query("update calls set told = $3 where tenant_id = $1 and id = $2", callId, hash);
       return before === null ? "first" : "again";
+    },
+
+    /** The jobs that failed for good with that error wait again: what they needed is back. How many they were. */
+    async wakeUp(types: readonly string[], error: string): Promise<number> {
+      const { count } = await tenant.query(
+        `update jobs set status = 'queued', attempt = 0, run_at = $4::timestamptz, finished_at = null
+         where tenant_id = $1 and type = any ($2::text[]) and status = 'dead' and strpos(last_error, $3) > 0`,
+        types,
+        error,
+        nowOf(tenant),
+      );
+      return count;
     },
 
     /** Whoever asks first in that month gets true, and nobody else. */

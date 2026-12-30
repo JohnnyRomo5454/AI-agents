@@ -2,7 +2,7 @@
  * What the phone of a business does by itself once a call ended. Each thing is a job of its own: it is tried again by
  * itself, and one that fails never makes another one wait.
  */
-import type { Booking, CallRecord, CallReport, Clock, Job, Language, Messenger, NewJob, TenantStore } from "@ai-agents/contracts";
+import { AppError, type Booking, type CallRecord, type CallReport, type Clock, type Job, type Language, type Messenger, type NewJob, type TenantStore } from "@ai-agents/contracts";
 import { maskPhone, toAppError, toLocal, type Alerts, type Logger } from "@ai-agents/core";
 import type { InboundSms } from "@ai-agents/channels";
 import type { MayText, VisitResult } from "@ai-agents/receptionist";
@@ -118,10 +118,15 @@ async function planTexts(store: TenantStore, { file: { texts, timeZone } }: Phon
   if (texts?.review !== undefined) await plan(JOB.review, dayAfter(new Date(start + texts.review.hoursAfter * HOUR), timeZone));
 }
 
+/** How a notice waits for its business. It is looked for by these words. */
+const AWAY = "The folder of this business was taken away with a call that nobody was told about. It is in its panel, and it is sent if the folder comes back in the next 30 days";
+
 /** What every business has to have waiting, whatever happens with its calls. For every start. */
-export async function planRegular({ storage, clock }: PhoneRuntime, line: PhoneLine): Promise<void> {
+export async function planRegular({ storage, clock, logger }: PhoneRuntime, line: PhoneLine): Promise<void> {
   const { tenantId, file } = line;
   const now = clock.now();
+  const woken = await storage.forServer(tenantId, (_, { phone }) => phone.wakeUp([JOB.notice, JOB.send], AWAY));
+  if (woken > 0) logger.child("phone", { tenantId }).info("The business is back: the notices that waited for it are sent now", { notices: woken });
   await storage.forTenant(tenantId, async (store) => {
     // The limit may have been changed in the file, or taken away.
     await store.jobs.enqueue({ type: JOB.limit, payload: { isStart: true } });
@@ -483,9 +488,10 @@ export function handlePhoneJobs(worker: PostgresJobWorker, runtime: PhoneRuntime
     worker.on(type, async (job) => {
       const line = runtime.lineOf(job.tenantId);
       if (line === undefined) {
-        // Its folder was taken away: nobody answers its phone any more. What the team did not read, somebody has to know.
-        if (type === JOB.notice || type === JOB.send) await runtime.alerts.send({ level: "warning", title: "A notice of a business that is not here", message: "Its folder was taken away with a call that nobody was told about. It is in its panel.", tenantId: job.tenantId });
-        return;
+        // Its folder was taken away: nobody answers its phone any more, and nothing is written to its customers.
+        if (type !== JOB.notice && type !== JOB.send) return;
+        // What the team did not read, somebody has to know: the worker says it when a job ends like this. It is kept.
+        throw new AppError("not_found", AWAY);
       }
       await handle(runtime, line, job);
     });

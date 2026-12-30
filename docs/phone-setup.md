@@ -309,7 +309,7 @@ With the owner, and in this order:
 2. See that nobody is left without an answer: the last notices, and the visits that are already in its calendar.
 3. In Retell, take the assistant away from the number. **Ask before letting the number go**: it does not come back, and it may be in advertisements. Turn off **Auto recharge** too, and take the card away.
 4. If it uses Twilio or WhatsApp, the same with that number and that template.
-5. Move its folder from `businesses` to a private place and apply the change: `docker compose restart server worker`. What was waiting, such as a reminder, does not leave. The other businesses go on as before.
+5. Move its folder from `businesses` to a private place and apply the change: `docker compose restart server worker`. What was waiting, such as a reminder, does not leave. The notices that the team did not get are kept for 30 days: they are sent if the folder comes back. The other businesses go on as before.
 6. Take away what they shared: the calendar, the sheet and the keys.
 7. A month later, see that Retell and Twilio charged nothing.
 

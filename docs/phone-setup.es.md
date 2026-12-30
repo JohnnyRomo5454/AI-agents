@@ -309,7 +309,7 @@ Con el dueño, y en este orden:
 2. Mira que no quede nadie sin respuesta: los últimos avisos, y las citas que ya están en su calendario.
 3. En Retell, quita el asistente del número. **Pregunta antes de soltar el número**: no se recupera, y puede estar en anuncios. Apaga también **Auto recharge** y quita la tarjeta.
 4. Si usa Twilio o WhatsApp, lo mismo con ese número y esa plantilla.
-5. Saca su carpeta de `businesses` a un sitio privado y aplica el cambio: `docker compose restart server worker`. Lo que estaba esperando, como un recordatorio, ya no sale. Los demás negocios siguen igual.
+5. Saca su carpeta de `businesses` a un sitio privado y aplica el cambio: `docker compose restart server worker`. Lo que estaba esperando, como un recordatorio, ya no sale. Los avisos que el equipo no recibió se guardan 30 días: salen si la carpeta vuelve. Los demás negocios siguen igual.
 6. Quita lo que compartió: el calendario, la hoja y las llaves.
 7. Un mes después, mira que Retell y Twilio no cobraron nada.
 
