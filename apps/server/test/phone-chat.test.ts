@@ -3,16 +3,16 @@ import { MockModel } from "@ai-agents/models";
 import { describe, expect, it, vi } from "vitest";
 import { connectChannel } from "../src/index.ts";
 import { book } from "./phone-scripts.ts";
-import { createPhoneWorld, example, LAURA } from "./phone-world.ts";
+import { createPhoneWorld, example, LAURA, type PhoneWorldOptions } from "./phone-world.ts";
 
 const ID = "limpieza-arce";
 /** Tuesday, July 21, at 10:00 in Vancouver. */
 const STARTS = "2026-07-21T17:00:00.000Z";
 const VISIT = { service: "Limpieza estándar", startsAt: STARTS, name: "Laura Gómez", phone: LAURA, address: "450 Main Street" };
 
-async function written(steps: Parameters<typeof MockModel.script>[0]) {
+async function written(steps: Parameters<typeof MockModel.script>[0], businesses: PhoneWorldOptions["businesses"] = { [ID]: example(ID) }) {
   const model = MockModel.script(steps);
-  const world = await createPhoneWorld({ model, businesses: { [ID]: example(ID) } });
+  const world = await createPhoneWorld({ model, businesses });
   const { path } = await connectChannel(world.runtime, {
     channel: "whatsapp",
     tenantId: ID,
@@ -292,4 +292,32 @@ it("gives one slot to just one of a call and a chat arriving together", async ()
   await world.pass(16_000);
   expect(world.telegram.sent.filter(({ text }) => text.startsWith("Nueva visita"))).toHaveLength(1);
   expect(await world.dead(ID)).toEqual([]);
+});
+
+it("keeps the visits of two customers and two businesses separate during lookup and cancellation", async () => {
+  const contact = { email: "laura@example.test", phone: LAURA };
+  const other = example(ID);
+  if (other.visits === undefined) throw new Error("Missing visits");
+  const world = await written(
+    [...confirm("check_visit", contact), ...confirm("cancel_visit", { ...contact, startsAt: STARTS })],
+    { [ID]: example(ID), second: { ...other, line: { ...other.line, number: "+16045550151" }, visits: { ...other.visits, calendar: { google: "second@group.calendar.test" } } } },
+  );
+  const calendar = world.runtime.phones?.lineOf(ID)?.calendar;
+  const second = world.runtime.phones?.lineOf("second")?.calendar;
+  if (calendar === undefined || second === undefined) throw new Error("Missing calendars");
+  const tenant = world.tenant(ID);
+  const another = world.tenant("second");
+  const visit = { service: VISIT.service, customerName: VISIT.name, customerPhone: contact.phone, customerEmail: contact.email, startsAt: STARTS, endsAt: "2026-07-21T19:00:00.000Z" };
+  const mine = await calendar.book(tenant, visit, "first");
+  const theirs = await calendar.book(tenant, { ...visit, customerName: "Sam", customerPhone: "+16045550143", customerEmail: "sam@example.test", startsAt: "2026-07-22T17:00:00.000Z", endsAt: "2026-07-22T19:00:00.000Z" }, "second");
+  const elsewhere = await second.book(another, visit, "first");
+  await world.say("¿Cuándo es mi cita?");
+  const answer = world.model.requests.at(-1)?.messages.at(-1);
+  if (answer?.role !== "tool") throw new Error("Missing lookup result");
+  expect(JSON.parse(answer.results[0]!.content)).toMatchObject({ found: true, visits: [{ code: mine.id }] });
+  await world.say("Cancela la visita de mañana");
+  await world.say("sí");
+  expect(await calendar.findBookings(tenant, contact)).toMatchObject([{ id: mine.id, status: "cancelled" }]);
+  expect(await calendar.findBookings(tenant, { email: "sam@example.test" })).toEqual([theirs]);
+  expect(await second.findBookings(another, contact)).toEqual([elsewhere]);
 });
