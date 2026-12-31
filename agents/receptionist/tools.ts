@@ -1,5 +1,5 @@
 /** What the receptionist can do besides searching the documents, which `packages/knowledge` gives, and calling a person, which the engine gives. */
-import { AppError, type Booking, type CrmPort, type Language, type TenantId, type Tool } from "@ai-agents/contracts";
+import { AppError, type ActionLedger, type Booking, type CrmPort, type Language, type TenantId, type Tool } from "@ai-agents/contracts";
 import { defineTool } from "@ai-agents/agent-engine";
 import { cleanText } from "@ai-agents/core";
 import { sayDigits, sayMoment, sayPhone, spellEmail } from "@ai-agents/voice";
@@ -30,6 +30,8 @@ export interface CallToolDeps {
 
 export interface VisitToolDeps extends AgendaDeps {
   countAttempt: CountAttempt;
+  /** A chat, unlike a call, can last longer than the visits booked in it. */
+  chatLedger?: Pick<ActionLedger, "ofConversation">;
   services: readonly Service[];
   /** To move or cancel a visit with less time than this costs `fee`, and it is said before doing it. */
   lateChange?: { hours: number; fee: Record<Language, string> };
@@ -78,7 +80,7 @@ const FOUND: Record<FoundTimes["match"], string> = {
 };
 const NOTICES: Record<Problem, string> = {
   taken: "Somebody took that time. Nothing was done. Say it, and offer the options.",
-  already_booked: "In this call they already have this visit, at this time. Nothing new was booked. To move it use change_visit. Only when they really want two visits, ask again with isAnotherVisit.",
+  already_booked: "They already have this visit, at this time. Nothing new was booked. To move it use change_visit. Only when they really want two visits, ask again with isAnotherVisit.",
   not_found: "Those details do not match any visit. Do not say which one is wrong. They can check them, or leave a message.",
   too_many: "Too many tries. Nothing was checked. Do not try again: offer a person or take a message.",
   already_cancelled: "That visit was already cancelled.",
@@ -157,10 +159,23 @@ export function createVisitTools(deps: VisitToolDeps): Tool[] {
     return one === undefined ? found : found.filter(({ id }) => id === one);
   }
 
+  async function bookedInChat(ledger: Pick<ActionLedger, "ofConversation">, tenantId: TenantId, conversationId: string, phone: string, serviceId: string): Promise<Booking | undefined> {
+    const codes = new Set<string>();
+    for (const { tool, outcome } of await ledger.ofConversation({ tenantId, conversationId })) {
+      if (tool !== "book_visit" || !outcome?.ok) continue;
+      const result = JSON.parse(outcome.content) as VisitResult;
+      if (result.done && result.code !== undefined) codes.add(result.code);
+    }
+    if (codes.size === 0) return undefined;
+    const visits = await calendar.findBookings(tenantId, { phone });
+    return visits.find((one) => codes.has(one.id) && one.service === serviceId && one.status === "confirmed" && !hasPassed(one));
+  }
+
   /** The visit at that time, once its owner proved it. */
   async function ownVisit(tenantId: TenantId, conversationId: string, given: Proof, startsAt: string): Promise<Booking | VisitResult> {
     if (!(await hasTries(tenantId, conversationId, given))) return refused("too_many");
-    const visit = (await visitsOf(tenantId, given)).find((one) => Date.parse(one.startsAt) === Date.parse(startsAt));
+    const matches = (await visitsOf(tenantId, given)).filter((one) => Date.parse(one.startsAt) === Date.parse(startsAt));
+    const visit = matches.find(({ status }) => status === "confirmed") ?? matches[0];
     if (visit === undefined) return refused("not_found");
     return hasPassed(visit) ? refused("passed") : visit;
   }
@@ -217,6 +232,14 @@ export function createVisitTools(deps: VisitToolDeps): Tool[] {
         const once = `${conversationId}:${what}:${phoneKey(phone)}`;
         if ((await countAttempt(tenantId, `book:${conversationId}`, HOUR)) > MAX_BOOKED) return refused("too_many");
         try {
+          if (deps.chatLedger !== undefined) {
+            // Only visits made in this thread count. Check their current state, including changes by phone.
+            if (isAnotherVisit !== true) {
+              const previous = await bookedInChat(deps.chatLedger, tenantId, conversationId, phone, what);
+              if (previous !== undefined) return refused("already_booked", { code: previous.id, service: what, ...optionOf(previous.startsAt) });
+            }
+            return done(await calendar.book(tenantId, visit, idempotencyKey));
+          }
           const first = await calendar.book(tenantId, visit, isAnotherVisit === true ? idempotencyKey : once);
           const now = (await calendar.findBookings(tenantId, { phone })).find(({ id }) => id === first.id);
           if (now !== undefined && now.status === "confirmed") return Date.parse(now.startsAt) === Date.parse(startsAt) ? done(now) : refused("already_booked", { code: now.id, service: what, ...optionOf(now.startsAt) });
@@ -271,6 +294,7 @@ export function createVisitTools(deps: VisitToolDeps): Tool[] {
       run: async ({ startsAt, ...given }, { tenantId, conversationId, idempotencyKey }) => {
         const visit = await ownVisit(tenantId, conversationId, given, startsAt);
         if ("done" in visit) return visit;
+        if (visit.status === "cancelled") return refused("already_cancelled");
         return done(await calendar.cancel(tenantId, visit.id, idempotencyKey));
       },
     }),

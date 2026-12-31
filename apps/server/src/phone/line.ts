@@ -179,7 +179,7 @@ export function isUrgentFor(topics: readonly string[]): ((said: string) => boole
 }
 
 /** `isWritten`: for the chat. The reminders by text are only offered to who calls. */
-function toolsOf(file: BusinessFile, { clock, countAttempt }: LineDeps, calendar: CalendarPort | undefined, isWritten = false): Tool[] {
+function toolsOf(file: BusinessFile, { clock, countAttempt, storage }: LineDeps, calendar: CalendarPort | undefined, isWritten = false): Tool[] {
   const { visits, timeZone, texts, team } = file;
   const late = visits?.lateChange;
   return [
@@ -192,6 +192,7 @@ function toolsOf(file: BusinessFile, { clock, countAttempt }: LineDeps, calendar
           timeZone,
           services: servicesOf(file),
           startsBetween: startsBetween(file),
+          ...(isWritten ? { chatLedger: storage.ledger } : {}),
           sendsTexts: !isWritten && (texts?.reminder !== undefined || texts?.review !== undefined),
           ...(late === undefined ? {} : { lateChange: { hours: late.hours, fee: { es: late.es ?? late.en ?? "", en: late.en ?? late.es ?? "" } } }),
         })),

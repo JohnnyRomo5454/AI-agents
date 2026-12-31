@@ -163,3 +163,43 @@ it("saves the handoff and its notice together on retry", async () => {
   expect(world.resend.sent).toHaveLength(1);
   expect(world.whatsapp.sent).toHaveLength(1);
 });
+
+it("does not report another cancellation for a visit already cancelled", async () => {
+  const proof = { phone: LAURA, email: "laura@example.test", startsAt: STARTS };
+  const world = await written([...confirm("book_visit", { ...VISIT, ...proof }), ...confirm("cancel_visit", proof), ...confirm("cancel_visit", proof)]);
+  await world.say("Una limpieza mañana a las diez");
+  await world.say("sí");
+  for (let i = 0; i < 2; i++) {
+    await world.say("Cancela mi cita");
+    expect(world.whatsapp.sent.at(-1)?.buttons).toHaveLength(2);
+    await world.say("sí");
+  }
+  await world.say("Quiero hablar con una persona");
+  expect(world.telegram.sent.at(-1)?.text.match(/cancelar la visita/g)).toHaveLength(1);
+});
+
+it("can book again after a visit in the same WhatsApp thread has passed", async () => {
+  const next = "2026-07-23T17:00:00.000Z";
+  const world = await written([...confirm("book_visit", VISIT), ...confirm("book_visit", { ...VISIT, startsAt: next })]);
+  await world.say("Una limpieza mañana a las diez");
+  await world.say("sí");
+  await world.jump("2026-07-22T17:00:00.000Z");
+  await world.say("Otra limpieza mañana a las diez");
+  await world.say("sí");
+  const visits = await world.runtime.phones?.lineOf(ID)?.calendar?.findBookings(world.tenant(ID), { phone: LAURA });
+  expect(visits?.map(({ startsAt }) => startsAt)).toEqual([STARTS, next]);
+  expect(world.telegram.sent).toHaveLength(2);
+});
+
+it("cancels the live visit after rebooking a cancelled slot", async () => {
+  const proof = { phone: LAURA, email: "laura@example.test", startsAt: STARTS };
+  const cycle = [...confirm("book_visit", { ...VISIT, ...proof }), ...confirm("cancel_visit", proof)];
+  const world = await written([...cycle, ...cycle]);
+  for (let i = 0; i < 2; i++) {
+    await world.say("Una limpieza mañana a las diez");
+    await world.say("sí");
+    await world.say("Cancela la cita");
+    await world.say("sí");
+  }
+  expect(await world.runtime.phones?.lineOf(ID)?.calendar?.findBookings(world.tenant(ID), proof)).toMatchObject([{ status: "cancelled" }, { status: "cancelled" }]);
+});
