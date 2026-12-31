@@ -1,8 +1,9 @@
 /** A customer who writes by WhatsApp books in the same calendar as who calls. */
 import { MockModel } from "@ai-agents/models";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { connectChannel } from "../src/index.ts";
-import { createPhoneWorld, LAURA } from "./phone-world.ts";
+import { book } from "./phone-scripts.ts";
+import { createPhoneWorld, example, LAURA } from "./phone-world.ts";
 
 const ID = "limpieza-arce";
 /** Tuesday, July 21, at 10:00 in Vancouver. */
@@ -10,7 +11,8 @@ const STARTS = "2026-07-21T17:00:00.000Z";
 const VISIT = { service: "Limpieza estándar", startsAt: STARTS, name: "Laura Gómez", phone: LAURA, address: "450 Main Street" };
 
 async function written(steps: Parameters<typeof MockModel.script>[0]) {
-  const world = await createPhoneWorld({ model: MockModel.script(steps) });
+  const model = MockModel.script(steps);
+  const world = await createPhoneWorld({ model, businesses: { [ID]: example(ID) } });
   const { path } = await connectChannel(world.runtime, {
     channel: "whatsapp",
     tenantId: ID,
@@ -28,7 +30,7 @@ async function written(steps: Parameters<typeof MockModel.script>[0]) {
     world.clock.advance(1000);
     await world.worker.runDue();
   };
-  return { ...world, say };
+  return { ...world, say, path, model };
 }
 
 describe("booking by WhatsApp", () => {
@@ -202,4 +204,92 @@ it("cancels the live visit after rebooking a cancelled slot", async () => {
     await world.say("sí");
   }
   expect(await world.runtime.phones?.lineOf(ID)?.calendar?.findBookings(world.tenant(ID), proof)).toMatchObject([{ status: "cancelled" }, { status: "cancelled" }]);
+});
+
+it("asks separately before moving or cancelling and records only confirmed changes", async () => {
+  const contact = { email: "laura@example.test", phone: LAURA };
+  const next = "2026-07-22T17:00:00.000Z";
+  const move = confirm("change_visit", { ...contact, startsAt: STARTS, newStartsAt: next });
+  const cancel = confirm("cancel_visit", { ...contact, startsAt: next });
+  const world = await written([...confirm("book_visit", { ...VISIT, ...contact }), ...move, ...move, ...cancel, ...cancel]);
+  const visits = () => world.runtime.phones?.lineOf(ID)?.calendar?.findBookings(world.tenant(ID), contact);
+  await world.say("Una limpieza mañana a las diez");
+  await world.say("sí", "sí");
+  expect(await visits()).toMatchObject([{ startsAt: STARTS, status: "confirmed" }]);
+  for (const reply of ["no", "sí"]) {
+    await world.say("Mejor el miércoles");
+    expect(world.whatsapp.sent.at(-1)?.buttons).toHaveLength(2);
+    expect(await visits()).toMatchObject([{ startsAt: STARTS, status: "confirmed" }]);
+    await world.say(reply);
+  }
+  for (const reply of ["no", "sí"]) {
+    await world.say("Cancela la visita");
+    expect(world.whatsapp.sent.at(-1)?.buttons).toHaveLength(2);
+    expect(await visits()).toMatchObject([{ startsAt: next, status: "confirmed" }]);
+    await world.say(reply);
+  }
+  expect(await visits()).toMatchObject([{ startsAt: next, status: "cancelled" }]);
+  expect(world.telegram.sent.map(({ text }) => text.split("\n")[0])).toEqual(["Nueva visita por chat", "Visita movida por chat", "Visita cancelada por chat"]);
+});
+
+it("uses tomorrow in Vancouver on both sides of midnight UTC, in either language", async () => {
+  const times = ["mañana a las diez", "tomorrow at ten"];
+  const world = await written(times.flatMap((when) => confirm("find_times", { service: VISIT.service, when })));
+  await world.say(times[0]!);
+  await world.jump("2026-07-21T04:00:00.000Z"); // still Monday in Vancouver
+  await world.say(times[1]!);
+  const results = world.model.requests.flatMap(({ messages }) => {
+    const last = messages.at(-1);
+    return last?.role === "tool" ? last.results.map(({ content }) => JSON.parse(content) as unknown) : [];
+  });
+  const expected = { match: "exact", options: [{ date: "2026-07-21", time: "10:00", startsAt: STARTS }] };
+  expect(results).toMatchObject([expected, expected]);
+});
+
+it("handles a redelivered webhook and two yeses on a separate worker", async () => {
+  const world = await written(confirm("book_visit", VISIT));
+  const second = world.create({ [ID]: example(ID) });
+  await second.runtime.phones?.prepare();
+  const worker = second.createWorker({});
+  const ask = world.whatsapp.webhook([{ id: "wamid.1", from: LAURA.slice(1), at: world.clock.now(), text: "Quiero una limpieza mañana" }]);
+  await Promise.all([world.deliverTo(world.path, ask), world.deliverTo(world.path, ask)]);
+  world.clock.advance(5000);
+  await worker.runDue();
+  expect(world.whatsapp.sent).toHaveLength(1);
+  expect(world.whatsapp.sent[0]?.buttons).toHaveLength(2);
+  world.clock.advance(2000);
+  const yes = world.whatsapp.webhook(["wamid.2", "wamid.3"].map((id) => ({ id, from: LAURA.slice(1), at: world.clock.now(), text: "sí" })));
+  await world.deliverTo(world.path, yes);
+  await world.deliverTo(world.path, yes);
+  world.clock.advance(5000);
+  await worker.runDue();
+  expect(await world.runtime.phones?.lineOf(ID)?.calendar?.findBookings(world.tenant(ID), { phone: LAURA })).toHaveLength(1);
+  expect(world.telegram.sent).toHaveLength(1);
+  expect(await world.dead(ID)).toEqual([]);
+});
+
+it("gives one slot to just one of a call and a chat arriving together", async () => {
+  const world = await written(confirm("book_visit", VISIT));
+  const calendar = world.runtime.phones?.lineOf(ID)?.calendar;
+  if (calendar === undefined) throw new Error("Missing calendar");
+  await world.say("Una limpieza mañana a las diez");
+  const original = calendar.book.bind(calendar);
+  const together = Promise.withResolvers<void>();
+  const arrivals: string[] = [];
+  vi.spyOn(calendar, "book").mockImplementation(async (tenantId, visit, key) => {
+    arrivals.push(visit.startsAt);
+    if (arrivals.length === 2) together.resolve();
+    await together.promise;
+    return original(tenantId, visit, key);
+  });
+  await Promise.all([
+    world.say("sí"),
+    world.call(ID, { lines: book({ when: "mañana a las diez", service: VISIT.service, mayText: false }) }),
+  ]);
+  expect(arrivals).toEqual([STARTS, STARTS]);
+  const visits = await calendar.findBookings(world.tenant(ID), { phone: LAURA });
+  expect(visits).toHaveLength(1);
+  await world.pass(16_000);
+  expect(world.telegram.sent.filter(({ text }) => text.startsWith("Nueva visita"))).toHaveLength(1);
+  expect(await world.dead(ID)).toEqual([]);
 });
