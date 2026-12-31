@@ -321,3 +321,12 @@ it("keeps the visits of two customers and two businesses separate during lookup 
   expect(await calendar.findBookings(tenant, { email: "sam@example.test" })).toEqual([theirs]);
   expect(await second.findBookings(another, contact)).toEqual([elsewhere]);
 });
+
+it("includes the requested time and a way to reply when a chat leaves a visit request", async () => {
+  const visitFor = "el martes por la tarde";
+  const world = await written(confirm("take_message", { about: "Quiere cotizar la limpieza de una oficina", visitFor }));
+  await world.say("Quiero cotizar la limpieza de una oficina el martes por la tarde");
+  expect(world.telegram.sent.at(-1)?.text).toContain(visitFor);
+  expect(world.telegram.sent.at(-1)?.text).toContain("(604) 555-0142");
+  expect(await world.runtime.phones?.lineOf(ID)?.calendar?.findBookings(world.tenant(ID), { phone: LAURA })).toEqual([]);
+});
