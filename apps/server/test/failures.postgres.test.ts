@@ -86,6 +86,7 @@ async function installation() {
   const storage = new PostgresStorage({ db: database.db, clock: systemClock, ids: randomIds, logger, catalog: { tools: ["search_knowledge", "book_visit", "refund"] } });
   const knowledge = new Knowledge({ storage, embeddings: [new MockEmbeddings()], tunings: business.tunings, prices: business.prices, reserveBudget: storage.reserveBudget, clock: systemClock, logger });
   await storage.saveTenant(tenantId, { name: business.name, dailyBudgetUsd: 100, retentionDays: 90 });
+  // Ingest queues the price list. Tests asking for a price wait for settled() before interrupting the worker.
   for (const document of business.documents()) await knowledge.ingest(tenantId, document);
   await storage.forServer(tenantId, async ({ agents }, { widgetKeys }) => {
     await agents.save(business.blueprint);
@@ -171,6 +172,7 @@ describe("a worker that is killed", () => {
     const { program, visitor, replied, expireLeases, written, settled } = await installation();
     const server = await program("server");
     const doomed = await program("worker", { hang: "model" });
+    await settled();
     const client = await visitor(server.url);
     expect(await client.say("m1", PRICE)).toBe(202);
 
@@ -215,6 +217,7 @@ describe("a database that goes away", () => {
     const line = await wire(new URL(database.url ?? ""));
     const server = await program("server", { databaseUrl: line.url });
     const worker = await program("worker", { databaseUrl: line.url, modelMs: 800 });
+    await settled();
     const clients = await Promise.all([1, 2, 3, 4].map(() => visitor(server.url)));
     const accepted = await Promise.all(clients.slice(0, 2).map((client) => client.say("m1", PRICE)));
     expect(accepted).toEqual([202, 202]);
@@ -248,6 +251,7 @@ describe("a new version in the middle of conversations", () => {
     const { calendar, program, visitor, replied, written, settled } = await installation();
     const server = await program("server");
     const old = await program("worker", { modelMs: 1500 });
+    await settled();
     const booker = await visitor(server.url);
     const others = await Promise.all([1, 2, 3].map(() => visitor(server.url)));
     await booker.say("m1", "I want to book a visit at 9");
