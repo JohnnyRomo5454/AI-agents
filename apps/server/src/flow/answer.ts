@@ -21,6 +21,7 @@ import { approvalIdOf, asksForPerson, readReply, type AgentRun } from "@ai-agent
 import { abortError } from "@ai-agents/core";
 import { CHAT_AGENT_ID } from "@ai-agents/receptionist";
 import type { ServerStore, StoredMessage } from "@ai-agents/storage";
+import { queueChatNotices } from "../phone/after-call.ts";
 import { assistantOf, type Runtime } from "../runtime.ts";
 import { attachmentNote, cannotRead, YES_NO } from "../texts.ts";
 import { noteSpending } from "./budget.ts";
@@ -243,6 +244,8 @@ async function save(runtime: Runtime, turn: Turn, seen: Seen, result: RunResult,
       return false;
     }
 
+    const line = turn.blueprint.id === CHAT_AGENT_ID ? runtime.phones?.lineOf(tenantId) : undefined;
+    if (line?.chat !== undefined) await queueChatNotices(store, server, line, conversation, runId, !taken && conversation.status === "ai" ? seen.handoff?.summary : undefined);
     await store.history.append(conversationId, runId, taken ? unsaid(messages) : [...messages]);
     await addCost();
     if (taken) {
@@ -268,11 +271,6 @@ async function save(runtime: Runtime, turn: Turn, seen: Seen, result: RunResult,
   if (result.costUsd > 0) await noteSpending(runtime, tenantId);
   if (handedOff && seen.handoff !== undefined) {
     await tellTeam(runtime, tenantId, conversationId, "A conversation needs a person", seen.handoff.summary);
-    if (turn.blueprint.id === CHAT_AGENT_ID) {
-      // Only WhatsApp says who it is by a phone number.
-      const { channel, customer } = turn.conversation;
-      await runtime.phones?.chatHandoff(tenantId, conversationId, seen.handoff.summary, channel === "whatsapp" ? `+${customer.channelUserId}` : undefined);
-    }
   }
   if (seen.approval?.by === "staff") await tellTeam(runtime, tenantId, conversationId, "Something waits for your approval", seen.approval.description);
 }

@@ -113,3 +113,53 @@ it("does not accept a yes when WhatsApp could not send the question", async () =
   expect(await world.runtime.phones?.lineOf(ID)?.calendar?.findBookings(world.tenant(ID), { phone: LAURA })).toEqual([]);
   expect(world.telegram.sent).toHaveLength(0);
 });
+
+const confirm = (name: string, input: unknown) => [{ calls: [{ name, input }] }, { text: "Gracias." }];
+
+it("notifies each destination just once when the same visit is requested and confirmed again", async () => {
+  const world = await written([...confirm("book_visit", VISIT), ...confirm("book_visit", VISIT)]);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await world.say("Una limpieza mañana a las diez");
+    expect(world.whatsapp.sent.at(-1)?.buttons).toHaveLength(2);
+    await world.say("sí");
+  }
+  expect(await world.runtime.phones?.lineOf(ID)?.calendar?.findBookings(world.tenant(ID), { phone: LAURA })).toHaveLength(1);
+  expect(world.telegram.sent).toHaveLength(1);
+  expect(world.resend.sent).toHaveLength(1);
+});
+
+/** Lose the first insert into the notice queue. Sequences, unlike rows, survive a rollback. */
+async function failOneNotice(world: Awaited<ReturnType<typeof written>>) {
+  await world.db.transaction((sql) => sql.script(`
+    create sequence notice_attempts;
+    create function fail_once() returns trigger language plpgsql as $$
+    begin
+      if nextval('notice_attempts') = 1 then raise exception 'temporary failure' using errcode = '40001'; end if;
+      return new;
+    end $$;
+    grant usage on sequence notice_attempts to ai_agents_app;
+    create trigger fail_notice before insert on jobs for each row when (new.type = 'phone.send') execute function fail_once();
+  `));
+}
+
+it("retries a failed notice insert without repeating the booking", async () => {
+  const world = await written([...confirm("book_visit", VISIT), { text: "Gracias." }]);
+  await world.say("Una limpieza mañana a las diez");
+  await failOneNotice(world);
+  await world.say("sí");
+  await world.pass(10_000);
+  expect(await world.runtime.phones?.lineOf(ID)?.calendar?.findBookings(world.tenant(ID), { phone: LAURA })).toHaveLength(1);
+  expect(world.telegram.sent).toHaveLength(1);
+  expect(world.resend.sent).toHaveLength(1);
+  expect(await world.dead(ID)).toEqual([]);
+});
+
+it("saves the handoff and its notice together on retry", async () => {
+  const world = await written([]);
+  await failOneNotice(world);
+  await world.say("Quiero hablar con una persona");
+  await world.pass(10_000);
+  expect(world.telegram.sent).toHaveLength(1);
+  expect(world.resend.sent).toHaveLength(1);
+  expect(world.whatsapp.sent).toHaveLength(1);
+});

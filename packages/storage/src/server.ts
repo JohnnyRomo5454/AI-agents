@@ -4,6 +4,7 @@
  */
 import {
   AppError,
+  type ActionOutcome,
   type AttachmentKind,
   type ChannelName,
   type Conversation,
@@ -181,6 +182,17 @@ const toApiKey = (row: ApiKeyRow): ApiKey => ({
 
 export function serverOf(tenant: Tenant) {
   const inbox = {
+    /** Results already committed by the engine, including a previous attempt of this run. */
+    async actionsOfRun(conversationId: string, runId: string) {
+      const { rows } = await tenant.query<{ key: string; tool: string; input: unknown; outcome: ActionOutcome }>(
+        `select key, tool, input, outcome from actions where tenant_id = $1 and conversation_id = $2
+         and run_id = $3 and outcome is not null order by seq`,
+        conversationId,
+        runId,
+      );
+      return rows;
+    },
+
     /** The conversation that already has this delivery. */
     async conversationWith(channel: ChannelName, externalId: string): Promise<string | null> {
       const { rows } = await tenant.query<{ conversation_id: string }>(

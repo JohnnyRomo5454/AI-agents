@@ -2,11 +2,11 @@
  * What the phone of a business does by itself once a call ended. Each thing is a job of its own: it is tried again by
  * itself, and one that fails never makes another one wait.
  */
-import { AppError, type Booking, type CallRecord, type CallReport, type Clock, type Job, type Language, type Messenger, type NewJob, type TenantStore } from "@ai-agents/contracts";
+import { AppError, type Booking, type CallRecord, type CallReport, type Clock, type Conversation, type Job, type Language, type Messenger, type NewJob, type TenantStore } from "@ai-agents/contracts";
 import { maskPhone, toAppError, toLocal, type Alerts, type Logger } from "@ai-agents/core";
 import type { InboundSms } from "@ai-agents/channels";
 import type { MayText, VisitResult } from "@ai-agents/receptionist";
-import { isPermanent, type PostgresJobWorker, type PostgresStorage, type TextKind } from "@ai-agents/storage";
+import { isPermanent, type PostgresJobWorker, type PostgresStorage, type ServerStore, type TextKind } from "@ai-agents/storage";
 import { leadOf, type CallFacts } from "@ai-agents/voice";
 import { z } from "zod";
 import { sha256 } from "../secrets.ts";
@@ -14,7 +14,7 @@ import { textable } from "./e164.ts";
 import { isOpen } from "./hours.ts";
 import type { Destination, PhoneLine } from "./line.ts";
 import { dayAfter, dayBefore, momentOf, monthOf, nextWeekly } from "./when.ts";
-import { callNotice, callRow, customerText, firstNameOf, isImportant, limitNotice, maybeRepeated, replyNotice, stoppedText, toMessage, undeliveredNotice, weekBefore, weekNotice, type CustomerWords, type Notice } from "./words.ts";
+import { callNotice, callRow, chatNotice, customerText, firstNameOf, isImportant, limitNotice, maybeRepeated, replyNotice, stoppedText, toMessage, undeliveredNotice, weekBefore, weekNotice, type CustomerWords, type Notice } from "./words.ts";
 
 export interface PhoneRuntime {
   storage: PostgresStorage;
@@ -164,8 +164,32 @@ async function tell(store: TenantStore, { file, team }: PhoneLine, notice: Notic
 
 const PLACES: Readonly<Record<string, string>> = { telegram: "Telegram", email: "email", whatsapp: "WhatsApp" };
 
-/** Something that is not of a call. */
-export const tellTeam = ({ storage }: PhoneRuntime, line: PhoneLine, notice: Notice, key: string): Promise<void> => storage.forTenant(line.tenantId, (store) => tell(store, line, notice, key));
+const chatResult = z.object({
+  done: z.boolean().optional(),
+  taken: z.boolean().optional(),
+  code: z.string().optional(),
+  service: z.string().optional(),
+  startsAt: z.string().optional(),
+});
+
+/** Queue in the transaction that saves the answer. A retry reads the action ledger without running the tools again. */
+export async function queueChatNotices(store: TenantStore, server: ServerStore, line: PhoneLine, conversation: Conversation, runId: string, handoff?: string): Promise<void> {
+  const { id, channel, customer } = conversation;
+  const contact = channel === "whatsapp" ? { phone: `+${customer.channelUserId}` } : {};
+  for (const { key, tool, input, outcome } of await server.inbox.actionsOfRun(id, runId)) {
+    if (!outcome.ok || !["book_visit", "change_visit", "cancel_visit", "take_message"].includes(tool)) continue;
+    const output = chatResult.parse(JSON.parse(outcome.content));
+    if (tool === "take_message" ? output.taken !== true : output.done !== true) continue;
+    // Two approvals can return the same booking. Only a move can happen repeatedly to the same visit.
+    const once = output.code !== undefined && (tool === "book_visit" || tool === "cancel_visit") ? `${tool}:${output.code}` : key;
+    const details = tool === "take_message" ? { ...contact, ...(input as object) } : input;
+    await tell(store, line, chatNotice({ tool, input: details, output }, line.file), `chat:${once}`, id);
+  }
+  if (handoff !== undefined) {
+    const notice = chatNotice({ tool: "request_human", input: contact, output: { summary: handoff } }, line.file);
+    await tell(store, line, notice, `chat:handoff:${runId}`, id);
+  }
+}
 
 async function noticeOfCall({ storage }: PhoneRuntime, line: PhoneLine, { payload }: Job): Promise<void> {
   const { callId, hash } = ofNotice.parse(payload);

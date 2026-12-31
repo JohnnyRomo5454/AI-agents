@@ -49,16 +49,6 @@ export interface LineDeps {
   chatModel?: EngineDeps["model"];
 }
 
-/** Something that the written assistant did and the team has to know. */
-export interface ChatDone {
-  tool: string;
-  input: unknown;
-  output: unknown;
-  conversationId: string;
-  /** The same action again gives the same one. */
-  key: string;
-}
-
 /** One place where the team reads its notices. */
 export interface Destination {
   messenger: Messenger;
@@ -250,15 +240,12 @@ function textsOf({ texts }: BusinessFile, keys: Keys, { clock, stage, fetch: fak
 export interface LineEvents {
   callStarted: (line: PhoneLine) => Promise<void>;
   afterCall: (line: PhoneLine, call: CallRecord, facts: CallFacts) => Promise<void>;
-  chatDid?: (line: PhoneLine, done: ChatDone) => Promise<void>;
 }
-
-const TOLD_OF_A_CHAT: readonly string[] = ["book_visit", "change_visit", "cancel_visit", "take_message"];
 
 const asFetch = (one: typeof fetch | undefined): { fetch?: Fetch } => (one === undefined ? {} : { fetch: one });
 
 /** `blueprint` is the one that was saved: each call says which version answered it. */
-export function openLine({ id, file, keys }: BusinessFolder, blueprint: AgentBlueprint, deps: LineDeps, { callStarted, afterCall, chatDid }: LineEvents): PhoneLine {
+export function openLine({ id, file, keys }: BusinessFolder, blueprint: AgentBlueprint, deps: LineDeps, { callStarted, afterCall }: LineEvents): PhoneLine {
   const tenantId = id as TenantId;
   const { storage, guards, clock, logger, prices, expectedModel, token, random = systemRandom, stage, fetch: fake = {} } = deps;
   const { line: own, team, visits, name, timeZone, languages } = file;
@@ -296,23 +283,7 @@ export function openLine({ id, file, keys }: BusinessFolder, blueprint: AgentBlu
 
   let chat: PhoneLine["chat"];
   if (deps.chatModel !== undefined) {
-    const told = toolsOf(file, deps, calendar, true).map((tool): Tool => {
-      if (chatDid === undefined || !TOLD_OF_A_CHAT.includes(tool.name)) return tool;
-      return {
-        ...tool,
-        run: async (input, context) => {
-          const output = await tool.run(input, context);
-          if ((output as { done?: boolean }).done !== false) {
-            // What was done stays done: a notice that cannot be written down is not a reason to say that it failed.
-            await chatDid(line, { tool: tool.name, input, output, conversationId: context.conversationId, key: context.idempotencyKey }).catch((error: unknown) =>
-              logger.error("The team was not told of something that a chat did", { tenantId, conversationId: context.conversationId, error }),
-            );
-          }
-          return output;
-        },
-      };
-    });
-    const registry = new ToolRegistry(told);
+    const registry = new ToolRegistry(toolsOf(file, deps, calendar, true));
     chat = {
       tools: registry,
       engine: new AgentEngine({
