@@ -160,6 +160,13 @@ const fingerprintOf = (tool: string, input: unknown): string =>
     .digest("hex")
     .slice(0, 32)}`;
 
+/** A tool can run successfully and report that the requested change was refused. Keep its result for the model and for retries. */
+function completed(outcome: ActionOutcome | undefined): boolean {
+  if (!outcome?.ok) return false;
+  const result = parsed(outcome.content);
+  return !(typeof result === "object" && result !== null && "done" in result && result.done === false);
+}
+
 const approvalIdOf = (runId: string): string => `approval_${runId}`;
 const approvalKey = (approvalId: string): string => `approval:${approvalId}`;
 
@@ -432,7 +439,7 @@ export class Run implements AgentRun {
       const summary = handoffSummary(
         {
           wants: handoff.wants?.trim() || this.#lastRequest(),
-          done: [...this.#earlier.filter(({ outcome }) => outcome?.ok).map(({ tool, input }) => this.#nameOf(tool, input)), ...this.#done],
+          done: [...this.#earlier.filter(({ outcome }) => completed(outcome)).map(({ tool, input }) => this.#nameOf(tool, input)), ...this.#done],
           missing: handoff.missing ?? [],
         },
         this.#language,
@@ -652,7 +659,7 @@ export class Run implements AgentRun {
     this.#finished.set(fingerprintOf(tool, input), outcome);
     this.#previous = this.#previous.filter((record) => record.key !== key);
     if (outcome.ok) {
-      this.#markDone(tool, input);
+      if (completed(outcome)) this.#markDone(tool, input);
       this.#ran = { tool, input, data: parsed(outcome.content) };
     }
     this.#resolve({ id, tool, input }, outcome);
@@ -804,7 +811,7 @@ export class Run implements AgentRun {
       ),
       sources: this.#citations.sources,
       customerMessages: all.filter(({ role }) => role === "user").map(textOf),
-      done: [...this.#earlier.filter(({ outcome }) => outcome?.ok).map(({ tool, input }) => `${tool}: ${this.#nameOf(tool, input)}`), ...this.#actions],
+      done: [...this.#earlier.filter(({ outcome }) => completed(outcome)).map(({ tool, input }) => `${tool}: ${this.#nameOf(tool, input)}`), ...this.#actions],
       tools: [...this.#tools.keys(), REQUEST_HUMAN],
       now: this.#deps.clock.now(),
     };
@@ -974,7 +981,7 @@ export class Run implements AgentRun {
     if (earlier?.outcome !== undefined) {
       this.#previous = this.#previous.filter((record) => record !== earlier);
       this.#finished.set(fingerprint, earlier.outcome);
-      if (earlier.outcome.ok) this.#markDone(earlier.tool, earlier.input);
+      if (completed(earlier.outcome)) this.#markDone(earlier.tool, earlier.input);
     }
     return this.#finished.get(fingerprint);
   }
@@ -1072,7 +1079,7 @@ export class Run implements AgentRun {
     }
     if (tool.effect !== "read") {
       if (isExternal || outcome.ok) this.#finished.set(fingerprint, outcome);
-      if (outcome.ok) this.#markDone(tool.name, input, approvedAs);
+      if (completed(outcome)) this.#markDone(tool.name, input, approvedAs);
     }
     return { outcome, unknown: false };
   }

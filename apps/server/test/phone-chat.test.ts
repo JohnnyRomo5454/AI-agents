@@ -81,3 +81,16 @@ describe("booking by WhatsApp", () => {
     expect(notices).toContain("555");
   });
 });
+
+it("never reports a rejected visit as done, even if the model fails and a person takes over", async () => {
+  // Sunday is closed. After the confirmation there is no model step left.
+  const world = await written([{ calls: [{ name: "book_visit", input: { ...VISIT, startsAt: "2026-07-26T17:00:00.000Z" } }] }]);
+  await world.say("Quiero una limpieza el domingo a las diez");
+  expect(world.whatsapp.sent.at(-1)?.buttons).toHaveLength(2);
+  await world.say("sí");
+  expect(await world.runtime.phones?.lineOf(ID)?.calendar?.findBookings(world.tenant(ID), { phone: LAURA })).toEqual([]);
+  expect(world.telegram.sent).toHaveLength(0);
+  expect.soft(world.whatsapp.sent.at(-1)?.text).not.toContain("Ya quedó hecho");
+  await world.say("Quiero hablar con una persona");
+  expect(world.telegram.sent.at(-1)?.text).toContain("Hecho: nada");
+});
