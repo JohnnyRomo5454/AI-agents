@@ -167,7 +167,7 @@ function completed(outcome: ActionOutcome | undefined): boolean {
   return !(typeof result === "object" && result !== null && "done" in result && result.done === false);
 }
 
-const approvalIdOf = (runId: string): string => `approval_${runId}`;
+export const approvalIdOf = (runId: string): string => `approval_${runId}`;
 const approvalKey = (approvalId: string): string => `approval:${approvalId}`;
 
 export class Run implements AgentRun {

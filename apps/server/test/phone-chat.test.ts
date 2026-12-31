@@ -21,8 +21,8 @@ async function written(steps: Parameters<typeof MockModel.script>[0]) {
     accessToken: world.whatsapp.accessToken,
   });
   let count = 0;
-  const say = async (text: string): Promise<void> => {
-    await world.deliverTo(path, world.whatsapp.webhook([{ id: `wamid.${++count}`, from: "16045550142", at: world.clock.now(), text }]));
+  const say = async (...texts: string[]): Promise<void> => {
+    await world.deliverTo(path, world.whatsapp.webhook(texts.map((text) => ({ id: `wamid.${++count}`, from: "16045550142", at: world.clock.now(), text }))));
     world.clock.advance(world.runtime.settings.debounceMs);
     await world.worker.runDue();
     world.clock.advance(1000);
@@ -93,4 +93,23 @@ it("never reports a rejected visit as done, even if the model fails and a person
   expect.soft(world.whatsapp.sent.at(-1)?.text).not.toContain("Ya quedó hecho");
   await world.say("Quiero hablar con una persona");
   expect(world.telegram.sent.at(-1)?.text).toContain("Hecho: nada");
+});
+
+it("reads the rest of a confirmation that the customer sent in two messages", async () => {
+  const world = await written([{ calls: [{ name: "book_visit", input: VISIT }] }, { text: "Voy a revisar otra hora." }]);
+  await world.say("Una limpieza mañana a las diez");
+  expect(world.whatsapp.sent.at(-1)?.buttons).toHaveLength(2);
+  await world.say("sí", "pero mejor a las doce");
+  expect(await world.runtime.phones?.lineOf(ID)?.calendar?.findBookings(world.tenant(ID), { phone: LAURA })).toEqual([]);
+  expect(world.telegram.sent).toHaveLength(0);
+});
+
+it("does not accept a yes when WhatsApp could not send the question", async () => {
+  const world = await written([{ calls: [{ name: "book_visit", input: VISIT }] }, { text: "Revisemos los datos." }]);
+  world.whatsapp.failNext({ status: 400, body: { error: { code: 100 } } });
+  await world.say("Necesito una limpieza mañana");
+  expect(world.whatsapp.sent).toHaveLength(0);
+  await world.say("sí");
+  expect(await world.runtime.phones?.lineOf(ID)?.calendar?.findBookings(world.tenant(ID), { phone: LAURA })).toEqual([]);
+  expect(world.telegram.sent).toHaveLength(0);
 });

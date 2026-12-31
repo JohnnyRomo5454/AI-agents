@@ -350,6 +350,20 @@ export function serverOf(tenant: Tenant) {
       );
     },
 
+    /** The last question with buttons. They go on the last part, after all the details. */
+    async lastQuestion(conversationId: string): Promise<{ runId: string; sentAt?: Timestamp } | null> {
+      const { rows } = await tenant.query<{ run_id: string; status: DeliveryStatus; updated_at: Date }>(
+        `select m.run_id, d.status, d.updated_at from messages m
+         join deliveries d on d.tenant_id = m.tenant_id and d.message_id = m.id
+         where m.tenant_id = $1 and m.conversation_id = $2 and m.author = 'agent'
+           and m.run_id is not null and d.options <> '[]'::jsonb
+         order by m.seq desc limit 1`,
+        conversationId,
+      );
+      const question = rows[0];
+      return question === undefined ? null : { runId: question.run_id, ...(question.status === "sent" ? { sentAt: iso(question.updated_at) } : {}) };
+    },
+
     /** The buttons that went with each message, if any. */
     async optionsOf(messageIds: readonly string[]): Promise<Map<string, string[]>> {
       const { rows } = await tenant.query<{ message_id: string; options: string[] }>(

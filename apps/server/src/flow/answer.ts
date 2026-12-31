@@ -17,7 +17,7 @@ import {
   type TenantId,
   type TenantStore,
 } from "@ai-agents/contracts";
-import { asksForPerson, readReply, type AgentRun } from "@ai-agents/agent-engine";
+import { approvalIdOf, asksForPerson, readReply, type AgentRun } from "@ai-agents/agent-engine";
 import { abortError } from "@ai-agents/core";
 import { CHAT_AGENT_ID } from "@ai-agents/receptionist";
 import type { ServerStore, StoredMessage } from "@ai-agents/storage";
@@ -71,11 +71,12 @@ async function takeTurn(runtime: Runtime, tenantId: TenantId, conversationId: st
       return null;
     }
 
+    const isChat = conversation.agentId === CHAT_AGENT_ID && runtime.phones?.lineOf(tenantId)?.chat !== undefined;
     let batch = await server.inbox.unfinished(conversationId);
     let runId = batch[0]?.runId;
     // An attempt that was cut may have used a confirmation already, and only this same run knows it.
     const isRetry = runId !== undefined;
-    let answersAlone = false;
+    let startsWithReply = false;
     if (runId === undefined) {
       const pending = await server.inbox.unclaimed(conversationId);
       if (pending.length === 0) return null;
@@ -85,11 +86,22 @@ async function takeTurn(runtime: Runtime, tenantId: TenantId, conversationId: st
       if (now - Math.max(...arrived) < settings.debounceMs && now - Math.min(...arrived) < settings.maxWaitMs) return null;
 
       const [first] = pending;
-      // A "yes" answers the question by itself: joined to what follows, it would not be read as a yes.
-      answersAlone = conversation.pendingApproval?.by === "customer" && first !== undefined && readReply(first.text) !== "other" && !asksForPerson(first.text);
-      batch = answersAlone ? pending.slice(0, 1) : pending;
+      // Existing agents answer a separate question after a yes in its own turn.
+      startsWithReply = conversation.pendingApproval?.by === "customer" && first !== undefined && readReply(first.text) !== "other" && !asksForPerson(first.text);
+      // In a chat "yes" and "but at noon" can be two parts of the same reply.
+      // Keep them together so that the engine cannot approve the original time.
+      batch = startsWithReply && !isChat ? pending.slice(0, 1) : pending;
       runId = `run_${batch.at(-1)?.id ?? ""}`;
       await server.inbox.claim(batch.map(({ id }) => id), runId);
+    }
+    const approval = conversation.pendingApproval;
+    if (isChat && conversation.channel === "whatsapp" && approval?.by === "customer" && approval.id !== approvalIdOf(runId) && readReply(batch.map(textOf).join("\n")) === "yes") {
+      // Queuing a question does not mean it reached WhatsApp. Its timestamps have one-second precision.
+      const question = await server.deliveries.lastQuestion(conversationId);
+      const sent = Date.parse(batch[0]?.sentAt ?? "");
+      if (question?.sentAt === undefined || approvalIdOf(question.runId) !== approval.id || !(sent + 1000 > Date.parse(question.sentAt))) {
+        await store.conversations.takeApproval(conversationId, approval.id);
+      }
     }
     const blueprint = await store.agents.get(conversation.agentId, conversation.agentVersion);
     if (blueprint === null) throw new AppError("not_found", "The agent of the conversation does not exist");
@@ -103,7 +115,7 @@ async function takeTurn(runtime: Runtime, tenantId: TenantId, conversationId: st
       history: await store.history.recent(conversationId, HISTORY_ENTRIES),
       isRetry,
       // A "yes" that was accepted is used up: starting again would lose what it confirmed.
-      mayRestart: !isRetry && !answersAlone && clock.now().getTime() - oldest < settings.maxWaitMs,
+      mayRestart: !isRetry && !startsWithReply && clock.now().getTime() - oldest < settings.maxWaitMs,
     };
   });
 }
