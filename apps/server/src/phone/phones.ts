@@ -1,8 +1,13 @@
+/** Both versions generated from a phone folder (with or without visits) have these two tools. */
+const isPhoneChat = ({ name, tools }: AgentBlueprint): boolean =>
+  name.endsWith(" chat assistant") && tools.includes("take_message") && tools.includes("report_emergency");
+
 /** The phones that this server answers: one for each folder of `BUSINESSES_DIR`. */
 import { isDeepStrictEqual } from "node:util";
 import type { AgentBlueprint, TenantId } from "@ai-agents/contracts";
 import { withLock } from "@ai-agents/connectors";
 import { sleep, type Alerts } from "@ai-agents/core";
+import { CHAT_AGENT_ID } from "@ai-agents/receptionist";
 import type { PostgresJobWorker } from "@ai-agents/storage";
 import type { InboundSms } from "@ai-agents/channels";
 import { handlePhoneJobs, planAfterCall, planRegular, receiveText, watchLimit, type PhoneRuntime } from "./after-call.ts";
@@ -34,8 +39,9 @@ export class Phones {
   async prepare(): Promise<void> {
     for (const business of this.#businesses) {
       const blueprint = await this.#save(business, blueprintOf(business.file));
-      await this.#save(business, chatBlueprintOf(business.file));
-      const line = openLine(business, blueprint, this.#deps, { callStarted: (one) => watchLimit(this.#runtime, one), afterCall: (one, call, facts) => planAfterCall(this.#runtime, one, call, facts) });
+      const chat = await this.#save(business, chatBlueprintOf(business.file));
+      const { chatModel: _, ...voiceOnly } = this.#deps;
+      const line = openLine(business, blueprint, isPhoneChat(chat) ? this.#deps : voiceOnly, { callStarted: (one) => watchLimit(this.#runtime, one), afterCall: (one, call, facts) => planAfterCall(this.#runtime, one, call, facts) });
       this.#lines.set(business.id, line);
       await planRegular(this.#runtime, line);
       this.#deps.logger.info(`The phone of ${business.file.name} is ready`, { tenantId: line.tenantId, agentVersion: blueprint.version });
@@ -82,6 +88,10 @@ export class Phones {
       storage.forTenant(tenantId, async ({ agents }) => {
         const saved = await agents.get(wanted.id);
         if (saved !== null) {
+          if (wanted.id === CHAT_AGENT_ID && !isPhoneChat(saved)) {
+            this.#deps.logger.warn("The existing chat agent is kept. The phone folder will answer calls only.", { tenantId });
+            return saved;
+          }
           const { tenantId: _, version: __, ...before } = saved;
           if (isDeepStrictEqual(before, wanted)) return saved;
         }

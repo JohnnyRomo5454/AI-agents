@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { brightHome } from "../src/index.ts";
+import { assistantOf } from "../src/runtime.ts";
 import { createPhoneWorld, DAY, example, HOUR, LAURA, MINUTE } from "./phone-world.ts";
 import { askToBook, book, messageOf, saidIn, visitIn } from "./phone-scripts.ts";
 
@@ -366,4 +368,20 @@ describe("starting with the same folder again", () => {
     await world.pass(6 * DAY);
     expect([world.resend.emails.filter(({ text }) => text.includes("Laura")), world.twilio.sent]).toEqual([[], []]);
   });
+});
+
+it("keeps an existing chat agent and its registry when the phone folder is added", async () => {
+  const ID = "limpieza-arce";
+  const world = await createPhoneWorld({ businesses: {} });
+  const tenantId = world.tenant(ID);
+  const { storage } = world.runtime;
+  await storage.saveTenant(tenantId, { name: ID, dailyBudgetUsd: 5, retentionDays: 90 });
+  const existing = await storage.forTenant(tenantId, ({ agents }) =>
+    agents.save({ ...brightHome.blueprint, id: "chat", tools: ["search_knowledge"], collections: [] }),
+  );
+  const { runtime } = world.create({ [ID]: example(ID) });
+  await runtime.phones?.prepare();
+  expect(await storage.forTenant(tenantId, ({ agents }) => agents.get("chat"))).toEqual(existing);
+  expect(runtime.phones?.lineOf(ID)?.blueprint.id).toBe("receptionist");
+  expect(assistantOf(runtime, tenantId, "chat").engine).toBe(runtime.engine);
 });
