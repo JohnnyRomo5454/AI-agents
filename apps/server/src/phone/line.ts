@@ -4,7 +4,7 @@ import { EmailMessenger, readSms, SmsMessenger, TelegramMessenger, WhatsAppMesse
 import { CalCalendar, googleSheet, GoogleCalendar, MemoryCalendar, readServiceAccount, ServiceAccount, WebhookCrm, type AccessSession, type CalendarRules, type Fetch, type SheetTable } from "@ai-agents/connectors";
 import type { AgentBlueprint, CalendarPort, CallRecord, Clock, CrmPort, Guards, Messenger, RawRequest, TenantId, Tool, VoicePlatform } from "@ai-agents/contracts";
 import { fold, phrasePattern, sleep, systemRandom, toLocal, type Logger, type Random } from "@ai-agents/core";
-import { CALL_TOOLS, createCallTools, createReceptionistBlueprint, createReceptionistVoice, createVisitTools, VISIT_TOOLS, type Service } from "@ai-agents/receptionist";
+import { CALL_TOOLS, createCallTools, createReceptionistBlueprint, createReceptionistChatBlueprint, createReceptionistVoice, createVisitTools, VISIT_TOOLS, type Service } from "@ai-agents/receptionist";
 import type { PostgresStorage, TextKind } from "@ai-agents/storage";
 import { RetellVoice, VapiVoice, VoiceGateway, type CallFacts } from "@ai-agents/voice";
 import type { BusinessFile } from "./business-file.ts";
@@ -45,6 +45,18 @@ export interface LineDeps {
   /** Stand-ins for the services outside. */
   fetch?: Partial<Record<Provider, typeof fetch>>;
   wait?: (ms: number) => Promise<void>;
+  /** The model that answers who writes. Without it, the business has no written assistant. */
+  chatModel?: EngineDeps["model"];
+}
+
+/** Something that the written assistant did and the team has to know. */
+export interface ChatDone {
+  tool: string;
+  input: unknown;
+  output: unknown;
+  conversationId: string;
+  /** The same action again gives the same one. */
+  key: string;
 }
 
 /** One place where the team reads its notices. */
@@ -61,6 +73,8 @@ export interface PhoneLine {
   readonly gateway: VoiceGateway;
   readonly team: readonly Destination[];
   readonly calendar?: CalendarPort;
+  /** Who answers the written messages, with the same calendar as the calls. */
+  readonly chat?: { engine: AgentEngine; tools: ToolRegistry };
   /** Who writes each text to a customer. Absent: that text is off. */
   readonly texts: Readonly<Partial<Record<TextKind, Messenger>>>;
   /** What a customer answers to a text, once it is proved that Twilio sends it. `url` is the address that it called. */
@@ -128,6 +142,21 @@ function factsOf({ team, visits, timeZone, knows }: BusinessFile): string[] {
 /** How long the voice platform keeps the audio and the text of a call. Without it, it keeps them for good. */
 const PLATFORM_KEEP_DAYS = 30;
 
+const urgentRule = (urgent: readonly string[]): string[] => (urgent.length === 0 ? [] : [`These are urgent at any hour: ${urgent.join("; ")}. Then ask for the address and a phone, take the message as urgent, and use request_human right after.`]);
+
+export function chatBlueprintOf(file: BusinessFile): Omit<AgentBlueprint, "tenantId" | "version"> {
+  const { name, about, languages, rules, tone, team, visits } = file;
+  return createReceptionistChatBlueprint({
+    name,
+    about,
+    languages,
+    facts: factsOf(file),
+    books: visits !== undefined,
+    rules: [...urgentRule(team.onDuty?.for ?? []), ...rules],
+    ...(tone === undefined ? {} : { tone }),
+  });
+}
+
 export function blueprintOf(file: BusinessFile): Omit<AgentBlueprint, "tenantId" | "version"> {
   const { name, about, languages, rules, tone, team, visits } = file;
   const urgent = team.onDuty?.for ?? [];
@@ -159,7 +188,8 @@ export function isUrgentFor(topics: readonly string[]): ((said: string) => boole
   };
 }
 
-function toolsOf(file: BusinessFile, { clock, countAttempt }: LineDeps, calendar: CalendarPort | undefined): Tool[] {
+/** `isWritten`: for the chat. The reminders by text are only offered to who calls. */
+function toolsOf(file: BusinessFile, { clock, countAttempt }: LineDeps, calendar: CalendarPort | undefined, isWritten = false): Tool[] {
   const { visits, timeZone, texts, team } = file;
   const late = visits?.lateChange;
   return [
@@ -172,7 +202,7 @@ function toolsOf(file: BusinessFile, { clock, countAttempt }: LineDeps, calendar
           timeZone,
           services: servicesOf(file),
           startsBetween: startsBetween(file),
-          sendsTexts: texts?.reminder !== undefined || texts?.review !== undefined,
+          sendsTexts: !isWritten && (texts?.reminder !== undefined || texts?.review !== undefined),
           ...(late === undefined ? {} : { lateChange: { hours: late.hours, fee: { es: late.es ?? late.en ?? "", en: late.en ?? late.es ?? "" } } }),
         })),
     ...createCallTools({ crm: inboxCrm, teamLanguage: team.language }),
@@ -220,12 +250,15 @@ function textsOf({ texts }: BusinessFile, keys: Keys, { clock, stage, fetch: fak
 export interface LineEvents {
   callStarted: (line: PhoneLine) => Promise<void>;
   afterCall: (line: PhoneLine, call: CallRecord, facts: CallFacts) => Promise<void>;
+  chatDid?: (line: PhoneLine, done: ChatDone) => Promise<void>;
 }
+
+const TOLD_OF_A_CHAT: readonly string[] = ["book_visit", "change_visit", "cancel_visit", "take_message"];
 
 const asFetch = (one: typeof fetch | undefined): { fetch?: Fetch } => (one === undefined ? {} : { fetch: one });
 
 /** `blueprint` is the one that was saved: each call says which version answered it. */
-export function openLine({ id, file, keys }: BusinessFolder, blueprint: AgentBlueprint, deps: LineDeps, { callStarted, afterCall }: LineEvents): PhoneLine {
+export function openLine({ id, file, keys }: BusinessFolder, blueprint: AgentBlueprint, deps: LineDeps, { callStarted, afterCall, chatDid }: LineEvents): PhoneLine {
   const tenantId = id as TenantId;
   const { storage, guards, clock, logger, prices, expectedModel, token, random = systemRandom, stage, fetch: fake = {} } = deps;
   const { line: own, team, visits, name, timeZone, languages } = file;
@@ -261,6 +294,43 @@ export function openLine({ id, file, keys }: BusinessFolder, blueprint: AgentBlu
     trace: storage.trace,
   });
 
+  let chat: PhoneLine["chat"];
+  if (deps.chatModel !== undefined) {
+    const told = toolsOf(file, deps, calendar, true).map((tool): Tool => {
+      if (chatDid === undefined || !TOLD_OF_A_CHAT.includes(tool.name)) return tool;
+      return {
+        ...tool,
+        run: async (input, context) => {
+          const output = await tool.run(input, context);
+          if ((output as { done?: boolean }).done !== false) {
+            // What was done stays done: a notice that cannot be written down is not a reason to say that it failed.
+            await chatDid(line, { tool: tool.name, input, output, conversationId: context.conversationId, key: context.idempotencyKey }).catch((error: unknown) =>
+              logger.error("The team was not told of something that a chat did", { tenantId, conversationId: context.conversationId, error }),
+            );
+          }
+          return output;
+        },
+      };
+    });
+    const registry = new ToolRegistry(told);
+    chat = {
+      tools: registry,
+      engine: new AgentEngine({
+        model: deps.chatModel,
+        guards,
+        tools: registry,
+        prices,
+        expectedModel,
+        clock,
+        logger,
+        approvals: storage.approvals,
+        ledger: storage.ledger,
+        reserveBudget: storage.reserveBudget,
+        trace: storage.trace,
+      }),
+    };
+  }
+
   const transfers = { transfer_to_team: team.phone, ...(team.onDuty === undefined || team.onDuty.phone === team.phone ? {} : { transfer_to_on_duty: team.onDuty.phone }) };
   const retell = own.platform === "retell" ? { apiKey: stage?.signingKey ?? keyOf(keys, "RETELL_API_KEY") } : undefined;
   const platform: VoicePlatform =
@@ -288,6 +358,7 @@ export function openLine({ id, file, keys }: BusinessFolder, blueprint: AgentBlu
     team: teamOf(file, keys, deps),
     texts: textsOf(file, keys, deps),
     ...(calendar === undefined ? {} : { calendar }),
+    ...(chat === undefined ? {} : { chat }),
     ...(file.texts === undefined || stage !== undefined || !("sms" in file.texts.by) ? {} : { readText: (request, url) => readSms(request, { authToken: keyOf(keys, "TWILIO_AUTH_TOKEN"), url }) }),
     ...(table === undefined ? {} : { sheet: table }),
     ...(crm === undefined || stage !== undefined ? {} : { crm: new WebhookCrm({ target: () => ({ url: crm.url, secret: keyOf(keys, "CRM_WEBHOOK_SECRET"), ...(crm.notesUrl === undefined ? {} : { notesUrl: crm.notesUrl }) }), clock, ...asFetch(fake.crm) }) }),

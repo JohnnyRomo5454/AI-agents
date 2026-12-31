@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { FakeResend, FakeTelegram, FakeTwilio, FakeWhatsApp } from "@ai-agents/channels/testing";
 import { byHost, fakeGoogleCalendar, fakeServer, fakeServiceAccount, fakeSheets } from "@ai-agents/connectors/testing";
-import type { RawRequest, TenantId } from "@ai-agents/contracts";
+import type { ModelProvider, RawRequest, TenantId } from "@ai-agents/contracts";
 import { Alerts, createLogger, ManualClock, MockAlertChannel, sequentialIds } from "@ai-agents/core";
 import { MockEmbeddings } from "@ai-agents/models";
 import { openTestDatabase } from "@ai-agents/storage/testing";
@@ -32,9 +32,11 @@ export interface PhoneWorldOptions {
   /** By its id, changed or not. Default: the three examples. */
   businesses?: Record<string, WrittenBusiness>;
   now?: string;
+  /** Who answers the written messages. */
+  model?: ModelProvider;
 }
 
-export async function createPhoneWorld({ businesses = Object.fromEntries(["limpieza-arce", "pinturas-olmo", "techos-cumbre"].map((id) => [id, example(id)])), now = NOW }: PhoneWorldOptions = {}) {
+export async function createPhoneWorld({ businesses = Object.fromEntries(["limpieza-arce", "pinturas-olmo", "techos-cumbre"].map((id) => [id, example(id)])), now = NOW, model }: PhoneWorldOptions = {}) {
   const lines: string[] = [];
   const logger = createLogger({ level: "debug", sink: (line) => lines.push(line) });
   const database = await openTestDatabase(process.env.DATABASE_URL, logger);
@@ -80,7 +82,7 @@ export async function createPhoneWorld({ businesses = Object.fromEntries(["limpi
   const create = (files: Record<string, WrittenBusiness>) =>
     assemble({
       db: database.db,
-      model: brightHome.model(),
+      model: model ?? brightHome.model(),
       expectedModel: "mock-1",
       prices: brightHome.prices,
       embeddings: new MockEmbeddings(),
@@ -93,6 +95,7 @@ export async function createPhoneWorld({ businesses = Object.fromEntries(["limpi
       serverSecret: "a-test-secret-of-the-server-that-signs",
       token: () => `token${String(++tokens).padStart(4, "0")}`,
       settings: { publicUrl: PUBLIC_URL },
+      fetch: { whatsapp: whatsapp.fetch },
       wait: async () => undefined,
       phones: {
         businesses: Object.entries(files).map(folderOf),

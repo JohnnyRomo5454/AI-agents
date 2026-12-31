@@ -88,6 +88,12 @@ node apps/server/src/connect.ts
 
 5. It prints the address of the webhook. Write it in Meta, with the verify token, and subscribe to `messages`.
 
+## Book visits by WhatsApp
+
+A business with a [phone folder](phone.md) also has a written assistant, with the same calendar and services. Connect the number with `TENANT_ID` set to the name of its folder and `AGENT_ID=chat`, once the server started with that folder. It books, moves and cancels after the customer says yes, takes messages, and tells the team where it reads its calls.
+
+It needs a real model (`MODEL_PROVIDER` and its key): the mock one does not understand a customer. It does not send reminders of the visits that it books.
+
 ## Connect a real Telegram bot
 
 > Not tried with a real bot. See the [Bot API](https://core.telegram.org/bots/api#setwebhook).

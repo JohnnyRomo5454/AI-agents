@@ -19,8 +19,9 @@ import {
 } from "@ai-agents/contracts";
 import { asksForPerson, readReply, type AgentRun } from "@ai-agents/agent-engine";
 import { abortError } from "@ai-agents/core";
+import { CHAT_AGENT_ID } from "@ai-agents/receptionist";
 import type { ServerStore, StoredMessage } from "@ai-agents/storage";
-import type { Runtime } from "../runtime.ts";
+import { assistantOf, type Runtime } from "../runtime.ts";
 import { attachmentNote, cannotRead, YES_NO } from "../texts.ts";
 import { noteSpending } from "./budget.ts";
 import { queueMessage, tellTeam } from "./outbound.ts";
@@ -116,7 +117,7 @@ export async function answerConversation(runtime: Runtime, { tenantId, conversat
 
   const interrupt = new AbortController();
   const { sentAt, askedAt } = batch.at(-1) ?? {};
-  const run = runtime.engine.run({
+  const run = assistantOf(runtime, tenantId, blueprint.id).engine.run({
     runId,
     conversationId,
     blueprint,
@@ -145,7 +146,7 @@ export async function decideApproval(runtime: Runtime, { tenantId, conversationI
   if (turn === null) return;
   const { conversation, blueprint, history } = turn;
   const interrupt = new AbortController();
-  const run = runtime.engine.decide({
+  const run = assistantOf(runtime, tenantId, blueprint.id).engine.decide({
     runId,
     conversationId,
     blueprint,
@@ -168,7 +169,7 @@ interface Seen {
 /** Reads the run as it happens: what the web shows live, and whether it must stop. */
 async function follow(runtime: Runtime, turn: Turn, run: AgentRun, jobSignal: AbortSignal, interrupt: AbortController): Promise<void> {
   const { tenantId, conversation, blueprint, runId, batch, mayRestart, isRetry } = turn;
-  const tools = runtime.tools.forAgent(blueprint);
+  const tools = assistantOf(runtime, tenantId, blueprint.id).tools.forAgent(blueprint);
   const isWeb = conversation.channel === "web";
   const seen: Seen = { committed: batch.length === 0 };
   let result: RunResult | undefined;
@@ -253,7 +254,14 @@ async function save(runtime: Runtime, turn: Turn, seen: Seen, result: RunResult,
   });
 
   if (result.costUsd > 0) await noteSpending(runtime, tenantId);
-  if (handedOff && seen.handoff !== undefined) await tellTeam(runtime, tenantId, conversationId, "A conversation needs a person", seen.handoff.summary);
+  if (handedOff && seen.handoff !== undefined) {
+    await tellTeam(runtime, tenantId, conversationId, "A conversation needs a person", seen.handoff.summary);
+    if (turn.blueprint.id === CHAT_AGENT_ID) {
+      // Only WhatsApp says who it is by a phone number.
+      const { channel, customer } = turn.conversation;
+      await runtime.phones?.chatHandoff(tenantId, conversationId, seen.handoff.summary, channel === "whatsapp" ? `+${customer.channelUserId}` : undefined);
+    }
+  }
   if (seen.approval?.by === "staff") await tellTeam(runtime, tenantId, conversationId, "Something waits for your approval", seen.approval.description);
 }
 

@@ -341,3 +341,31 @@ export function callRow(call: CallRecord, contact: CallFacts["contact"], languag
   const columns = COLUMNS[language];
   return { columns, row: Object.fromEntries(columns.map((column, index) => [column, values[index] ?? ""])) };
 }
+
+// ---------------------------------------------------------------- what a chat did
+
+/** For the team: what the written assistant did. The details are the ones that the customer accepted. */
+export function chatNotice({ tool, input, output }: { tool: string; input: unknown; output: unknown }, { team: { language }, timeZone }: { team: { language: Language }; timeZone: string }): Notice {
+  const asked = input as { name?: string; phone?: string; address?: string; about?: string; isUrgent?: boolean };
+  const got = output as { code?: string; service?: string; startsAt?: string; summary?: string };
+  const isSpanish = language === "es";
+  const titles: Record<string, [string, string]> = {
+    book_visit: ["New visit by chat", "Nueva visita por chat"],
+    change_visit: ["Visit moved by chat", "Visita movida por chat"],
+    cancel_visit: ["Visit cancelled by chat", "Visita cancelada por chat"],
+    take_message: ["New message by chat", "Nuevo recado por chat"],
+    request_human: ["They asked for a person by chat", "Pidió una persona por chat"],
+  };
+  const [en, es] = titles[tool] ?? titles.request_human!;
+  const who = [asked.name, asked.phone === undefined ? undefined : writtenPhone(asked.phone)].filter((part) => part !== undefined).join(", ");
+  const what = withoutLinks(cleanText([got.service, asked.address, asked.about ?? got.summary, got.code === undefined ? undefined : `${isSpanish ? "Código" : "Code"} ${got.code}`].filter((part) => part !== undefined).join(". ")), language).slice(0, 700);
+  const answer = tool === "request_human" ? (isSpanish ? "Contéstale desde el panel." : "Answer them from the panel.") : isSpanish ? "Respóndele." : "Answer them.";
+  const next = tool === "take_message" || tool === "request_human" ? answer : WORDS[language].nothingToDo;
+  return {
+    title: asked.isUrgent === true ? `${isSpanish ? "URGENTE" : "URGENT"}. ${isSpanish ? es : en}` : isSpanish ? es : en,
+    who: who === "" ? (isSpanish ? "Un cliente" : "A customer") : who,
+    ...(got.startsAt === undefined ? {} : { when: writtenMoment(toLocal(got.startsAt, timeZone), language) }),
+    what: what === "" ? (isSpanish ? "Sin más datos." : "No more details.") : what,
+    next,
+  };
+}

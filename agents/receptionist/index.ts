@@ -1,6 +1,6 @@
 /** Public entry: other packages can import only what is exported here. */
 export { Agenda, type AgendaDeps, type FoundTimes, type TimeOption } from "./agenda.ts";
-export { createReceptionistBlueprint, type ReceptionistBusiness } from "./blueprint.ts";
+export { CHAT_AGENT_ID, createReceptionistBlueprint, createReceptionistChatBlueprint, type ReceptionistBusiness } from "./blueprint.ts";
 export {
   CALL_TOOLS,
   createCallTools,

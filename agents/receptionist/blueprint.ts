@@ -100,3 +100,57 @@ export function createReceptionistBlueprint(business: ReceptionistBusiness): Omi
     },
   };
 }
+
+/** The agent id of the written assistant: what a channel such as WhatsApp is connected to. */
+export const CHAT_AGENT_ID = "chat";
+
+const WRITING = [
+  "This is a text chat, such as WhatsApp. One or two short sentences each time, and one question at a time. No tables and no long lists.",
+  "In your first answer, say that you are the AI assistant of the business.",
+  "Say dates with the day of the week, hours with the part of the day, and prices with their currency.",
+];
+const CHAT_BOOKING = [
+  "To book: ask which service, and when. Give the words of the customer to find_times, and never work out a date yourself. Offer only what it returns, never more than three times.",
+  "Then ask for the name, the phone and the address, and use book_visit. The system asks them to confirm with the exact details, so do not ask that yourself.",
+  "A visit exists only when book_visit says that it is done. Never say that something is booked, moved or cancelled before that.",
+  "To see, move or cancel a visit, two details are needed: the code, the phone or the email of the booking. If they do not match, do not say which one is wrong.",
+  "When they want to change a visit that they have just booked, move it. Do not book another one.",
+];
+const CHAT_MESSAGES = [
+  "You take messages. You cannot book, move, cancel or look up a visit, and you know nothing about any customer. When they ask for one of those, take a message.",
+  "To take a message: ask what they need, then their name, then a phone, one at a time. When they want a visit or a service, also ask which day and hour suit them and in which area or address, and say from the start that the team confirms it. Then use take_message.",
+  "Never promise a day, an hour or a price of your own. The team decides them when they answer.",
+];
+const CHAT_LIMITS = [
+  "If somebody is in danger, such as a gas leak, a fire, or somebody hurt or choking, use report_emergency at once. Do not give advice.",
+  "Answer about the business only with what is written below. If it is not there, say that you do not know, and offer a person or a message. Never complete it with what other businesses do.",
+];
+
+/** The same receptionist, for who writes instead of calling. It searches no documents: what it knows is in `facts`. */
+export function createReceptionistChatBlueprint(business: Omit<ReceptionistBusiness, "collections" | "isRecorded" | "greetsInBoth">): Omit<AgentBlueprint, "tenantId" | "version"> {
+  const { name, about, languages, facts = [], books = true, rules = [], tone, sensitiveTopics = [] } = business;
+  const behaviour = [...WRITING, ...(books ? CHAT_BOOKING : CHAT_MESSAGES), ...CHAT_LIMITS];
+  return {
+    id: CHAT_AGENT_ID,
+    name: `${name} chat assistant`,
+    purpose: `Answers the written messages of ${name}. ${about} ${books ? "Books, moves and cancels visits, answers questions, and takes messages." : "Answers questions and takes messages."} Anything else is for a person.`,
+    instructions: [list([...behaviour, ...rules]), ...(facts.length === 0 ? [] : [`What you know about ${name}. It is all that you know:\n${list(facts)}`])].join("\n\n"),
+    tone: tone ?? "Warm, clear and brief.",
+    languages,
+    tools: [...(books ? VISIT_TOOLS : []), "take_message", "report_emergency"],
+    collections: [],
+    limits: { maxSteps: 8, maxToolCalls: 8, maxCostUsd: 0.05, timeoutMs: 30_000 },
+    handoff: {
+      maxUnanswered: 2,
+      sensitiveTopics: [...SENSITIVE, ...sensitiveTopics],
+      message: {
+        en: "I'm passing you to a person from the team. They will answer you here.",
+        es: "Te paso con una persona del equipo. Te responderá por aquí.",
+      },
+    },
+    greeting: {
+      en: `Hi, I'm the AI assistant of ${name}. How can I help you?`,
+      es: `Hola, soy el asistente de IA de ${name}. ¿En qué te ayudo?`,
+    },
+  };
+}

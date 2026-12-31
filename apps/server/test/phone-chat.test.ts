@@ -1,0 +1,83 @@
+/** A customer who writes by WhatsApp books in the same calendar as who calls. */
+import { MockModel } from "@ai-agents/models";
+import { describe, expect, it } from "vitest";
+import { connectChannel } from "../src/index.ts";
+import { createPhoneWorld, LAURA } from "./phone-world.ts";
+
+const ID = "limpieza-arce";
+/** Tuesday, July 21, at 10:00 in Vancouver. */
+const STARTS = "2026-07-21T17:00:00.000Z";
+const VISIT = { service: "Limpieza estándar", startsAt: STARTS, name: "Laura Gómez", phone: LAURA, address: "450 Main Street" };
+
+async function written(steps: Parameters<typeof MockModel.script>[0]) {
+  const world = await createPhoneWorld({ model: MockModel.script(steps) });
+  const { path } = await connectChannel(world.runtime, {
+    channel: "whatsapp",
+    tenantId: ID,
+    agentId: "chat",
+    phoneNumberId: world.whatsapp.phoneNumberId,
+    appSecret: world.whatsapp.appSecret,
+    verifyToken: world.whatsapp.verifyToken,
+    accessToken: world.whatsapp.accessToken,
+  });
+  let count = 0;
+  const say = async (text: string): Promise<void> => {
+    await world.deliverTo(path, world.whatsapp.webhook([{ id: `wamid.${++count}`, from: "16045550142", at: world.clock.now(), text }]));
+    world.clock.advance(world.runtime.settings.debounceMs);
+    await world.worker.runDue();
+    world.clock.advance(1000);
+    await world.worker.runDue();
+  };
+  return { ...world, say };
+}
+
+describe("booking by WhatsApp", () => {
+  it("asks for a yes, books in the calendar and tells the team", async () => {
+    const world = await written([{ calls: [{ name: "book_visit", input: VISIT }] }, { text: "Listo, quedó agendada." }]);
+
+    await world.say("Quiero una limpieza estándar mañana a las diez");
+    const question = world.whatsapp.sent.at(-1);
+    expect(question?.text).toContain("Laura Gómez");
+    expect(question?.buttons.length).toBe(2);
+    expect(world.telegram.sent).toHaveLength(0);
+
+    await world.say("sí");
+    expect(world.whatsapp.sent.at(-1)?.text).toContain("agendada");
+    const notices = world.telegram.sent.map(({ text }) => text).join("\n");
+    expect(notices).toContain("Nueva visita por chat");
+    expect(notices).toContain("Laura Gómez");
+
+    const line = world.runtime.phones?.lineOf(ID);
+    const found = await line?.calendar?.findBookings(world.tenant(ID), { phone: LAURA });
+    expect(found?.map(({ startsAt }) => Date.parse(startsAt))).toEqual([Date.parse(STARTS)]);
+  });
+
+  it("books nothing and tells nobody when the answer is no", async () => {
+    const world = await written([{ calls: [{ name: "book_visit", input: VISIT }] }, { text: "De acuerdo, no la agendo." }]);
+
+    await world.say("Quiero una limpieza estándar mañana a las diez");
+    await world.say("no");
+
+    const line = world.runtime.phones?.lineOf(ID);
+    expect(await line?.calendar?.findBookings(world.tenant(ID), { phone: LAURA })).toEqual([]);
+    expect(world.telegram.sent).toHaveLength(0);
+  });
+
+  it("gives the team a message that was left by chat", async () => {
+    const world = await written([{ calls: [{ name: "take_message", input: { about: "Quiere una cotización de fin de contrato", name: "Laura Gómez", phone: LAURA } }] }, { text: "Le paso tu recado al equipo." }]);
+
+    await world.say("Necesito una cotización de fin de contrato, soy Laura Gómez, 604 555 0142");
+
+    expect(world.telegram.sent.map(({ text }) => text).join("\n")).toContain("Nuevo recado por chat");
+  });
+
+  it("tells the team who asked for a person", async () => {
+    const world = await written([]);
+
+    await world.say("Quiero hablar con una persona");
+
+    const notices = world.telegram.sent.map(({ text }) => text).join("\n");
+    expect(notices).toContain("Pidió una persona por chat");
+    expect(notices).toContain("555");
+  });
+});

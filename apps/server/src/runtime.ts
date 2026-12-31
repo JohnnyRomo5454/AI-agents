@@ -1,4 +1,5 @@
 import type { Instruments } from "./telemetry/instruments.ts";
+import { CHAT_AGENT_ID } from "@ai-agents/receptionist";
 import type { AgentBlueprint, Channel, ChannelName, Clock, Conversation, Guards, TenantId, Tool } from "@ai-agents/contracts";
 import type { AgentEngine, ToolRegistry } from "@ai-agents/agent-engine";
 import type { Connections } from "@ai-agents/connectors";
@@ -61,6 +62,12 @@ export interface Runtime {
   fetch: { whatsapp?: typeof fetch; telegram?: typeof fetch };
   /** How Telegram waits between messages. */
   wait?: (ms: number) => Promise<void>;
+}
+
+/** Who answers an agent: the written assistant of a business with a phone folder has its own calendar and tools. */
+export function assistantOf(runtime: Runtime, tenantId: TenantId, agentId: string): { engine: AgentEngine; tools: ToolRegistry } {
+  const own = agentId === CHAT_AGENT_ID ? runtime.phones?.lineOf(tenantId)?.chat : undefined;
+  return own ?? runtime;
 }
 
 export function connectionChannel(runtime: Runtime, connection: ChannelConnection): WhatsAppChannel | TelegramChannel {

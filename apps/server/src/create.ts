@@ -187,6 +187,7 @@ export function assemble(parts: RuntimeParts): Assembly {
       logger,
       prices,
       expectedModel,
+      chatModel: model,
       countAttempt,
       token,
       alerts: parts.alerts,
