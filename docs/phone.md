@@ -51,7 +51,7 @@ Three examples to start from: [only messages](../examples/phones/businesses/pint
 | `name`, `about` | How it answers, and one sentence about what it does |
 | `languages` | `["es", "en"]`: the first one is how it answers. It changes with the caller |
 | `timeZone` | As `America/Vancouver` |
-| `isRecorded` | Whether the calls are recorded. Then it says so before anything else |
+| `isRecorded` | Optional, changes nothing. The voice platform records the calls, so the assistant always says so, and the platform deletes its copy after 30 days |
 | `knows` | What it can answer, one thing each. What is not here, it says that it does not know |
 | `rules`, `tone` | What it must do in this business, and how it speaks |
 | `line` | The number that it answers, the voice, the model, minutes for each call, calls in an hour from the same phone, and blocked numbers |

@@ -174,7 +174,7 @@ describe("create", () => {
     expect(text).toContain("https://calls.example.com/v1/texts/arce");
     const { agentId } = made(folder);
     const { agent, llm } = retell.agent(agentId) ?? {};
-    expect(agent).toMatchObject({ agent_name: "Limpieza Arce", voice_id: "fake-Lucia", language: ["es-419", "en-US"], timezone: "America/Vancouver", max_call_duration_ms: 600_000, is_published: true, webhook_url: "https://calls.example.com/v1/voice/retell/arce" });
+    expect(agent).toMatchObject({ agent_name: "Limpieza Arce", voice_id: "fake-Lucia", language: ["es-419", "en-US"], timezone: "America/Vancouver", max_call_duration_ms: 600_000, data_storage_retention_days: 30, is_published: true, webhook_url: "https://calls.example.com/v1/voice/retell/arce" });
     expect(llm).toMatchObject({ is_published: true, start_speaker: "agent", begin_message: expect.stringContaining("Soy el asistente de IA. Esta llamada se graba.") as string });
     const tools = llm?.general_tools as { name: string; type: string; parameters?: { properties: Record<string, { description?: string }> } }[];
     // Its team reads Spanish: an owner who does not read English gets what an English caller said.

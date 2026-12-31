@@ -125,8 +125,11 @@ function factsOf({ team, visits, timeZone, knows }: BusinessFile): string[] {
   ];
 }
 
+/** How long the voice platform keeps the audio and the text of a call. Without it, it keeps them for good. */
+const PLATFORM_KEEP_DAYS = 30;
+
 export function blueprintOf(file: BusinessFile): Omit<AgentBlueprint, "tenantId" | "version"> {
-  const { name, about, languages, rules, tone, isRecorded, team, visits } = file;
+  const { name, about, languages, rules, tone, team, visits } = file;
   const urgent = team.onDuty?.for ?? [];
   return createReceptionistBlueprint({
     name,
@@ -140,7 +143,8 @@ export function blueprintOf(file: BusinessFile): Omit<AgentBlueprint, "tenantId"
       ...rules,
     ],
     ...(tone === undefined ? {} : { tone }),
-    isRecorded,
+    // The voice platform records the calls, so every caller is told.
+    isRecorded: true,
     greetsInBoth: languages.length > 1,
   });
 }
@@ -268,7 +272,7 @@ export function openLine({ id, file, keys }: BusinessFolder, blueprint: AgentBlu
           language: languages.map((language) => LOCALE[language]),
           ...(own.voiceId === undefined ? {} : { voiceId: own.voiceId }),
           voiceTemperature: own.voiceTemperature,
-          agent: { name, timeZone, maxMinutes: own.maxMinutesPerCall, keywords: [name, ...servicesOf(file).map(({ id: service }) => service)], model: own.model ?? RETELL_MODEL },
+          agent: { name, timeZone, maxMinutes: own.maxMinutesPerCall, keywords: [name, ...servicesOf(file).map(({ id: service }) => service)], model: own.model ?? RETELL_MODEL, keepDays: PLATFORM_KEEP_DAYS },
         })
       : new VapiVoice({ auth: { sharedSecret: stage?.signingKey ?? keyOf(keys, "VAPI_SECRET") }, transfers, clock, assistantName: name, timeZone, maxMinutes: own.maxMinutesPerCall });
 

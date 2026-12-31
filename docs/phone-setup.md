@@ -49,7 +49,7 @@ This fills its file. What nobody knows, the assistant says that it does not know
 - How many minutes a month do you want to pay at most, and to which phone do the calls go when they are used up?
 - In which languages do you attend, and which one goes first? (`languages`)
 - In which city are you, for the hour? (`timeZone`, as `America/Vancouver`)
-- Do you want to record the calls? Then the assistant says it when it answers. The examples already bring an answer: decide yours. (`isRecorded`)
+- Tell the business that the calls are recorded: the assistant says it when it answers, and the voice platform deletes its copy after 30 days.
 - Where do you want the notices: Telegram, email or WhatsApp?
 
 **Each phone has its place, and they do not mix.** If one of them gives the call back to the assistant, it goes round without end, and `check` does not let you go on:

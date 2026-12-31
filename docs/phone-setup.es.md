@@ -49,7 +49,7 @@ Con esto se llena su archivo. Si no sabe algo, el asistente dirá que no lo sabe
 - ¿Cuántos minutos al mes quieres pagar como máximo, y a qué teléfono van las llamadas cuando se acaben?
 - ¿En qué idiomas atiendes, y cuál va primero? (`languages`)
 - ¿En qué ciudad estás, para la hora? (`timeZone`, como `America/Vancouver`)
-- ¿Quieres grabar las llamadas? Si es que sí, el asistente lo dice al contestar. Los ejemplos ya traen una respuesta: decide la tuya. (`isRecorded`)
+- Avisa al negocio que las llamadas se graban: el asistente lo dice al contestar, y la plataforma de voz borra su copia a los 30 días.
 - ¿Por dónde quieres los avisos: Telegram, correo o WhatsApp?
 
 **Cada teléfono tiene su sitio, y no se mezclan.** Si uno devuelve la llamada al asistente, da vueltas sin fin, y `check` no deja seguir:

@@ -10,7 +10,7 @@ describe("a call to a business that only takes messages", () => {
   it("ends as one notice for the team, in its language", async () => {
     const world = await createPhoneWorld({ businesses: OLMO });
     const moments = await world.call("pinturas-olmo", { lines: messageOf("quiero pintar la cerca de mi casa") });
-    expect(saidIn(moments)[0]).toBe("Hola, gracias por llamar a Pinturas Olmo. Soy el asistente de IA. ¿En qué te ayudo? You can also talk to me in English.");
+    expect(saidIn(moments)[0]).toBe("Hola, gracias por llamar a Pinturas Olmo. Soy el asistente de IA. Esta llamada se graba. ¿En qué te ayudo? This call is recorded. You can also talk to me in English.");
     expect(saidIn(moments)).toContain("El equipo ya tiene tu recado y te llamará al seis cero cuatro, cinco cinco cinco, cero uno cuatro dos. ¿Te ayudo con algo más?");
     expect(moments.at(-1)).toEqual({ endedBy: "agent" });
 

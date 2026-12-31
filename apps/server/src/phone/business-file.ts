@@ -134,8 +134,8 @@ const schema = z
     /** The first one is how the phone is answered. */
     languages: z.array(z.enum(["es", "en"])).min(1).refine(unique, "a language is repeated"),
     timeZone,
-    /** Whether the platform records the calls. Then the assistant says it before anything else. */
-    isRecorded: z.boolean(),
+    /** No longer changes anything: the calls are recorded and the assistant always says so. Kept so that older files are still read. */
+    isRecorded: z.boolean().optional(),
     /** What the assistant knows, one thing each. What is not here, it says that it does not know. */
     knows: z.array(line(400)).max(120).default([]),
     rules: z.array(line(400)).max(40).default([]),
