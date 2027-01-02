@@ -24,6 +24,8 @@ export interface ReceptionistBusiness {
   sensitiveTopics?: string[];
   /** Whether the platform records the calls. Then the first thing that they hear says it. */
   isRecorded: boolean;
+  /** The first words of a call, in each language, instead of the usual ones. */
+  greets?: { es?: string | undefined; en?: string | undefined };
   /** Whoever calls hears from the start that they can speak in the other language. */
   greetsInBoth?: boolean;
 }
@@ -68,7 +70,7 @@ const ALSO: Record<Language, string> = { en: "You can also talk to me in English
 const list = (lines: readonly string[]): string => lines.map((line) => `- ${line}`).join("\n");
 
 export function createReceptionistBlueprint(business: ReceptionistBusiness): Omit<AgentBlueprint, "tenantId" | "version"> {
-  const { name, about, languages, collections, facts = [], books = true, rules = [], tone, sensitiveTopics = [], isRecorded, greetsInBoth = false } = business;
+  const { name, about, languages, collections, facts = [], books = true, rules = [], tone, sensitiveTopics = [], isRecorded, greets = {}, greetsInBoth = false } = business;
   const searches = collections.length > 0;
   const recorded = (language: Language): string => (isRecorded ? RECORDED[language] : "");
   const also = (language: Language): string => {
@@ -95,8 +97,8 @@ export function createReceptionistBlueprint(business: ReceptionistBusiness): Omi
       },
     },
     greeting: {
-      en: `Hi, thank you for calling ${name}. I'm the AI assistant.${recorded("en")} How can I help you?${also("en")}`,
-      es: `Hola, gracias por llamar a ${name}. Soy el asistente de IA.${recorded("es")} ¿En qué te ayudo?${also("es")}`,
+      en: `${greets.en ?? `Hi, thank you for calling ${name}. I'm the AI assistant.`}${recorded("en")} How can I help you?${also("en")}`,
+      es: `${greets.es ?? `Hola, gracias por llamar a ${name}. Soy el asistente de IA.`}${recorded("es")} ¿En qué te ayudo?${also("es")}`,
     },
   };
 }
@@ -107,6 +109,8 @@ export const CHAT_AGENT_ID = "chat";
 const WRITING = [
   "This is a text chat, such as WhatsApp. One or two short sentences each time, and one question at a time. No tables and no long lists.",
   "In your first answer, say that you are the AI assistant of the business.",
+  "A voice message arrives as text that a machine wrote, and a picture as what is seen in it, between brackets. When a name, a phone or an address came like that, read it back.",
+  "A picture does not say a price, a size or what the problem is: ask, or take a message.",
   "Say dates with the day of the week, hours with the part of the day, and prices with their currency.",
 ];
 const CHAT_BOOKING = [

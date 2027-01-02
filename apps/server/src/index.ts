@@ -7,6 +7,7 @@ export { brightHome } from "./demo/bright-home.ts";
 export { seedDemo, type Demo, type DemoBusiness } from "./demo/seed.ts";
 export { widgetKey } from "./http/widget.ts";
 export { webhookPath } from "./http/webhooks.ts";
+export { whisperListener, type Listener } from "./readers.ts";
 export type { Runtime } from "./runtime.ts";
 export { DEFAULT_SETTINGS, type Settings } from "./settings.ts";
 export { start, type Running, type StartOptions } from "./start.ts";

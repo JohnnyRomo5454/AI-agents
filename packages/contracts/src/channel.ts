@@ -8,7 +8,7 @@ export interface RawRequest {
   query: Record<string, string>;
 }
 
-/** Something a customer sent that the agent cannot read. */
+/** Something a customer sent that is not text. The agent knows nothing of it until somebody reads it. */
 export type AttachmentKind = "audio" | "image" | "video" | "location" | "document" | "other";
 
 export interface InboundMessage {
@@ -18,9 +18,18 @@ export interface InboundMessage {
   /** Empty when there is only an attachment. A caption is text. */
   text: string;
   attachment?: AttachmentKind;
+  /** For an attachment that the channel can give: what to ask for. It expires, in days. */
+  mediaId?: string;
   sentAt: Timestamp;
   /** For a button that was pressed: when the message that had it went out. An old button answers an old question. */
   askedAt?: Timestamp;
+}
+
+/** A file that a customer sent. It is read and forgotten. */
+export interface Media {
+  bytes: Uint8Array;
+  /** As the channel says it, without its parameters: "audio/ogg". */
+  mediaType: string;
 }
 
 export interface OutboundMessage {
@@ -49,4 +58,6 @@ export interface Channel {
   /** One request may bring several messages, or none (delivery receipts). */
   parse(request: RawRequest): InboundMessage[];
   send(message: OutboundMessage): Promise<{ externalId: string }>;
+  /** What a customer sent. Without it, this channel gives no files. Throws `AppError("invalid_input")` when it is larger than `maxBytes`. */
+  media?(mediaId: string, options: { maxBytes: number; signal: AbortSignal }): Promise<Media>;
 }

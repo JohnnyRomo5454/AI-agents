@@ -124,6 +124,9 @@ const textsSchema = z.strictObject({
   review: z.strictObject({ hoursAfter: z.number().min(0).max(168).default(3), link: z.url({ protocol: /^https$/ }) }).optional(),
 });
 
+/** Whoever calls knows from the start that they do not talk to a person. */
+const greeting = line(200).refine((text) => /asistente|assistant|\b(IA|AI)\b|inteligencia artificial|artificial intelligence/i.test(text), "it has to say that it is an assistant, or an AI");
+
 const schema = z
   .strictObject({
     /** For whoever opens the file. Nobody reads it. */
@@ -133,6 +136,8 @@ const schema = z
     about: line(300),
     /** The first one is how the phone is answered. */
     languages: z.array(z.enum(["es", "en"])).min(1).refine(unique, "a language is repeated"),
+    /** How the phone is answered, instead of "thank you for calling" and the name. That the call is recorded is always said after it. */
+    greets: z.strictObject({ es: greeting.optional(), en: greeting.optional() }).optional(),
     timeZone,
     /** No longer changes anything: the calls are recorded and the assistant always says so. Kept so that older files are still read. */
     isRecorded: z.boolean().optional(),

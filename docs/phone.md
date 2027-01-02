@@ -50,6 +50,7 @@ Three examples to start from: [only messages](../examples/phones/businesses/pint
 |---|---|
 | `name`, `about` | How it answers, and one sentence about what it does |
 | `languages` | `["es", "en"]`: the first one is how it answers. It changes with the caller |
+| `greets` | Optional: the first words of a call, as `{ "es": "Hola, soy el asistente virtual." }`, instead of thanking for the call with the name. It has to say that it is an assistant |
 | `timeZone` | As `America/Vancouver` |
 | `isRecorded` | Optional, changes nothing. The voice platform records the calls, so the assistant always says so, and the platform deletes its copy after 30 days |
 | `knows` | What it can answer, one thing each. What is not here, it says that it does not know |

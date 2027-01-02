@@ -35,6 +35,8 @@ export const configSchema = logConfigSchema.extend({
   ANTHROPIC_API_KEY: z.string().optional(),
   OPENAI_API_KEY: z.string().optional(),
   GEMINI_API_KEY: z.string().optional(),
+  /** Hears the voice messages of the customers: the address of a whisper.cpp server, as http://ears:8080/inference. Without it, they are asked to write. */
+  TRANSCRIBER_URL: z.url({ protocol: /^https?$/ }).optional(),
   /** To let a business connect its Google or QuickBooks: the app registered with each one, and where the panel is. */
   PUBLIC_URL: z.url().optional(),
   GOOGLE_CLIENT_ID: z.string().optional(),

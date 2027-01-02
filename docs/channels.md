@@ -8,7 +8,7 @@ A channel is how a customer writes: the website, WhatsApp or Telegram. Its adapt
 |---|---|
 | Arrives | Checks the signature over the exact bytes, saves it and queues a job, in one transaction. The same delivery again changes nothing |
 | Waits | 1.5 seconds of quiet, so that who writes in pieces gets one answer. After 15 seconds it is answered anyway |
-| Is answered | The worker takes the messages of the conversation together. Without text (audio, photo, place) the customer reads that it cannot be read yet, and the model is not called |
+| Is answered | The worker takes the messages of the conversation together. A voice message or a picture is [read first](#voice-messages-and-pictures). What nobody can read (a place, a video) gets a kind answer, and the model is not called |
 | Leaves | The answer is saved first and sent by another job. A send that fails is tried again without calling the model again |
 
 **A message that arrives while the agent is answering.** The answer is started again, with both, only while nothing was done and nothing was shown. After a tool that changes something, a question of approval, a handoff or a sentence that the visitor of the website already read, the answer is finished, and the new message gets its own.
@@ -24,6 +24,23 @@ A channel is how a customer writes: the website, WhatsApp or Telegram. Its adapt
 **When the answer itself fails.** If something of ours breaks, it is tried 3 times. After the last one a person is called and the customer is told, so nobody waits for an answer that will not come.
 
 **A confirmation and something else.** "Yes" followed at once by another message does what was confirmed, and the other message gets its own answer. When a person takes the conversation, what the agent was waiting to confirm is dropped: a later "yes" answers the person.
+
+## Voice messages and pictures
+
+Only of WhatsApp, so far. They are read before the turn starts, and from there on they are words: the history, the confirmations and the panel know nothing of audio.
+
+| | Voice messages | Pictures |
+|---|---|---|
+| Who reads them | [whisper.cpp](https://github.com/ggml-org/whisper.cpp), in the same machine: the voice goes to nobody else | The model that answers, in its fast version |
+| How it is turned on | `COMPOSE_PROFILES=ears` and `TRANSCRIBER_URL=http://ears:8080/inference` | By itself, with a real model |
+| What it costs | Nothing. About 7 seconds of one processor for each one, and 200 MB of memory | A fraction of a cent, inside the daily budget of the business |
+| Limits | 2 MB, more than ten minutes | 3.7 MB; JPEG, PNG or WebP |
+
+- **The file is never stored**, only its words. What the customer sent stays marked as it was.
+- **When it cannot be read** (silence, noise, a service that is down), the customer is asked once to write it. The conversation goes on.
+- **A spoken "yes" confirms**, as a written one, and only the question that had already arrived.
+- **A name or a phone can be heard wrong.** The agent reads them back, and a visit always shows its details before it is booked.
+- **While a person attends**, a voice message is written down for them. A picture is not.
 
 ## Messages that start here
 

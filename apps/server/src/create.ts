@@ -13,6 +13,7 @@ import { noteSpending } from "./flow/budget.ts";
 import type { BusinessFolder } from "./phone/folder.ts";
 import { PHONE_TOOLS, type LineDeps } from "./phone/line.ts";
 import { Phones } from "./phone/phones.ts";
+import { modelViewer, type Listener } from "./readers.ts";
 import type { Runtime } from "./runtime.ts";
 import { randomToken, sha256, type TokenSource } from "./secrets.ts";
 import { globalTelemetry, instruments, type Instruments, type Telemetry } from "./telemetry/instruments.ts";
@@ -71,6 +72,10 @@ export interface RuntimeParts {
   settings?: Partial<Settings>;
   fetch?: Runtime["fetch"];
   wait?: Runtime["wait"];
+  /** Hears the voice messages of the customers. */
+  listen?: Listener;
+  /** Sees their pictures. Only a real model can. */
+  sees?: ModelProvider;
   engineOptions?: EngineOptions;
   /** Where the numbers and traces go. By default, the global ones of OpenTelemetry, which do nothing until set up. */
   telemetry?: Telemetry;
@@ -233,6 +238,10 @@ export function assemble(parts: RuntimeParts): Assembly {
     settings: { ...DEFAULT_SETTINGS, ...settings },
     serverSecret: parts.serverSecret,
     fetch: parts.fetch ?? {},
+    readers: {
+      ...(parts.listen === undefined ? {} : { listen: parts.listen }),
+      ...(parts.sees === undefined ? {} : { look: modelViewer({ model: measure.model(parts.sees), prices, expectedModel, reserveBudget: storage.reserveBudget }) }),
+    },
     ...(parts.wait === undefined ? {} : { wait: parts.wait }),
     measure,
   };

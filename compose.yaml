@@ -14,6 +14,8 @@ x-app: &app
     ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    # Hears the voice messages of the customers. http://ears:8080/inference for the service below; empty: none.
+    TRANSCRIBER_URL: ${TRANSCRIBER_URL:-}
     PUBLIC_URL: ${PUBLIC_URL:-}
     GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
@@ -91,6 +93,20 @@ services:
       BUSINESSES_DIR: /app/businesses
     healthcheck:
       disable: true
+
+  # Writes down the voice messages, inside this machine: docs/channels.md. Only with COMPOSE_PROFILES=ears.
+  ears:
+    build: deploy/ears
+    image: ai-agents-ears
+    profiles: ["ears"]
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp:size=128m,mode=1777"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    # Whoever is answering goes first.
+    cpu_shares: 256
+    mem_limit: 700m
 
   # The door: the panel, the widget and the API, over HTTPS when SITE_ADDRESS is a domain.
   proxy:

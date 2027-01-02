@@ -49,6 +49,7 @@ export async function receive(runtime: Runtime, { tenantId, agentId, channel, co
         sentAt: Date.parse(message.sentAt) > now.getTime() ? now.toISOString() : message.sentAt,
         ...(message.askedAt === undefined ? {} : { askedAt: message.askedAt }),
         ...(message.attachment === undefined ? {} : { attachment: message.attachment }),
+        ...(message.mediaId === undefined ? {} : { mediaId: message.mediaId }),
       },
       channel,
     );

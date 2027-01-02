@@ -23,8 +23,9 @@ import { CHAT_AGENT_ID } from "@ai-agents/receptionist";
 import type { ServerStore, StoredMessage } from "@ai-agents/storage";
 import { queueChatNotices } from "../phone/after-call.ts";
 import { assistantOf, type Runtime } from "../runtime.ts";
-import { attachmentNote, cannotRead, YES_NO } from "../texts.ts";
+import { attachmentNote, cannotRead, couldNotRead, YES_NO } from "../texts.ts";
 import { noteSpending } from "./budget.ts";
+import { canRead, readMedia } from "./media.ts";
 import { queueMessage, tellTeam } from "./outbound.ts";
 import { ANSWER, ANSWER_ATTEMPTS } from "./receive.ts";
 import { startHandoff } from "./team.ts";
@@ -61,8 +62,8 @@ export async function noteUnanswered(store: TenantStore, server: ServerStore, co
   }
 }
 
-/** Takes the messages that this run answers. Null when there is nothing to do yet, or at all. */
-async function takeTurn(runtime: Runtime, tenantId: TenantId, conversationId: string): Promise<Turn | null> {
+/** Takes the messages that this run answers. Null when there is nothing to do yet, or at all. `unread`: one that can still be read has just arrived. */
+async function takeTurn(runtime: Runtime, tenantId: TenantId, conversationId: string): Promise<Turn | "unread" | null> {
   const { clock, settings } = runtime;
   return runtime.storage.forServer(tenantId, async (store, server) => {
     const conversation = await server.inbox.lock(conversationId);
@@ -85,6 +86,7 @@ async function takeTurn(runtime: Runtime, tenantId: TenantId, conversationId: st
       const now = clock.now().getTime();
       // The job of the newest message answers all of them.
       if (now - Math.max(...arrived) < settings.debounceMs && now - Math.min(...arrived) < settings.maxWaitMs) return null;
+      if (pending.some(({ mediaId }) => mediaId !== undefined)) return "unread";
 
       const [first] = pending;
       // Existing agents answer a separate question after a yes in its own turn.
@@ -122,7 +124,11 @@ async function takeTurn(runtime: Runtime, tenantId: TenantId, conversationId: st
 }
 
 export async function answerConversation(runtime: Runtime, { tenantId, conversationId = "" }: Job, signal: AbortSignal): Promise<void> {
-  const turn = await takeTurn(runtime, tenantId, conversationId);
+  let turn: Awaited<ReturnType<typeof takeTurn>>;
+  do {
+    await readMedia(runtime, tenantId, conversationId, signal);
+    turn = await takeTurn(runtime, tenantId, conversationId);
+  } while (turn === "unread");
   if (turn === null) return;
   const { batch, conversation, blueprint, runId, history } = turn;
 
@@ -287,8 +293,8 @@ async function refuseAttachments(runtime: Runtime, turn: Turn): Promise<void> {
   await runtime.storage.forServer(tenantId, async (store, server) => {
     const conversation = await server.inbox.lock(conversationId);
     if (conversation === null || conversation.status !== "ai") return;
-    const kind = batch.at(-1)?.attachment ?? "other";
-    const text = cannotRead(kind, conversation.language);
+    const { attachment: kind = "other" } = batch.at(-1) ?? {};
+    const text = (canRead(runtime, { attachment: kind }) ? couldNotRead : cannotRead)(kind, conversation.language);
     const { created } = await store.history.append(conversationId, runId, [userTurn(batch.map(textOf).join("\n")), { role: "assistant", text, toolCalls: [] }]);
     if (created) await queueMessage(runtime, store, server, conversation, { author: "agent", text, externalId: `run:${runId}`, runId });
     if ((await server.inbox.unclaimed(conversationId)).length > 0) await queueAgain(store, conversationId, `after:${runId}`);

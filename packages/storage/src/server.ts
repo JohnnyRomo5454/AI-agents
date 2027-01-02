@@ -22,7 +22,10 @@ export interface StoredMessage extends Message {
   sentAt?: Timestamp;
   /** For a button: when its question went out. */
   askedAt?: Timestamp;
+  /** Something that nobody has read. Once it is read, what it says is in `text`. */
   attachment?: AttachmentKind;
+  /** Where the channel keeps it, while it can still be read. */
+  mediaId?: string;
 }
 
 export interface NewMessage {
@@ -35,6 +38,7 @@ export interface NewMessage {
   sentAt?: Timestamp;
   askedAt?: Timestamp;
   attachment?: AttachmentKind;
+  mediaId?: string;
 }
 
 export type DeliveryStatus = "pending" | "sending" | "sent" | "held" | "unknown" | "cancelled";
@@ -108,9 +112,12 @@ interface MessageRow {
   sent_at: Date | null;
   asked_at: Date | null;
   attachment: AttachmentKind | null;
+  media_id: string | null;
 }
 
-const MESSAGE = "id, conversation_id, author, text, citations, external_id, run_id, created_at, sent_at, asked_at, attachment";
+/** What was read takes the place of the attachment. */
+const MESSAGE = `id, conversation_id, author, coalesce(reading, text) as text, citations, external_id, run_id, created_at, sent_at, asked_at,
+  case when reading is null then attachment end as attachment, media_id`;
 
 const toStored = (row: MessageRow): StoredMessage =>
   withoutNulls({
@@ -125,6 +132,7 @@ const toStored = (row: MessageRow): StoredMessage =>
     sentAt: row.sent_at === null ? null : iso(row.sent_at),
     askedAt: row.asked_at === null ? null : iso(row.asked_at),
     attachment: row.attachment,
+    mediaId: row.media_id,
   });
 
 interface DeliveryRow {
@@ -219,8 +227,8 @@ export function serverOf(tenant: Tenant) {
     async add(input: NewMessage, channel: ChannelName): Promise<{ id: string; created: boolean }> {
       const now = nowOf(tenant);
       const { rows } = await tenant.query<{ id: string }>(
-        `insert into messages (tenant_id, id, conversation_id, channel, author, text, citations, external_id, run_id, created_at, sent_at, attachment, asked_at)
-         values ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10::timestamptz, $11::timestamptz, $12, $13::timestamptz)
+        `insert into messages (tenant_id, id, conversation_id, channel, author, text, citations, external_id, run_id, created_at, sent_at, attachment, asked_at, media_id)
+         values ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10::timestamptz, $11::timestamptz, $12, $13::timestamptz, $14)
          on conflict (tenant_id, channel, external_id) do nothing
          returning id`,
         tenant.newId("msg"),
@@ -235,6 +243,7 @@ export function serverOf(tenant: Tenant) {
         input.sentAt ?? null,
         input.attachment ?? null,
         input.askedAt ?? null,
+        input.mediaId ?? null,
       );
       if (rows[0] !== undefined) {
         await tenant.query(
@@ -287,6 +296,11 @@ export function serverOf(tenant: Tenant) {
         conversationId,
       );
       return rows.map(toStored);
+    },
+
+    /** What an attachment says, or null when it could not be read. Either way it is not asked for again. */
+    async setReading(id: string, reading: string | null): Promise<void> {
+      await tenant.query("update messages set reading = $3, media_id = null where tenant_id = $1 and id = $2", id, reading === null ? null : plainText(reading));
     },
 
     async claim(ids: readonly string[], runId: string): Promise<void> {

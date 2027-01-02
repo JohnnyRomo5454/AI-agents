@@ -48,7 +48,51 @@ describe("WhatsApp", () => {
       ["", "location"],
       ["", "other"],
     ]);
+    expect(channel.parse(fixture("whatsapp-media.json")).map(({ mediaId }) => mediaId)).toEqual(["1", "2", undefined, undefined]);
     expect(channel.parse(fixture("whatsapp-status.json"))).toEqual([]);
+  });
+
+  describe("files", () => {
+    const signal = new AbortController().signal;
+    const VOICE = { bytes: Buffer.from("OggS voice"), mediaType: "audio/ogg; codecs=opus" };
+    const having = (file: Parameters<FakeWhatsApp["files"]["set"]>[1]) => {
+      const fake = new FakeWhatsApp();
+      fake.files.set("77", file);
+      return { fake, channel: whatsappWith(fake) };
+    };
+
+    it("gives a voice message, and the kind that it is", async () => {
+      const { channel: one } = having(VOICE);
+      const media = await one.media("77", { maxBytes: 1000, signal });
+      expect([Buffer.from(media.bytes).toString(), media.mediaType]).toEqual(["OggS voice", "audio/ogg"]);
+    });
+
+    it("does not take one that is too large, whatever its size says", async () => {
+      for (const size of [5000, 1]) {
+        const { channel: one } = having({ ...VOICE, bytes: Buffer.alloc(5000), size });
+        await expect(one.media("77", { maxBytes: 1000, signal })).rejects.toMatchObject({ code: "invalid_input" });
+      }
+    });
+
+    it.each(["https://files.attacker.test/77", "http://lookaside.fbsbx.com/77", "https://fbsbx.com.attacker.test/77", "https://evilfbsbx.com/77"])("never sends the token to %s", async (url) => {
+      const { fake, channel: one } = having({ ...VOICE, url });
+      await expect(one.media("77", { maxBytes: 1000, signal })).rejects.toMatchObject({ code: "unavailable" });
+      expect(fake.urls).toHaveLength(1);
+    });
+
+    it("says what failed without the token and without the address", async () => {
+      const { fake, channel: one } = having(VOICE);
+      await expect(one.media("78", { maxBytes: 1000, signal })).rejects.toThrow("HTTP 404");
+      fake.failNext({ throws: "timeout" });
+      await expect(one.media("77", { maxBytes: 1000, signal })).rejects.toMatchObject({ code: "unavailable", message: "The provider did not give the file" });
+    });
+
+    it("a message with an id that is not one of Meta still arrives", () => {
+      const extra = { type: "image", image: { id: "../../me", caption: "Look" } };
+      const [message] = channel.parse(fakeWhatsApp.webhook([{ id: "wamid.X", from: "15125550142", at: clock.now(), extra }]));
+      expect(message).toMatchObject({ text: "Look", attachment: "image" });
+      expect(message?.mediaId).toBeUndefined();
+    });
   });
 
   it("ignores what is for another number, and what is not JSON", () => {

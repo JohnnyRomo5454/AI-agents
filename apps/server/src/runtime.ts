@@ -11,6 +11,7 @@ import type { Phones } from "./phone/phones.ts";
 import type { Alerts, IdGenerator, Logger } from "@ai-agents/core";
 import type { ChannelConnection, PostgresStorage, ServerStore, StoredMessage } from "@ai-agents/storage";
 import { decryptSecrets, type TokenSource } from "./secrets.ts";
+import type { Listener, Viewer } from "./readers.ts";
 import type { Settings } from "./settings.ts";
 
 export interface DemoAccount {
@@ -60,6 +61,8 @@ export interface Runtime {
   serverSecret: string;
   /** How the providers are called. The tests and demos put fake ones here. */
   fetch: { whatsapp?: typeof fetch; telegram?: typeof fetch };
+  /** What reads the voice messages and the pictures of the customers. Without one, they are asked to write. */
+  readers: { listen?: Listener; look?: Viewer };
   /** How Telegram waits between messages. */
   wait?: (ms: number) => Promise<void>;
 }

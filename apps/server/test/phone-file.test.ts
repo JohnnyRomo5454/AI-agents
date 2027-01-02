@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { readBusinessFile, type WrittenBusiness } from "../src/phone/business-file.ts";
 import { businessIds, inspectBusiness, readBusinesses } from "../src/phone/folder.ts";
+import { blueprintOf } from "../src/phone/line.ts";
 import { keysFrom, missingKeys, neededKeys } from "../src/phone/keys.ts";
 
 const EXAMPLES = join(import.meta.dirname, "../../../examples/phones/businesses");
@@ -33,6 +34,16 @@ describe("the file of a business", () => {
     expect(notices.of).toBe("every_call");
     expect(team.hours[6]).toEqual([{ from: "09:00", to: "13:00" }]);
     expect(team.closedDays).toEqual(["*-12-25", "*-01-01"]);
+  });
+
+  it("can answer with its own words, which say that it is an assistant", () => {
+    expect(businessOf({ ...small, greets: { es: "Hola, soy el asistente virtual." } }).greets).toEqual({ es: "Hola, soy el asistente virtual." });
+    expect(problemsOf({ ...small, greets: { es: "Hola, habla María." } })).toEqual(["greets.es: it has to say that it is an assistant, or an AI"]);
+    const { es, en } = blueprintOf(businessOf({ ...small, greets: { es: "Hola, soy el asistente virtual." } })).greeting;
+    // The recording is always said, and the other language keeps the usual words.
+    expect(es).toMatch(/^Hola, soy el asistente virtual\. Esta llamada se graba\. ¿En qué te ayudo\?/);
+    expect(es).not.toContain(small.name);
+    expect(en).toContain(`thank you for calling ${small.name}`);
   });
 
   it("says a service in a language with the words of the other when it has only one", () => {

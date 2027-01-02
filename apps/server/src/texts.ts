@@ -15,6 +15,19 @@ export const cannotRead = (kind: AttachmentKind, language: Language): string =>
     ? `Lo siento, todavía no puedo leer ${WHAT[kind].es}. ¿Me lo puedes escribir?`
     : `Sorry, I cannot read ${WHAT[kind].en} yet. Could you write it to me?`;
 
+const WHICH: Record<AttachmentKind, Record<Language, string>> = {
+  ...WHAT,
+  audio: { en: "hear your voice message well", es: "escuchar bien tu audio" },
+  image: { en: "see your picture well", es: "ver bien tu imagen" },
+};
+
+/** This server reads that kind, and this one could not be read. */
+export const couldNotRead = (kind: AttachmentKind, language: Language): string =>
+  language === "es" ? `Lo siento, no pude ${WHICH[kind].es}. ¿Me lo puedes escribir?` : `Sorry, I could not ${WHICH[kind].en}. Could you write it to me?`;
+
+/** A picture, for the model and for the team. */
+export const pictureNote = (seen: string): string => `[The customer sent a picture. What is seen in it: ${seen}]`;
+
 /** What the model reads in place of what nobody can read. */
 export const attachmentNote = (kind: AttachmentKind): string => `[The customer sent ${kind === "other" ? "something" : `an attachment (${kind})`} that cannot be read]`;
 

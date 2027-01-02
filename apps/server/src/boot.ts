@@ -10,6 +10,7 @@ import { assemble, type Assembly } from "./create.ts";
 import type { DemoBusiness } from "./demo/seed.ts";
 import { chooseModels } from "./models.ts";
 import { readBusinesses, type BusinessFolder } from "./phone/folder.ts";
+import { whisperListener } from "./readers.ts";
 import { randomToken } from "./secrets.ts";
 
 /** Until there is a panel to read them in, alerts go to the log. */
@@ -87,6 +88,8 @@ export async function boot(config: Config, business: DemoBusiness, { answersPhon
     tools: business.tools,
     ...(documents === undefined ? {} : { documents: reader === undefined ? documents : { ...documents, model: reader } }),
     ...(business.evaluations === undefined ? {} : { evaluations: business.evaluations }),
+    ...(config.TRANSCRIBER_URL === undefined ? {} : { listen: whisperListener(config.TRANSCRIBER_URL) }),
+    ...(reader === undefined ? {} : { sees: reader }),
     clock: systemClock,
     ids: randomIds,
     logger,

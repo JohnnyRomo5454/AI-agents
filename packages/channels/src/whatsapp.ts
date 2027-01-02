@@ -1,7 +1,7 @@
-import { AppError, type AttachmentKind, type Channel, type Clock, type InboundMessage, type OutboundMessage, type RawRequest } from "@ai-agents/contracts";
+import { AppError, type AttachmentKind, type Channel, type Clock, type InboundMessage, type Media, type OutboundMessage, type RawRequest } from "@ai-agents/contracts";
 import { constantTimeEqual, verifyHmac } from "@ai-agents/core";
 import { z } from "zod";
-import { bodyOf, headerOf, postTo, refusal } from "./http.ts";
+import { bodyOf, bytesOf, getFrom, headerOf, postTo, refusal } from "./http.ts";
 import { withList } from "./text.ts";
 
 /**
@@ -12,6 +12,9 @@ import { withList } from "./text.ts";
  * https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/create-webhook-endpoint
  * Reply buttons (3 buttons, titles of 20 characters, body of 1024):
  * https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/interactive-reply-buttons-messages
+ *
+ * Files that a customer sent (their id lasts 7 days, and the address that it gives, 5 minutes):
+ * https://developers.facebook.com/documentation/business-messaging/whatsapp/business-phone-numbers/media
  *
  * Error codes and the window of 24 hours:
  * https://developers.facebook.com/documentation/business-messaging/whatsapp/support/error-codes
@@ -32,7 +35,7 @@ const TOO_FAST = new Set([4, 80007, 130429, 131056]);
 /** People blocked or reported this number. Trying again makes it worse: somebody has to look at it in Meta. */
 const RESTRICTED = 131048;
 
-const mediaSchema = z.object({ caption: z.string().optional() }).partial().optional();
+const mediaSchema = z.object({ id: z.string().regex(/^\d{1,64}$/).optional().catch(undefined), caption: z.string().optional() }).optional();
 const replySchema = z.object({ id: z.string().optional(), title: z.string() }).optional();
 /** WhatsApp does not say when the message of a button went out, so its id does: `option_1@1767607200000`. */
 const askedAtOf = (id: string | undefined): string | undefined => {
@@ -48,6 +51,7 @@ const messageSchema = z.object({
   text: z.object({ body: z.string() }).optional(),
   button: z.object({ text: z.string() }).optional(),
   interactive: z.object({ button_reply: replySchema, list_reply: replySchema }).optional(),
+  audio: mediaSchema,
   image: mediaSchema,
   video: mediaSchema,
   document: mediaSchema,
@@ -81,6 +85,8 @@ const ATTACHMENTS: Readonly<Record<string, AttachmentKind>> = {
   contacts: "other",
   unsupported: "other",
 };
+/** Where Meta keeps the files. The token goes with the request, so it goes nowhere else. */
+const MEDIA_HOST = /(^|\.)(fbsbx\.com|fbcdn\.net|facebook\.com|whatsapp\.net)$/;
 /** Not something that somebody wants answered. */
 const SILENT = new Set(["reaction", "system"]);
 
@@ -159,10 +165,11 @@ export class WhatsAppChannel implements Channel {
         messages.flatMap((raw) => {
           const read = messageSchema.safeParse(raw);
           if (!read.success || SILENT.has(read.data.type)) return [];
-          const { from, id, timestamp, type, text, button, interactive, image, video, document } = read.data;
+          const { from, id, timestamp, type, text, button, interactive, audio, image, video, document } = read.data;
           const written =
             text?.body ?? button?.text ?? interactive?.button_reply?.title ?? interactive?.list_reply?.title ?? image?.caption ?? video?.caption ?? document?.caption ?? "";
           const attachment = ATTACHMENTS[type] ?? (written === "" ? "other" : undefined);
+          const mediaId = audio?.id ?? image?.id;
           const askedAt = askedAtOf(interactive?.button_reply?.id);
           const name = contacts.find((contact) => contact.wa_id === from)?.profile?.name;
           return [
@@ -171,12 +178,26 @@ export class WhatsAppChannel implements Channel {
               customer: { channelUserId: from, phone: `+${from}`, ...(name === undefined ? {} : { name }) },
               text: written,
               ...(attachment === undefined ? {} : { attachment }),
+              ...(mediaId === undefined ? {} : { mediaId }),
               sentAt: new Date(Number(timestamp) * 1000).toISOString(),
               ...(askedAt === undefined ? {} : { askedAt }),
             },
           ];
         }),
       );
+  }
+
+  async media(mediaId: string, { maxBytes, signal }: { maxBytes: number; signal: AbortSignal }): Promise<Media> {
+    const { apiVersion = API_VERSION, phoneNumberId, accessToken, fetch: request = fetch, timeoutMs = 20_000 } = this.#options;
+    const ask = { headers: { authorization: `Bearer ${accessToken}` }, fetch: request, timeoutMs, signal };
+    const answer = await getFrom({ ...ask, url: `https://graph.facebook.com/${apiVersion}/${encodeURIComponent(mediaId)}?phone_number_id=${encodeURIComponent(phoneNumberId)}` });
+    if (!answer.ok) throw refusal(answer.status, "");
+    const file = z.object({ url: z.url({ protocol: /^https$/ }), mime_type: z.string(), file_size: z.coerce.number() }).safeParse(await answer.json().catch(() => null));
+    if (!file.success || !MEDIA_HOST.test(new URL(file.data.url).hostname)) throw new AppError("unavailable", "WhatsApp did not say where the file is");
+    if (file.data.file_size > maxBytes) throw new AppError("invalid_input", "The file is too large");
+    const content = await getFrom({ ...ask, url: file.data.url });
+    if (!content.ok) throw refusal(content.status, "");
+    return { bytes: await bytesOf(content, maxBytes), mediaType: file.data.mime_type.split(";")[0]?.trim().toLowerCase() ?? "" };
   }
 
   async send({ to, text, options = [] }: OutboundMessage): Promise<{ externalId: string }> {

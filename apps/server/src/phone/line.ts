@@ -148,7 +148,7 @@ export function chatBlueprintOf(file: BusinessFile): Omit<AgentBlueprint, "tenan
 }
 
 export function blueprintOf(file: BusinessFile): Omit<AgentBlueprint, "tenantId" | "version"> {
-  const { name, about, languages, rules, tone, team, visits } = file;
+  const { name, about, languages, rules, tone, team, visits, greets } = file;
   const urgent = team.onDuty?.for ?? [];
   return createReceptionistBlueprint({
     name,
@@ -162,6 +162,7 @@ export function blueprintOf(file: BusinessFile): Omit<AgentBlueprint, "tenantId"
       ...rules,
     ],
     ...(tone === undefined ? {} : { tone }),
+    ...(greets === undefined ? {} : { greets }),
     // The voice platform records the calls, so every caller is told.
     isRecorded: true,
     greetsInBoth: languages.length > 1,

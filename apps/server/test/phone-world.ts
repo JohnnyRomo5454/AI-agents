@@ -10,7 +10,7 @@ import { openTestDatabase } from "@ai-agents/storage/testing";
 import { FakeRetell, playCallOfRetell, type CallScriptOfRetell, type ScriptMoment } from "@ai-agents/voice/testing";
 import { onTestFinished, vi } from "vitest";
 import { brightHome } from "../src/demo/bright-home.ts";
-import { assemble, createApp } from "../src/index.ts";
+import { assemble, createApp, type Listener } from "../src/index.ts";
 import { readBusinessFile, type WrittenBusiness } from "../src/phone/business-file.ts";
 import type { BusinessFolder } from "../src/phone/folder.ts";
 import type { Keys } from "../src/phone/keys.ts";
@@ -34,9 +34,11 @@ export interface PhoneWorldOptions {
   now?: string;
   /** Who answers the written messages. */
   model?: ModelProvider;
+  /** Who hears their voice messages. */
+  listen?: Listener;
 }
 
-export async function createPhoneWorld({ businesses = Object.fromEntries(["limpieza-arce", "pinturas-olmo", "techos-cumbre"].map((id) => [id, example(id)])), now = NOW, model }: PhoneWorldOptions = {}) {
+export async function createPhoneWorld({ businesses = Object.fromEntries(["limpieza-arce", "pinturas-olmo", "techos-cumbre"].map((id) => [id, example(id)])), now = NOW, model, listen }: PhoneWorldOptions = {}) {
   const lines: string[] = [];
   const logger = createLogger({ level: "debug", sink: (line) => lines.push(line) });
   const database = await openTestDatabase(process.env.DATABASE_URL, logger);
@@ -96,6 +98,7 @@ export async function createPhoneWorld({ businesses = Object.fromEntries(["limpi
       token: () => `token${String(++tokens).padStart(4, "0")}`,
       settings: { publicUrl: PUBLIC_URL },
       fetch: { whatsapp: whatsapp.fetch },
+      ...(listen === undefined ? {} : { listen }),
       wait: async () => undefined,
       phones: {
         businesses: Object.entries(files).map(folderOf),

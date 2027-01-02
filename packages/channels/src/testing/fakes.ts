@@ -41,6 +41,8 @@ export class FakeWhatsApp extends FakeProvider {
   readonly phoneNumberId: string;
   /** Where the fake expects to be called. */
   readonly urls: string[] = [];
+  /** What customers sent, by its id. */
+  readonly files = new Map<string, { bytes: Uint8Array; mediaType: string; size?: number; url?: string }>();
 
   constructor(phoneNumberId = "100000000000001") {
     super();
@@ -48,9 +50,11 @@ export class FakeWhatsApp extends FakeProvider {
   }
 
   readonly fetch: typeof fetch = async (input, init) => {
-    this.urls.push(input instanceof Request ? input.url : String(input));
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    this.urls.push(url.href);
     const fault = this.fault();
     if (fault !== undefined) return fault;
+    if (init?.method === "GET") return this.#file(url, new Headers(init.headers));
     const body = JSON.parse(init?.body as string) as {
       to: string;
       text?: { body: string };
@@ -67,6 +71,16 @@ export class FakeWhatsApp extends FakeProvider {
     });
     return reply(200, { messaging_product: "whatsapp", messages: [{ id: `wamid.FAKE_OUT_${++this.calls}` }] });
   };
+
+  /** First where the file is, and then the file. Both need the token. */
+  #file(url: URL, headers: Headers): Response {
+    if (headers.get("authorization") !== `Bearer ${this.accessToken}`) return reply(401, { error: { code: 190 } });
+    const id = url.pathname.split("/").at(-1) ?? "";
+    const file = this.files.get(id);
+    if (file === undefined) return reply(404, { error: { code: 100 } });
+    if (url.hostname !== "graph.facebook.com") return new Response(Buffer.from(file.bytes), { headers: { "content-type": file.mediaType } });
+    return reply(200, { messaging_product: "whatsapp", url: file.url ?? `https://lookaside.fbsbx.com/whatsapp_business/attachments/${id}`, mime_type: file.mediaType, sha256: "", file_size: file.size ?? file.bytes.byteLength, id });
+  }
 
   signed(payload: unknown): RawRequest {
     const body = encode(payload);
