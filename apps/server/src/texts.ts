@@ -15,6 +15,12 @@ export const cannotRead = (kind: AttachmentKind, language: Language): string =>
     ? `Lo siento, todavía no puedo leer ${WHAT[kind].es}. ¿Me lo puedes escribir?`
     : `Sorry, I cannot read ${WHAT[kind].en} yet. Could you write it to me?`;
 
+/** To whoever called by WhatsApp and was not answered. */
+export const CANNOT_CALL: Record<Language, string> = {
+  en: "I cannot take calls here right now. Write to me and I will help you.",
+  es: "Ahora no puedo atender llamadas por aquí. Escríbeme y te ayudo.",
+};
+
 const WHICH: Record<AttachmentKind, Record<Language, string>> = {
   ...WHAT,
   audio: { en: "hear your voice message well", es: "escuchar bien tu audio" },

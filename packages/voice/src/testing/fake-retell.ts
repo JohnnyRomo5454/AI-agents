@@ -75,6 +75,8 @@ export class FakeRetell {
   readonly numbers = new Map<string, Body>();
   readonly #llms = new Map<string, Version[]>();
   readonly #agents = new Map<string, Version[]>();
+  /** The calls without a number, with what was written in them and who joined. */
+  readonly webCalls: { callId: string; agentId: string; metadata: Body; offer?: string }[] = [];
   readonly #faults: number[] = [];
 
   constructor({ apiKey = "key_fake_retell", numbers = [] }: { apiKey?: string; numbers?: readonly string[] } = {}) {
@@ -102,6 +104,11 @@ export class FakeRetell {
     this.#faults.push(...statuses);
   }
 
+  /** One that was made before. */
+  addAgent(agentId: string): void {
+    this.#agents.set(agentId, [{ agent_id: agentId, response_engine: { type: "retell-llm", llm_id: "llm_before" }, version: 0, is_published: true }]);
+  }
+
   /** The last version of an agent, and of its model. */
   agent(agentId: string): { agent: Version; llm: Version } | undefined {
     const agent = this.#agents.get(agentId)?.at(-1);
@@ -117,8 +124,16 @@ export class FakeRetell {
     const fault = this.#faults.shift();
     this.requests.push({ method, path: `${url.pathname}${url.search}`, body });
     if (fault !== undefined && fault !== 0) return reply(fault, { status: fault, message: "fault" });
+    const joined = /^\/webrtc-proxy\/([^/]+)\/v1\/webrtc\/sessions$/.exec(url.pathname)?.[1];
+    if (joined !== undefined) {
+      const call = this.webCalls.find(({ callId }) => callId === joined);
+      // The token of the call, and never the key of the account.
+      if (call === undefined || new Headers(init?.headers).get("authorization") !== `Bearer token_of_${joined}` || body.identity !== "client") return reply(403, { message: "Forbidden" });
+      call.offer = body.sdp as string;
+      return reply(201, { session_id: `session_of_${joined}`, sdp: `v=0\r\nanswer to ${String(body.sdp)}` });
+    }
     if (url.origin !== "https://api.retellai.com" || new Headers(init?.headers).get("authorization") !== `Bearer ${this.apiKey}`) return reply(401, { status: 401, message: "Invalid API key" });
-    const [, action = "", id = ""] = /^\/([a-z-]+)(?:\/([^/]+))?$/.exec(url.pathname) ?? [];
+    const [, action = "", id = ""] = /^\/([a-z-]+)(?:\/([^/]+))?$/.exec(url.pathname.replace(/^\/v3(?=\/)/, "")) ?? [];
     return this.#answer(`${method} /${action}`, decodeURIComponent(id), Number(url.searchParams.get("version") ?? -1), body);
   };
 
@@ -149,6 +164,12 @@ export class FakeRetell {
         const made: Version = { ...body, response_engine: { ...engine, version: 0 }, agent_id: `agent_${this.#agents.size + 1}`, version: 0, is_published: false };
         this.#agents.set(made.agent_id as string, [made]);
         return reply(201, made);
+      }
+      case "POST /create-web-call": {
+        if (!this.#agents.has(body.agent_id as string)) return missing;
+        const callId = `call_web_${this.webCalls.length + 1}`;
+        this.webCalls.push({ callId, agentId: body.agent_id as string, metadata: (body.metadata ?? {}) as Body });
+        return reply(201, { call_id: callId, access_token: `token_of_${callId}`, call_type: "web_call" });
       }
       case "GET /get-agent": {
         const last = this.#agents.get(id)?.at(-1);

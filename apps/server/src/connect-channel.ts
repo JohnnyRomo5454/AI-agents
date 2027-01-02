@@ -1,9 +1,10 @@
 /** Saves the keys of a WhatsApp number or a Telegram bot of a business, encrypted, and says where it must deliver. */
+import { WhatsAppChannel } from "@ai-agents/channels";
 import { AppError, type TenantId } from "@ai-agents/contracts";
 import { z } from "zod";
 import { webhookPath } from "./http/webhooks.ts";
-import type { Runtime } from "./runtime.ts";
-import { encryptSecrets } from "./secrets.ts";
+import { connectionChannel, type Runtime } from "./runtime.ts";
+import { decryptSecrets, encryptSecrets } from "./secrets.ts";
 
 const name = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/);
 const secret = z.string().min(8).max(500);
@@ -60,4 +61,17 @@ export async function connectChannel(runtime: Runtime, input: NewConnection): Pr
     return id;
   });
   return { connectionId, path: webhookPath(data.channel, tenantId, connectionId) };
+}
+
+/** Another token for a number that is already connected. It takes the place of the old one only when it works. */
+export async function renewWhatsApp(runtime: Runtime, { tenantId, connectionId, accessToken, calls }: { tenantId: string; connectionId: string; accessToken: string; calls: boolean }): Promise<void> {
+  const inTenant = <T>(work: Parameters<typeof runtime.storage.forServer<T>>[1]): Promise<T> => runtime.storage.forServer(tenantId as TenantId, work);
+  const connection = await inTenant((_, server) => server.connections.get(connectionId));
+  if (connection?.channel !== "whatsapp") throw new AppError("not_found", `The business has no number of WhatsApp called "${connectionId}"`);
+  const secrets = encryptSecrets({ ...decryptSecrets(connection.secrets, runtime.serverSecret), accessToken }, runtime.serverSecret);
+  const channel = connectionChannel(runtime, { ...connection, secrets });
+  if (!(channel instanceof WhatsAppChannel)) throw new AppError("internal", "It is not a number of WhatsApp");
+  await channel.check();
+  await inTenant((_, server) => server.connections.save({ ...connection, secrets }));
+  if (calls) await channel.allowCalls();
 }

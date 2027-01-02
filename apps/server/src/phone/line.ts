@@ -73,6 +73,8 @@ export interface PhoneLine {
   readonly crm?: CrmPort;
   /** Passes the calls of the line to another phone, when the platform can do it. */
   readonly passCallsTo?: (phone: string | null) => Promise<void>;
+  /** Connects somebody who calls without a phone: their offer of WebRTC for an answer. Absent: it cannot be done yet. */
+  readonly answerOffer?: (sdp: string, metadata: object) => Promise<string>;
   /** What to create in the platform, with the address of this server. */
   readonly exported: (webhookUrl: string) => unknown;
 }
@@ -247,7 +249,7 @@ export interface LineEvents {
 const asFetch = (one: typeof fetch | undefined): { fetch?: Fetch } => (one === undefined ? {} : { fetch: one });
 
 /** `blueprint` is the one that was saved: each call says which version answered it. */
-export function openLine({ id, file, keys }: BusinessFolder, blueprint: AgentBlueprint, deps: LineDeps, { callStarted, afterCall }: LineEvents): PhoneLine {
+export function openLine({ id, file, keys, agentId }: BusinessFolder, blueprint: AgentBlueprint, deps: LineDeps, { callStarted, afterCall }: LineEvents): PhoneLine {
   const tenantId = id as TenantId;
   const { storage, guards, clock, logger, prices, expectedModel, token, random = systemRandom, stage, fetch: fake = {} } = deps;
   const { line: own, team, visits, name, timeZone, languages } = file;
@@ -336,6 +338,14 @@ export function openLine({ id, file, keys }: BusinessFolder, blueprint: AgentBlu
     ...(table === undefined ? {} : { sheet: table }),
     ...(crm === undefined || stage !== undefined ? {} : { crm: new WebhookCrm({ target: () => ({ url: crm.url, secret: keyOf(keys, "CRM_WEBHOOK_SECRET"), ...(crm.notesUrl === undefined ? {} : { notesUrl: crm.notesUrl }) }), clock, ...asFetch(fake.crm) }) }),
     ...(stage !== undefined ? { passCallsTo: async () => undefined } : retell === undefined || number === undefined ? {} : { passCallsTo: (to) => new RetellApi({ ...retell, ...asFetch(fake.retell) }).passCallsTo(number, to) }),
+    ...(stage !== undefined || retell === undefined || agentId === undefined
+      ? {}
+      : {
+          answerOffer: async (sdp, metadata) => {
+            const api = new RetellApi({ ...retell, ...asFetch(fake.retell) });
+            return api.join(await api.webCall(agentId, metadata), sdp);
+          },
+        }),
     exported: (webhookUrl) => platform.exportAssistant({ systemPrompt: buildSystemPrompt(blueprint), greeting: blueprint.greeting[blueprint.languages[0] ?? "en"], tools: engine.actionsOf(blueprint), webhookUrl }),
     gateway: new VoiceGateway({
       tenantId,

@@ -41,6 +41,10 @@ export class FakeWhatsApp extends FakeProvider {
   readonly phoneNumberId: string;
   /** Where the fake expects to be called. */
   readonly urls: string[] = [];
+  /** What was changed in the number. */
+  readonly settings: unknown[] = [];
+  /** What was done with each call, in order. */
+  readonly ofCalls: { call_id: string; action: string; sdp?: string }[] = [];
   /** What customers sent, by its id. */
   readonly files = new Map<string, { bytes: Uint8Array; mediaType: string; size?: number; url?: string }>();
 
@@ -54,7 +58,18 @@ export class FakeWhatsApp extends FakeProvider {
     this.urls.push(url.href);
     const fault = this.fault();
     if (fault !== undefined) return fault;
-    if (init?.method === "GET") return this.#file(url, new Headers(init.headers));
+    if (new Headers(init?.headers).get("authorization") !== `Bearer ${this.accessToken}`) return reply(401, { error: { code: 190 } });
+    if (init?.method === "GET" && url.pathname.endsWith(`/${this.phoneNumberId}`)) return reply(200, { id: this.phoneNumberId });
+    if (url.pathname.endsWith("/settings")) {
+      this.settings.push(JSON.parse(init?.body as string));
+      return reply(200, { success: true });
+    }
+    if (init?.method === "GET") return this.#file(url);
+    if (url.pathname.endsWith("/calls")) {
+      const { call_id, action, session } = JSON.parse(init?.body as string) as { call_id: string; action: string; session?: { sdp: string } };
+      this.ofCalls.push({ call_id, action, ...(session === undefined ? {} : { sdp: session.sdp }) });
+      return reply(200, { messaging_product: "whatsapp", success: true });
+    }
     const body = JSON.parse(init?.body as string) as {
       to: string;
       text?: { body: string };
@@ -72,9 +87,8 @@ export class FakeWhatsApp extends FakeProvider {
     return reply(200, { messaging_product: "whatsapp", messages: [{ id: `wamid.FAKE_OUT_${++this.calls}` }] });
   };
 
-  /** First where the file is, and then the file. Both need the token. */
-  #file(url: URL, headers: Headers): Response {
-    if (headers.get("authorization") !== `Bearer ${this.accessToken}`) return reply(401, { error: { code: 190 } });
+  /** First where the file is, and then the file. */
+  #file(url: URL): Response {
     const id = url.pathname.split("/").at(-1) ?? "";
     const file = this.files.get(id);
     if (file === undefined) return reply(404, { error: { code: 100 } });
@@ -107,6 +121,19 @@ export class FakeWhatsApp extends FakeProvider {
         })),
       }),
     );
+  }
+
+  /** Somebody calls this number. */
+  calling(id: string, from: string, sdp: string, more: Record<string, unknown> = {}): RawRequest {
+    return this.#ofCalls({ id, from, to: "15125550100", event: "connect", timestamp: "1767607200", direction: "USER_INITIATED", session: { sdp_type: "offer", sdp }, ...more });
+  }
+  hungUp(id: string, from: string): RawRequest {
+    return this.#ofCalls({ id, from, to: "15125550100", event: "terminate", timestamp: "1767607260", direction: "USER_INITIATED", status: "COMPLETED", duration: 60 });
+  }
+  #ofCalls(call: Record<string, unknown>): RawRequest {
+    const payload = this.payload({ calls: [call] }) as { entry: { changes: { field: string }[] }[] };
+    for (const { changes } of payload.entry) for (const change of changes) change.field = "calls";
+    return this.signed(payload);
   }
 
   receipt(id = "wamid.FAKE_OUT_1"): RawRequest {

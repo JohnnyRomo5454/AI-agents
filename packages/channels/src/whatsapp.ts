@@ -16,6 +16,9 @@ import { withList } from "./text.ts";
  * Files that a customer sent (their id lasts 7 days, and the address that it gives, 5 minutes):
  * https://developers.facebook.com/documentation/business-messaging/whatsapp/business-phone-numbers/media
  *
+ * Calls that a customer starts:
+ * https://developers.facebook.com/documentation/business-messaging/whatsapp/calling/user-initiated-calls
+ *
  * Error codes and the window of 24 hours:
  * https://developers.facebook.com/documentation/business-messaging/whatsapp/support/error-codes
  *
@@ -74,6 +77,26 @@ const payloadSchema = z.object({
     }),
   ),
 });
+
+/** Somebody calls. The offer is the one of any connection of WebRTC. */
+const offeredSchema = z.object({
+  id: z.string().min(1).max(300),
+  from: z.string().regex(/^\d{5,20}$/),
+  event: z.literal("connect"),
+  direction: z.literal("USER_INITIATED").optional(),
+  session: z.object({ sdp_type: z.literal("offer"), sdp: z.string().min(1).max(20_000) }),
+});
+const callsSchema = z.object({
+  object: z.literal("whatsapp_business_account"),
+  entry: z.array(z.object({ changes: z.array(z.object({ field: z.string(), value: z.object({ metadata: z.object({ phone_number_id: z.string() }), calls: z.array(z.unknown()).optional() }) })) })),
+});
+
+export interface OfferedCall {
+  callId: string;
+  /** With its country: "+15125550142". */
+  from: string;
+  sdp: string;
+}
 
 const ATTACHMENTS: Readonly<Record<string, AttachmentKind>> = {
   audio: "audio",
@@ -185,6 +208,58 @@ export class WhatsAppChannel implements Channel {
           ];
         }),
       );
+  }
+
+  /** Whether this token can use this number. Throws what Meta says. */
+  async check(): Promise<void> {
+    const { apiVersion = API_VERSION, phoneNumberId, accessToken, fetch: request = fetch, timeoutMs = 10_000 } = this.#options;
+    const answer = await getFrom({ url: `https://graph.facebook.com/${apiVersion}/${encodeURIComponent(phoneNumberId)}?fields=id`, headers: { authorization: `Bearer ${accessToken}` }, fetch: request, timeoutMs, signal: new AbortController().signal });
+    if (!answer.ok) throw refusal(answer.status, "");
+  }
+
+  /** Customers can call this number. https://developers.facebook.com/documentation/business-messaging/whatsapp/calling/call-settings */
+  async allowCalls(): Promise<void> {
+    await this.#post("settings", { calling: { status: "ENABLED" } });
+  }
+
+  /** The calls that start. The rest of what WhatsApp tells of them (it rings, it ended) asks for nothing. */
+  parseCalls(request: RawRequest): OfferedCall[] {
+    const payload = callsSchema.safeParse(bodyOf(request));
+    if (!payload.success) return [];
+    return payload.data.entry
+      .flatMap(({ changes }) => changes)
+      .filter(({ field, value }) => field === "calls" && value.metadata.phone_number_id === this.#options.phoneNumberId)
+      .flatMap(({ value: { calls = [] } }) => calls)
+      .flatMap((raw) => {
+        const read = offeredSchema.safeParse(raw);
+        return read.success ? [{ callId: read.data.id, from: `+${read.data.from}`, sdp: read.data.session.sdp }] : [];
+      });
+  }
+
+  async answerCall(callId: string, action: "pre_accept" | "accept", sdp: string): Promise<void> {
+    await this.#ofCall({ call_id: callId, action, session: { sdp_type: "answer", sdp } });
+  }
+
+  async endCall(callId: string, action: "reject" | "terminate"): Promise<void> {
+    await this.#ofCall({ call_id: callId, action });
+  }
+
+  #ofCall(body: Record<string, unknown>): Promise<void> {
+    return this.#post("calls", { messaging_product: "whatsapp", ...body });
+  }
+
+  async #post(what: "calls" | "settings", body: unknown): Promise<void> {
+    const { apiVersion = API_VERSION, phoneNumberId, accessToken, fetch: request = fetch, timeoutMs = 10_000, clock } = this.#options;
+    const answer = await postTo({
+      url: `https://graph.facebook.com/${apiVersion}/${encodeURIComponent(phoneNumberId)}/${what}`,
+      body,
+      headers: { authorization: `Bearer ${accessToken}` },
+      fetch: request,
+      timeoutMs,
+      now: clock.now(),
+    });
+    const code = z.object({ error: z.object({ code: z.number() }) }).safeParse(answer.body);
+    if (answer.status >= 300) throw refusal(answer.status, code.success ? `, code ${code.data.error.code}` : "");
   }
 
   async media(mediaId: string, { maxBytes, signal }: { maxBytes: number; signal: AbortSignal }): Promise<Media> {

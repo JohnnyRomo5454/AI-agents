@@ -42,6 +42,24 @@ Only of WhatsApp, so far. They are read before the turn starts, and from there o
 - **A name or a phone can be heard wrong.** The agent reads them back, and a visit always shows its details before it is booked.
 - **While a person attends**, a voice message is written down for them. A picture is not.
 
+## Calls by WhatsApp
+
+A customer can call the same number that they write to, and the assistant of [the phone of the business](phone.md) answers. WhatsApp gives the offer of a connection and Retell answers offers, so this server only introduces them: [the audio goes straight between them](../apps/server/src/phone/whatsapp-call.ts), without another company in the middle and without a phone number.
+
+- **It is one more call:** the same tools, limits, notices and record. Who calls is the number of their WhatsApp.
+- **It cannot be passed to a phone.** Who asks for a person leaves a message, and the team calls.
+- **When it cannot be answered** (the month is used up, Retell is down), it is rejected at once and the customer reads that they can write.
+
+To turn it on: create the assistant with `npm run phone -- create`, start the server again, subscribe the webhook of Meta to `calls`, and give the number permission with a token that works:
+
+```bash
+TENANT_ID=my-business WHATSAPP_CALLS=on node apps/server/src/renew.ts < token.txt
+```
+
+Meta only lets [numbers that can write to 2,000 people a day](https://developers.facebook.com/documentation/business-messaging/whatsapp/calling) take calls. Its test numbers can without that.
+
+> Written from the documentation of both and tested with invented deliveries. It was **not** tried with a real call yet.
+
 ## Messages that start here
 
 A channel answers who wrote first. A [`Messenger`](../packages/contracts/src/messenger.ts) starts: a notice for the team, or a text that a customer agreed to. There is one for Telegram, email (Resend), WhatsApp with an approved template, and SMS (Twilio), and all pass [one contract](../packages/channels/src/testing/messenger-contract.ts). They say apart what surely did not leave, which can be tried again, from what nobody knows. Who uses them: [the phone of a business](phone.md).

@@ -12,6 +12,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
 import { AppError } from "@ai-agents/contracts";
+import { z } from "zod";
 import { mustReadBusinessFile, readBusinessFile, type BusinessFile } from "./business-file.ts";
 import { GOOGLE_FILE, keysFrom, missingKeys, type Keys } from "./keys.ts";
 
@@ -28,6 +29,8 @@ export interface BusinessFolder {
   path: string;
   file: BusinessFile;
   keys: Keys;
+  /** Its assistant in the platform, once `create` made it. */
+  agentId?: string;
 }
 
 const textOf = async (path: string): Promise<string | undefined> => (existsSync(path) ? readFile(path, "utf8") : undefined);
@@ -36,6 +39,16 @@ async function keysOf(folder: string, id: string): Promise<Keys> {
   const read = async (path: string) => parseEnv((await textOf(path)) ?? "");
   const google = (await textOf(join(folder, id, GOOGLE_FILE))) ?? (await textOf(join(folder, GOOGLE_FILE)));
   return { ...keysFrom(await read(join(folder, id, KEYS_FILE)), await read(join(folder, KEYS_FILE))), ...(google === undefined ? {} : { [GOOGLE_FILE]: google }) };
+}
+
+const madeSchema = z.object({ agentId: z.string().min(1) });
+/** Only the calls by WhatsApp need it, so what is missing or broken stops nothing. */
+async function agentOf(path: string): Promise<{ agentId?: string }> {
+  try {
+    return { agentId: madeSchema.parse(JSON.parse((await textOf(join(path, MADE_FILE))) ?? "{}")).agentId };
+  } catch {
+    return {};
+  }
 }
 
 /** Everything that is wrong, without stopping at the first thing. For `check`. */
@@ -67,7 +80,7 @@ export async function readBusinesses(folder: string): Promise<BusinessFolder[]> 
     const keys = await keysOf(folder, id);
     const missing = missingKeys(file, keys);
     if (missing.length > 0) throw new AppError("invalid_input", `${id} cannot answer yet. Missing in ${join(path, KEYS_FILE)}: ${missing.map(({ name, for: what }) => `${name} (for ${what})`).join(", ")}`);
-    found.push({ id, path, file, keys });
+    found.push({ id, path, file, keys, ...(await agentOf(path)) });
   }
   const numbers = found.flatMap(({ file: { line } }) => line.number ?? []);
   const repeated = numbers.find((number, index) => numbers.indexOf(number) !== index);

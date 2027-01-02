@@ -34,11 +34,13 @@ export interface PhoneWorldOptions {
   now?: string;
   /** Who answers the written messages. */
   model?: ModelProvider;
+  /** Their assistant in Retell, as `create` leaves it. */
+  agents?: Record<string, string>;
   /** Who hears their voice messages. */
   listen?: Listener;
 }
 
-export async function createPhoneWorld({ businesses = Object.fromEntries(["limpieza-arce", "pinturas-olmo", "techos-cumbre"].map((id) => [id, example(id)])), now = NOW, model, listen }: PhoneWorldOptions = {}) {
+export async function createPhoneWorld({ businesses = Object.fromEntries(["limpieza-arce", "pinturas-olmo", "techos-cumbre"].map((id) => [id, example(id)])), now = NOW, model, listen, agents = {} }: PhoneWorldOptions = {}) {
   const lines: string[] = [];
   const logger = createLogger({ level: "debug", sink: (line) => lines.push(line) });
   const database = await openTestDatabase(process.env.DATABASE_URL, logger);
@@ -47,6 +49,7 @@ export async function createPhoneWorld({ businesses = Object.fromEntries(["limpi
   const [telegram, resend, twilio, whatsapp] = [new FakeTelegram(), new FakeResend(), new FakeTwilio(), new FakeWhatsApp()];
   const numbers = Object.values(businesses).flatMap(({ line }) => line.number ?? []);
   const retell = new FakeRetell({ numbers });
+  for (const agentId of Object.values(agents)) retell.addAgent(agentId);
   const robot = fakeServiceAccount(clock, "calls@demo-project.iam.gserviceaccount.test");
   const calendars = Object.values(businesses).flatMap(({ visits }) => (visits === undefined || visits.calendar === "cal" ? [] : [visits.calendar.google]));
   const google = fakeGoogleCalendar(Object.fromEntries(calendars.map((id) => [id, "robot-1"])));
@@ -73,7 +76,8 @@ export async function createPhoneWorld({ businesses = Object.fromEntries(["limpi
   const folderOf = ([id, written]: [string, WrittenBusiness]): BusinessFolder => {
     const read = readBusinessFile(JSON.stringify(written));
     if ("problems" in read) throw new Error(read.problems.join("\n"));
-    return { id, path: "", file: read.business, keys };
+    const agentId = agents[id];
+    return { id, path: "", file: read.business, keys, ...(agentId === undefined ? {} : { agentId }) };
   };
   let tokens = 0;
   // Two servers never make the same one.

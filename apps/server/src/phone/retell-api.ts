@@ -8,6 +8,9 @@ import { cleanText, HttpError, toAppError } from "@ai-agents/core";
 import { z } from "zod";
 
 const API = "https://api.retellai.com";
+/** Whoever calls is hearing it ring. */
+const JOIN_MS = 8000;
+const JOIN_TRIES = 3;
 
 export interface RetellApiOptions {
   apiKey: string;
@@ -88,6 +91,31 @@ export class RetellApi {
   /** From now on its calls go straight to another phone, or, with null, to the assistant again. */
   async passCallsTo(number: string, to: string | null): Promise<void> {
     await this.updateNumber(number, to === null ? { inbound_fallback_enabled: false } : { fallback_number: to, inbound_fallback_enabled: true });
+  }
+
+  /** A call without a number. Whoever has the token can join it, for 30 seconds. */
+  async webCall(agentId: string, metadata: object): Promise<{ callId: string; token: string }> {
+    const { call_id: callId, access_token: token } = await this.#send("POST", "/v3/create-web-call", { agent_id: agentId, metadata }, z.object({ call_id: z.string().min(1), access_token: z.string().min(1) }));
+    return { callId, token };
+  }
+
+  /**
+   * Connects somebody to that call: their offer of WebRTC for the answer of Retell. As the official page does it, in
+   * `src/gateway-transport.ts` of https://www.npmjs.com/package/retell-client-js-sdk/v/3.0.6
+   */
+  async join({ callId, token }: { callId: string; token: string }, sdp: string): Promise<string> {
+    const { fetch } = this.#options;
+    for (let attempt = 1; ; attempt++) {
+      const given = await exchange(
+        { method: "POST", url: `${API}/webrtc-proxy/${encodeURIComponent(callId)}/v1/webrtc/sessions`, headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ identity: "client", sdp }) },
+        { ...(fetch === undefined ? {} : { fetch }), timeoutMs: JOIN_MS },
+      );
+      const answer = z.object({ sdp: z.string().startsWith("v=0") }).safeParse(given.body);
+      if (given.ok && answer.success) return answer.data.sdp;
+      // The room is still being opened. The same person again takes the place of their first try.
+      if ((given.status === 502 || given.status === 503) && attempt < JOIN_TRIES) continue;
+      throw new AppError("unavailable", `Retell did not connect the call (${given.status})`);
+    }
   }
 
   async #send<T>(method: "GET" | "POST" | "PATCH", path: string, body: object | undefined, answer: z.ZodType<T>): Promise<T> {

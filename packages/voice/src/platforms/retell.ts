@@ -11,6 +11,7 @@ import { createHash } from "node:crypto";
 import type { Clock, RawRequest, TranscriptTurn, VoiceEvent, VoicePlatform, VoiceToolReply } from "@ai-agents/contracts";
 import { systemClock, verifyHmac } from "@ai-agents/core";
 import { z } from "zod";
+import { BY_WHATSAPP } from "../whatsapp.ts";
 import { badSignature, exportedTools, headerOf, isoTime, parametersOf, readAs, readBody } from "./shared.ts";
 
 export interface RetellOptions {
@@ -59,6 +60,8 @@ const utterance = z.object({ role: z.string(), content: z.string().optional(), w
 const invocation = z.object({ role: z.string(), name: z.string().optional(), arguments: z.string().optional(), tool_call_id: z.string().optional() });
 const callSchema = z.object({
   call_id: z.string().min(1),
+  /** Written by us when the call was created. Retell signs it with the rest. */
+  metadata: z.record(z.string(), z.unknown()).optional().catch(undefined),
   from_number: z.string().optional(),
   to_number: z.string().optional(),
   start_timestamp: z.number().optional(),
@@ -75,6 +78,14 @@ type Call = z.infer<typeof callSchema>;
 const webhook = z.object({ event: z.string(), call: callSchema });
 const incoming = z.object({ event: z.literal("call_inbound"), call_inbound: z.object({ from_number: z.string().optional(), to_number: z.string().optional() }) });
 const customFunction = z.object({ name: z.string().min(1), args: z.record(z.string(), z.unknown()).default({}), call: callSchema });
+
+const ofWhatsApp = z.object({ channel: z.literal("whatsapp"), from: z.string(), whatsapp_call: z.string().min(1), connection: z.string().min(1) });
+
+/** A call by WhatsApp has no number of its own: who calls is in what we wrote. */
+function endsOf({ from_number: from = "", to_number: to = "", metadata }: Call): { from: string; to: string } {
+  const whatsapp = ofWhatsApp.safeParse(metadata);
+  return whatsapp.success ? { from: whatsapp.data.from, to: BY_WHATSAPP } : { from, to };
+}
 
 const transcriptOf = (call: Call): TranscriptTurn[] | undefined => {
   if (call.transcript_object === undefined) return undefined;
@@ -144,7 +155,7 @@ export class RetellVoice implements VoicePlatform {
     const { call_id: callId, start_timestamp: started, end_timestamp: ended } = call;
     if (event === "call_started") {
       const at = readAs("Retell", started, z.number());
-      return [{ type: "call_started", callId, from: call.from_number ?? "", to: call.to_number ?? "", at: isoTime(at) }];
+      return [{ type: "call_started", callId, ...endsOf(call), at: isoTime(at) }];
     }
     if (event === "call_ended") {
       const at = readAs("Retell", ended ?? started, z.number());
@@ -164,6 +175,13 @@ export class RetellVoice implements VoicePlatform {
     }
     // `call_analyzed` and the others tell nothing that changes the record.
     return [];
+  }
+
+  /** The call of WhatsApp that has just ended here, to end it there too. */
+  endedByWhatsApp({ body }: RawRequest): { callId: string; connectionId: string } | undefined {
+    const read = webhook.safeParse(readBody("Retell", body, z.record(z.string(), z.unknown())));
+    const whatsapp = read.success && read.data.event === "call_ended" ? ofWhatsApp.safeParse(read.data.call.metadata) : undefined;
+    return whatsapp?.success === true ? { callId: whatsapp.data.whatsapp_call, connectionId: whatsapp.data.connection } : undefined;
   }
 
   /** A number can ask before each call: `inbound_webhook_url`. It waits 10 seconds, and then the assistant answers. */

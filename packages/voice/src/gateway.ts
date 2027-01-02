@@ -26,6 +26,7 @@ import { NOTES } from "./notes.ts";
 import { PHRASES } from "./phrases.ts";
 import { EMERGENCY, factsOf, leadOf, type CallFacts, type VoiceTool } from "./report.ts";
 import { forSpeech } from "./speech.ts";
+import { BY_WHATSAPP } from "./whatsapp.ts";
 
 /** The person who answers when the agent cannot. */
 export interface Desk {
@@ -181,7 +182,7 @@ export class VoiceGateway {
     const { created, call } = await store.begin(tenantId, callId, { toolCallId, tool, input, at: clock.now().toISOString(), turn });
     const language = this.#languageOf(transcript ?? call.ended?.transcript);
     const request = call.requests.find((one) => one.toolCallId === toolCallId);
-    if (request !== undefined && hasResult(request)) return this.#reply(request, language);
+    if (request !== undefined && hasResult(request)) return this.#reply(request, language, known.to);
 
     const key = `${callId} ${toolCallId}`;
     let work = this.#running.get(key);
@@ -196,7 +197,7 @@ export class VoiceGateway {
     const wait = this.#deps.wait ?? sleep;
     const late = wait(this.#options.answerWithinMs, done.signal).then(() => undefined, () => undefined);
     const finished = await Promise.race([work, late]).finally(() => done.abort());
-    if (finished !== undefined && hasResult(finished)) return this.#reply(finished, language);
+    if (finished !== undefined && hasResult(finished)) return this.#reply(finished, language, known.to);
     await store.setLate(tenantId, callId, toolCallId, true);
     return { toolCallId, speech: PHRASES[language].wait, data: { status: "still_running", next: "Say that you are still checking. Then ask for exactly the same again, once, to get the result. Do not say that it is done." } };
   }
@@ -300,9 +301,12 @@ export class VoiceGateway {
 
   // -------------------------------------------------------------- saying
 
-  #reply({ toolCallId, result: { report } }: Finished, language: Language): VoiceToolReply {
+  #reply({ toolCallId, result: { report } }: Finished, language: Language, to: string): VoiceToolReply {
     const phrases = PHRASES[language];
-    const { desk, onDuty, clock, tools } = this.#deps;
+    const { desk, clock, tools } = this.#deps;
+    // Nobody can be passed from WhatsApp to a phone: a message is taken, and the team calls.
+    const canPass = to !== BY_WHATSAPP;
+    const onDuty = canPass ? this.#deps.onDuty : undefined;
     const reply = (speech: string, data: unknown, rest: Partial<VoiceToolReply> = {}): VoiceToolReply => ({ toolCallId, speech: speech.trim(), data, ...rest });
     const text = report.text === "" ? "" : `${forSpeech(report.text, language)} `;
     const voice = tools[report.tool];
@@ -325,7 +329,7 @@ export class VoiceGateway {
       case "handed_off":
       case "limit_reached": {
         const isUrgent = onDuty !== undefined && (report.data as Partial<typeof URGENT> | undefined)?.isUrgent === true;
-        const answers = desk.isOpen(clock.now()) ? desk.phone : isUrgent ? onDuty.phone : undefined;
+        const answers = canPass && desk.isOpen(clock.now()) ? desk.phone : isUrgent ? onDuty.phone : undefined;
         const start = report.status === "limit_reached" ? `${phrases.tooMuch} ` : "";
         return answers !== undefined
           ? reply(`${start}${phrases.passing}`, { status: "passing_to_a_person" }, { transferTo: answers })

@@ -2,6 +2,7 @@
 import { AppError, type RawRequest } from "@ai-agents/contracts";
 import { TelegramChannel, WhatsAppChannel } from "@ai-agents/channels";
 import { receive } from "../flow/receive.ts";
+import { takeCall } from "../phone/whatsapp-call.ts";
 import { connectionChannel, type Runtime } from "../runtime.ts";
 import { splitTenant, withTenant } from "../secrets.ts";
 import { isOverLimit, limit } from "./limits.ts";
@@ -38,7 +39,7 @@ export function webhookRoutes(routes: Routes, runtime: Runtime): void {
       }
       await receive(runtime, { tenantId, agentId: connection.agentId, channel: kind, connectionId: connection.id, message });
     }
-    return { channel, request };
+    return { tenantId, connection, channel, request };
   }
 
   routes.add(
@@ -50,8 +51,11 @@ export function webhookRoutes(routes: Routes, runtime: Runtime): void {
     },
   );
 
-  routes.add({ method: "post", path: "/v1/webhooks/whatsapp/:address", summary: "Messages and receipts of WhatsApp", door: "provider" }, async (context, input) => {
-    await deliver("whatsapp", context, input);
+  routes.add({ method: "post", path: "/v1/webhooks/whatsapp/:address", summary: "Messages, calls and receipts of WhatsApp", door: "provider" }, async (context, input) => {
+    const { tenantId, connection, channel, request } = await deliver("whatsapp", context, input);
+    if (channel instanceof WhatsAppChannel) {
+      for (const call of channel.parseCalls(request)) await takeCall(runtime, { tenantId, connectionId: connection.id, channel }, call);
+    }
     return { received: true };
   });
 
