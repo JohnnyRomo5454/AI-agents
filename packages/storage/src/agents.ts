@@ -1,4 +1,4 @@
-import { AppError, type AgentBlueprint, type Language, type TenantStore } from "@ai-agents/contracts";
+import { AppError, saysItIsNotAPerson, type AgentBlueprint, type Language, type TenantStore } from "@ai-agents/contracts";
 import { z } from "zod";
 import { json, nowOf, type Tenant } from "./tenant.ts";
 
@@ -10,7 +10,6 @@ export interface BlueprintCatalog {
 
 const filled = (max: number) => z.string().trim().min(1).max(max);
 const names = z.array(filled(100)).max(50).refine((list) => new Set(list).size === list.length, "repeated names");
-const IS_AI = /\b(?:AI|IA|artificial intelligence|inteligencia artificial)\b/i;
 
 const blueprintSchema = z
   .object({
@@ -37,8 +36,8 @@ const blueprintSchema = z
   })
   .superRefine(({ languages, greeting, handoff }, context) => {
     for (const language of languages) {
-      if (!IS_AI.test(greeting[language])) {
-        context.addIssue({ code: "custom", path: ["greeting", language], message: "must say that it is an AI assistant" });
+      if (!saysItIsNotAPerson(greeting[language])) {
+        context.addIssue({ code: "custom", path: ["greeting", language], message: "must say that it is an AI, or a virtual assistant" });
       }
       if (handoff.message[language].trim() === "") {
         context.addIssue({ code: "custom", path: ["handoff", "message", language], message: "is empty" });

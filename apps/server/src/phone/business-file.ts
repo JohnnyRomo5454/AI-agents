@@ -2,7 +2,7 @@
  * What makes the phone of one business: one file that its owner could read. Everything else is the same for all.
  * What is not written is off. Keys never go here: they are in the `.env` next to it (`keys.ts`).
  */
-import { AppError } from "@ai-agents/contracts";
+import { AppError, saysItIsNotAPerson } from "@ai-agents/contracts";
 import { fold } from "@ai-agents/core";
 import { z } from "zod";
 import { readClosedDay, readHours, type WeekHours } from "./hours.ts";
@@ -125,7 +125,7 @@ const textsSchema = z.strictObject({
 });
 
 /** Whoever calls knows from the start that they do not talk to a person. */
-const greeting = line(200).refine((text) => /asistente|assistant|\b(IA|AI)\b|inteligencia artificial|artificial intelligence/i.test(text), "it has to say that it is an assistant, or an AI");
+const greeting = line(200).refine(saysItIsNotAPerson, "it has to say that it is an AI, or a virtual assistant");
 
 const schema = z
   .strictObject({

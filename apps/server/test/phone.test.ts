@@ -323,6 +323,16 @@ describe("starting with the same folder again", () => {
     expect(await versionWith(changed)).toBe(2);
   });
 
+  it.each([
+    { es: "Hola, soy el asistente virtual.", en: "Hi, I'm the virtual assistant." },
+    { es: "Hola, le atiende una IA.", en: "Hi, this is an AI." },
+    { es: "Soy la asistente automática." },
+  ])("starts with any greeting that the file accepts: %j", async (greets) => {
+    const world = await createPhoneWorld({ businesses: { "pinturas-olmo": { ...OLMO["pinturas-olmo"], greets } } });
+    await expect(world.runtime.phones?.prepare()).resolves.not.toThrow();
+    expect(world.runtime.phones?.lineOf("pinturas-olmo")?.blueprint.greeting.es).toContain(greets.es);
+  });
+
   it("keeps the notices of a business whose folder was taken away, and sends them once when it is back", async () => {
     const world = await createPhoneWorld({ businesses: { ...OLMO, ...ARCE } });
     await world.call("pinturas-olmo", { lines: messageOf("quiero pintar mi sala") });

@@ -36,9 +36,11 @@ describe("the file of a business", () => {
     expect(team.closedDays).toEqual(["*-12-25", "*-01-01"]);
   });
 
-  it("can answer with its own words, which say that it is an assistant", () => {
+  it("can answer with its own words, which say that it is not a person", () => {
     expect(businessOf({ ...small, greets: { es: "Hola, soy el asistente virtual." } }).greets).toEqual({ es: "Hola, soy el asistente virtual." });
-    expect(problemsOf({ ...small, greets: { es: "Hola, habla María." } })).toEqual(["greets.es: it has to say that it is an assistant, or an AI"]);
+    for (const es of ["Hola, habla María.", "Hola, soy María, la asistente.", "Hola, soy tu guía."]) {
+      expect(problemsOf({ ...small, greets: { es } })).toEqual(["greets.es: it has to say that it is an AI, or a virtual assistant"]);
+    }
     const { es, en } = blueprintOf(businessOf({ ...small, greets: { es: "Hola, soy el asistente virtual." } })).greeting;
     // The recording is always said, and the other language keeps the usual words.
     expect(es).toMatch(/^Hola, soy el asistente virtual\. Esta llamada se graba\. ¿En qué te ayudo\?/);

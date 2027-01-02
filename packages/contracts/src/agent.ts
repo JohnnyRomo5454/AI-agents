@@ -169,3 +169,10 @@ export interface TraceSink {
   /** Must never break a run: failures are logged and ignored. */
   record(step: TraceStep): Promise<void>;
 }
+
+/**
+ * Whether a greeting says that nobody is a person here: that it is an AI, or a virtual assistant. "Assistant" alone
+ * does not, because a person can be one.
+ */
+export const saysItIsNotAPerson = (greeting: string): boolean =>
+  /\b(?:AI|IA|artificial intelligence|inteligencia artificial|virtual assistant|asistente virtual|automated assistant|asistente autom[aá]tic[oa])(?![\p{L}\p{N}])/iu.test(greeting);
