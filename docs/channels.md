@@ -58,7 +58,7 @@ TENANT_ID=my-business WHATSAPP_CALLS=on node apps/server/src/renew.ts < token.tx
 
 Meta only lets [numbers that can write to 2,000 people a day](https://developers.facebook.com/documentation/business-messaging/whatsapp/calling) take calls. Its test numbers can without that.
 
-> Written from the documentation of both and tested with invented deliveries. It was **not** tried with a real call yet.
+> The side of Retell was tried for real on 2027-01-02, with a browser in the place of WhatsApp: connected in half a second, and the greeting was heard. The side of WhatsApp was tested with invented deliveries only: **no customer has called yet**.
 
 ## Messages that start here
 

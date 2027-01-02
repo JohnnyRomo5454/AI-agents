@@ -8,7 +8,8 @@
  * - The call without a number of Retell: https://docs.retellai.com/api-references/create-web-call
  * - How its browser connects: `src/gateway-transport.ts` of https://www.npmjs.com/package/retell-client-js-sdk/v/3.0.6
  *
- * Read on 2027-01-02. Written from those pages and tested with invented deliveries: no real call was made yet.
+ * Read on 2027-01-02. That day the side of Retell was tried for real, with a browser in the place of WhatsApp: it was
+ * connected in half a second and heard the greeting. The side of WhatsApp was tested with invented deliveries only.
  */
 import type { TenantId } from "@ai-agents/contracts";
 import { AppError } from "@ai-agents/contracts";
